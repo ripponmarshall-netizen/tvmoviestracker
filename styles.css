@@ -71,8 +71,8 @@
   --shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.8);
   --shadow-float: 0 12px 32px -12px rgba(0, 0, 0, 0.7);
   /* Floating over the page: the tab bar, toasts. */
-  --float: rgba(26, 26, 29, 0.82);
-  --surface-translucent: rgba(21, 21, 24, 0.86);
+  --float: rgba(28, 28, 32, 0.94);
+  --surface-translucent: rgba(21, 21, 24, 0.95);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   /* Motion: damped springs. Each curve is a mass on a spring released from
@@ -304,8 +304,8 @@
   --glass-edge: rgba(27, 27, 29, 0.06);
   --shadow: 0 24px 60px -28px rgba(60, 40, 30, 0.4);
   --shadow-float: 0 12px 32px -14px rgba(60, 40, 30, 0.35);
-  --float: rgba(255, 255, 255, 0.84);
-  --surface-translucent: rgba(255, 255, 255, 0.88);
+  --float: rgba(255, 255, 255, 0.95);
+  --surface-translucent: rgba(255, 255, 255, 0.95);
   --card-edge: rgba(22, 22, 24, 0.065);
 }
 /* On a sheet the controls sit on white (or its dark), so they're filled. */
@@ -864,6 +864,7 @@ button:focus-visible {
    screen (past the page padding), snapping card by card. */
 .tvt-shelf {
   display: flex;
+  align-items: flex-start;
   gap: 12px;
   overflow-x: auto;
   margin: 0 calc(-1 * var(--pad-r)) 0 calc(-1 * var(--pad-l));

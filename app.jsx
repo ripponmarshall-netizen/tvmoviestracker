@@ -1226,7 +1226,7 @@ function KindChip({ kind, anime }) {
   const c = anime ? "var(--anime)" : kind === "tv" ? "var(--tv)" : "var(--movie)";
   const label = anime ? (kind === "movie" ? "Anime Movie" : "Anime") : KINDS.find((k) => k.v === kind)?.l;
   return (
-    <span style={{ fontSize: 11.5, fontWeight: 500, padding: "2px 9px", borderRadius: 999, color: c, background: `color-mix(in oklab, ${c} 13%, transparent)`, whiteSpace: "nowrap" }}>
+    <span style={{ fontWeight: 500, color: c, whiteSpace: "nowrap" }}>
       {label}
     </span>
   );

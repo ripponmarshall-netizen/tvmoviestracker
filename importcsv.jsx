@@ -784,7 +784,7 @@ function CsvImportSheet({ items, tmdbKey, bingers, onImport, onClose }) {
           <span className="mono">{plan.same}</span> already up to date.
           {into && <> Into {into}.</>}
           {fresh > 0 && ` ${fmtWatches(fresh)} with dates go to your Activity charts on Profile.`}
-          {plan.kept > 0 && ` ${plural(plan.kept, "rating")} differ from yours; yours stay.`}
+          {plan.kept > 0 && ` ${plural(plan.kept, "rating")} in it ${plan.kept === 1 ? "isn't" : "aren't"} the same as yours; yours ${plan.kept === 1 ? "stays" : "stay"}.`}
           {plan.caughtUp.length > 0 && ` ${plural(plan.caughtUp.length, "show")} marked up to date will jump to the latest episode out${tmdbKey ? "" : " once you add a TMDB key"}.`}
           {unlinked > 0 && (tmdbKey
             ? ` ${plural(unlinked, "title")} will then be matched on TMDB for posters and episode details.`
@@ -810,8 +810,8 @@ function CsvImportSheet({ items, tmdbKey, bingers, onImport, onClose }) {
 /* What a Bingers export holds, in a line. */
 const bingersLine = (s) => [
   s.shows && plural(s.shows, "show"), s.movies && plural(s.movies, "movie"), s.watches && fmtWatches(s.watches),
-  s.again && `${s.again.toLocaleString("en-GB")} rewatched`, s.epRatings && `${s.epRatings.toLocaleString("en-GB")} episode ratings`,
-  s.ratings && `${s.ratings.toLocaleString("en-GB")} other ratings`, s.favourites && `${plural(s.favourites, "favourite")}`, s.lists && plural(s.lists, "list"),
+  s.again && `${s.again.toLocaleString("en-GB")} rewatched`, s.epRatings && plural(s.epRatings, "episode rating"),
+  s.ratings && plural(s.ratings, "other rating"), s.favourites && `${plural(s.favourites, "favourite")}`, s.lists && plural(s.lists, "list"),
 ].filter(Boolean).join(" · ");
 /* A tick box with a line under it. */
 function CheckRow({ on, onChange, label, sub }) {

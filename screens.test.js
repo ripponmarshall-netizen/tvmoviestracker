@@ -176,11 +176,23 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
     await page.waitForTimeout(900);
     return page;
   };
-  const shoot = async (page, name, full) => { await page.waitForTimeout(500); await page.screenshot({ path: path.join(OUT, `${name}.jpg`), type: "jpeg", quality: 78, fullPage: !!full }); };
+  // The pictures in view have arrived (or three seconds have gone by).
+  const drawn = (page) => page.waitForFunction(() => [...document.images].every((i) => { const r = i.getBoundingClientRect(); return r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth || (i.complete && getComputedStyle(i).opacity === "1"); }), null, { timeout: 3000 }).catch(() => {});
+  const shoot = async (page, name, full) => { await page.waitForTimeout(400); await drawn(page); await page.screenshot({ path: path.join(OUT, `${name}.jpg`), type: "jpeg", quality: 78, fullPage: !!full }); };
   const tab = async (page, name) => { await page.getByRole("tab", { name }).click(); await page.waitForTimeout(400); };
   const sheet = (page) => page.locator(".tvt-modal").last();
   const step = async (name, fn) => { try { await fn(); } catch (e) { if (!PICTURES_ONLY) check(name, false, String(e.message).split("\n")[0]); else console.log(`– ${name}: not in this version`); } };
 
+  // The loading screen, held up by keeping back the last script.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, colorScheme: "light", serviceWorkers: "block" });
+    await ctx.route(/\/app\.jsx/, () => {});
+    const page = await ctx.newPage();
+    page.goto(url).catch(() => {});
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: path.join(OUT, "loading.jpg"), type: "jpeg", quality: 78 });
+    await ctx.close();
+  }
   for (const scheme of ["light", "dark"]) {
     const page = await open(scheme);
     const n = (x) => `${scheme}-${x}`;

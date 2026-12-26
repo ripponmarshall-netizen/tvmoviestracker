@@ -273,7 +273,7 @@ function WatchingView({ items, tmdbKey, settled, onOpenItem, onOpenTile, onAdvan
       <ScreenTitle title="Watching" detail={pending ? "Updating…" : null} />
       {hero ? (
         <section style={{ marginBottom: 22 }}>
-          <SectionHeader title="Up Next" eyebrow="Logged most recently first" detail={groups.recent.length} />
+          <SectionHeader title="Up Next" detail={groups.recent.length} />
           <UpNextHero item={hero} d={dOf(hero)} onOpen={onOpenItem} onTick={() => onAdvance(hero.id)} onMore={() => onMore(hero)} />
           {rest.map((item, i) => (
             <AnimatedRow key={item.id} index={i} leaving={isLeaving(item.id)}>{row("recent")(item)}</AnimatedRow>

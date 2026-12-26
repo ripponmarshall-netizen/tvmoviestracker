@@ -455,7 +455,7 @@ function EpisodeSheet({ at, title, item, d, tmdbId, tmdbKey, hide, onSee, onUnse
               <Stepper label="Times watched" value={times} min={1} max={36} onChange={(v) => onTimes(item.id, { s, e }, v - 1)} />
             </div>
             <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-              <button type="button" onClick={() => onAgain(item.id, { s, e })} style={{ ...ghostBtn(), background: "var(--bg-1)", flex: 1, padding: "11px 8px" }}>Watched Again Today</button>
+              <button type="button" onClick={() => onAgain(item.id, { s, e })} style={{ ...ghostBtn(), background: "var(--bg-1)", flex: 1, padding: "9px 8px" }}>Watched Again</button>
               <button type="button" onClick={() => { onRewatchFrom(item.id, { s, e }); close(); }} style={{ ...ghostBtn(), background: "var(--bg-1)", flex: 1, padding: "11px 8px" }}>Rewatch from Here</button>
             </div>
           </div>
@@ -523,7 +523,7 @@ function EpisodeRatings({ item, d, tmdbId, tmdbKey, hide, onOpen }) {
     setPick(Math.min(pts.length - 1, Math.max(0, Math.round((ev.clientX - rect.left - L) / step))));
   };
   const avg = rated.reduce((a, p) => a + p.v, 0) / rated.length;
-  const ticks = [...new Set([lo, Math.round((lo + 10) / 2), 10])];
+  const ticks = range(lo, 10).filter((t) => 10 - lo <= 4 || (10 - t) % 2 === 0);
   const gap = Math.max(1, Math.ceil(starts.length / Math.floor((w - L) / 26)));
   return (
     <DetailSection title="Episode Ratings">

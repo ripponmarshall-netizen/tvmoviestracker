@@ -546,9 +546,9 @@ function ModalHead({ eyebrow, title, onClose, lead }) {
       {lead}
       <div style={{ minWidth: 0, flex: 1 }}>
         {eyebrow && <div className="label">{eyebrow}</div>}
-        <div style={{ fontSize: eyebrow ? 19 : 24, fontWeight: 500, letterSpacing: "-0.03em", lineHeight: 1.2, marginTop: eyebrow ? 2 : 0, overflowWrap: "anywhere" }}>{title}</div>
+        <div style={{ fontSize: eyebrow ? 17 : 20, fontWeight: 600, letterSpacing: "-0.022em", lineHeight: 1.2, marginTop: eyebrow ? 2 : 0, overflowWrap: "anywhere" }}>{title}</div>
       </div>
-      <button type="button" onClick={onClose} style={{ ...iconBtn(), color: "var(--ink-dim)" }} aria-label="Close"><XIcon /></button>
+      <button type="button" onClick={onClose} style={{ ...iconBtn(36), color: "var(--ink-dim)" }} aria-label="Close"><XIcon size={11} /></button>
     </div>
   );
 }

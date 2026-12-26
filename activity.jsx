@@ -4,6 +4,7 @@
    - Calendar: a heatmap of the days you watched, 26 weeks at a time, with
      your streaks and busiest day.
    - When You Watch: by day of the week, or by hour of the day.
+   - Hall of Fame: your records, and the sort of viewer you are.
    - Coming Up: a month calendar of new episodes of shows you're watching
      and releases on your lists, from TMDB.
    - Your Eras: the decades your shows and movies come from.
@@ -432,8 +433,8 @@ function useUpcomingSeasons(shows, key) {
 }
 
 /* ============ Hall of fame ============
-   Your records: the most of one show in a day, the longest run of days, the
-   most rewatched, the longest show you've got through; and, in a line, the
+   Your records: the most of one show in a day, the most rewatched, the
+   longest show you've got through; and, in a line, the
    sort of viewer that makes you. */
 function hallOfFame(items, events, stats) {
   const { timed } = splitBulk(events);
@@ -456,7 +457,6 @@ function hallOfFame(items, events, stats) {
   if (most && (most.n > 0 || most.eps > 0)) out.push({ k: "again", label: "Most rewatched", item: most.i, value: most.n ? `${most.n + 1} times` : `${most.eps} episodes`, sub: most.n ? (most.i.kind === "movie" ? "Movie" : "The whole show") : "seen again" });
   const longest = items.filter((i) => i.kind === "tv" && i.status !== "watchlist").map((i) => ({ i, n: Math.min(episodesWatched(i, cachedDetails("tv", i.tmdbId)), airedEpisodes(cachedDetails("tv", i.tmdbId)) || Infinity) })).sort((a, b) => b.n - a.n)[0];
   if (longest?.n >= 20) out.push({ k: "long", label: "Longest haul", item: longest.i, value: `${longest.n} episodes`, sub: fmtRuntime(longest.n * (cachedDetails("tv", longest.i.tmdbId)?.rt || EST_EPISODE_MIN)) });
-  if (stats.longest >= 3) out.push({ k: "streak", label: "Longest streak", value: `${stats.longest} days`, sub: "in a row" });
   return out;
 }
 /* The viewer you are, from when and how you watch. The first that fits. */
@@ -491,17 +491,17 @@ function HallOfFame({ items, stats, events, onOpenItem }) {
         </div>
       )}
       {rows.map((r, i) => (
-        <button key={r.k} type="button" className="tvt-wide-btn" disabled={!r.item} onClick={() => onOpenItem?.(r.item)} style={{
+        <button key={r.k} type="button" className="tvt-wide-btn" onClick={() => onOpenItem?.(r.item)} style={{
           width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "9px 0", minHeight: 56, margin: 0, background: "none", border: "none",
-          borderTop: i || type ? "1px solid var(--line-soft)" : "none", color: "inherit", font: "inherit", textAlign: "left", cursor: r.item ? "pointer" : "default",
+          borderTop: i || type ? "1px solid var(--line-soft)" : "none", color: "inherit", font: "inherit", textAlign: "left", cursor: "pointer",
         }}>
-          {r.item ? <Poster item={r.item} size={32} ratio={1.45} radius={9} /> : <span aria-hidden style={{ width: 32, display: "inline-flex", justifyContent: "center", color: "var(--accent)" }}><FlameIcon size={22} /></span>}
+          <Poster item={r.item} size={32} ratio={1.5} radius={6} />
           <span style={{ flex: 1, minWidth: 0 }}>
             <span style={{ display: "block", fontSize: 12, color: "var(--ink-dim)" }}>{r.label}</span>
-            <span style={{ display: "block", fontSize: 14, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.item ? r.item.title : r.value}</span>
+            <span style={{ display: "block", fontSize: 14, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.item.title}</span>
           </span>
           <span style={{ textAlign: "right", flexShrink: 0 }}>
-            {r.item && <span className="mono" style={{ display: "block", fontSize: 13.5, fontWeight: 600 }}>{r.value}</span>}
+            <span className="mono" style={{ display: "block", fontSize: 13.5, fontWeight: 600 }}>{r.value}</span>
             <span style={{ display: "block", fontSize: 12, color: "var(--ink-dim)" }}>{r.sub}</span>
           </span>
         </button>
