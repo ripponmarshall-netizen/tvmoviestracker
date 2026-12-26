@@ -484,7 +484,7 @@ function SectionHeader({ title, eyebrow, detail, action }) {
     <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, margin: "0 2px 9px" }}>
       <div style={{ minWidth: 0 }}>
         {eyebrow && <div style={{ fontSize: 12.5, color: "var(--ink-dim)", marginBottom: 1 }}>{eyebrow}</div>}
-        <h3 style={{ margin: 0, fontSize: 16.5, fontWeight: 600, letterSpacing: "-0.018em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</h3>
+        <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, letterSpacing: "-0.022em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</h3>
       </div>
       {detail != null && <span className="mono" style={{ fontSize: 12.5, color: "var(--ink-faint)", flexShrink: 0, paddingBottom: 3 }}>{detail}</span>}
       {action && (
@@ -512,11 +512,15 @@ function ProgressBar({ value, color = "var(--sunset)", height = 3, style }) {
 /* ModalFrame — the dimmed backdrop and card every modal shares. Pass the
    useModalDismiss() result as `dismiss`. sheet: a bottom sheet you can pull
    down to close; otherwise a centred dialog. Both scroll inside when tall.
-   flush: no padding, so artwork can run to the sheet's edges. */
-function ModalFrame({ dismiss, sheet, flush, zIndex = 70, maxWidth = 520, role = "dialog", label, children }) {
+   flush: no padding, so artwork can run to the sheet's edges. full: a sheet
+   that fills the screen; as well as pulling it down from its top, swiping
+   in from the left edge closes it, or calls `onBack` if there is one. */
+function ModalFrame({ dismiss, sheet, flush, full, onBack, zIndex = 70, maxWidth = 520, role = "dialog", label, children }) {
   const { ref, closing, close } = dismiss;
   const backdropRef = useRefC(null);
-  const flung = useSheetDrag(sheet ? ref : null, backdropRef, close);
+  const pulled = useSheetDrag(sheet || full ? ref : null, backdropRef, close);
+  const swiped = useEdgeSwipe(full ? ref : null, backdropRef, close, onBack);
+  const flung = pulled || swiped;
   const c = (closing ? " is-closing" : "") + (flung ? " is-flung" : "");
   // Only a press that starts on the backdrop closes the modal (a text
   // selection dragged out of a field also ends with a click there).
@@ -527,10 +531,10 @@ function ModalFrame({ dismiss, sheet, flush, zIndex = 70, maxWidth = 520, role =
     <div ref={backdropRef}
       onPointerDown={(e) => { downOnBackdrop.current = e.target === e.currentTarget; }}
       onClick={(e) => { if (e.target === e.currentTarget && downOnBackdrop.current) close(); }}
-      className={"tvt-backdrop" + (sheet ? " is-bottom" : "") + c} style={{ zIndex }}>
+      className={"tvt-backdrop" + (full ? " is-full" : sheet ? " is-bottom" : "") + c} style={{ zIndex }}>
       <div ref={ref} tabIndex={-1} onClick={(e) => e.stopPropagation()} role={role} aria-modal="true" aria-label={label}
-        className={"tvt-modal " + (sheet ? "tvt-sheet" : "tvt-center") + (flush ? " tvt-flush" : "") + c} style={{ maxWidth }}>
-        {sheet && <span className="tvt-grabber" aria-hidden />}
+        className={"tvt-modal " + (full ? "tvt-full" : sheet ? "tvt-sheet" : "tvt-center") + (flush ? " tvt-flush" : "") + c} style={full ? undefined : { maxWidth }}>
+        {sheet && !full && <span className="tvt-grabber" aria-hidden />}
         {children}
       </div>
     </div>,
@@ -594,6 +598,7 @@ function useSheetDrag(sheetRef, backdropRef, close) {
     const setY = (y) => {
       offset = y;
       el.style.transform = y ? `translateY(${y}px)` : "";
+      el.classList.toggle("is-pulled", y > 0);
       const bd = backdropRef.current;
       if (bd) bd.style.opacity = y > 0 ? String(Math.max(0.25, 1 - y / (el.offsetHeight * 1.4))) : "";
     };
@@ -669,6 +674,77 @@ function useSheetDrag(sheetRef, backdropRef, close) {
     };
   }, []);
   return flung;
+}
+
+/* useEdgeSwipe — swipe in from the screen's left edge to go back, as iOS
+   does between screens. The page follows the finger; past a third of the
+   way, or flicked, it goes, and otherwise slides home. With `onBack` it
+   slides home either way, onto the page before. */
+const EDGE = 26; // how near the edge the swipe has to start
+function useEdgeSwipe(pageRef, backdropRef, close, onBack) {
+  const [swiped, setSwiped] = useStateC(false);
+  const fns = useRefC({});
+  fns.current = { close, onBack };
+  useEffectC(() => {
+    const el = pageRef?.current;
+    if (!el) return;
+    let start = null, x = 0, on = false, done = false, last = null;
+    const setX = (v) => {
+      x = v;
+      el.style.transform = v ? `translateX(${v}px)` : "";
+      el.classList.toggle("is-pulled", v > 0);
+      if (backdropRef.current) backdropRef.current.style.opacity = v ? String(Math.max(0.25, 1 - v / (el.offsetWidth * 1.3))) : "";
+    };
+    const home = () => {
+      if (prefersReducedMotion()) { setX(0); return; }
+      springTo({ from: x, to: 0, onUpdate: setX });
+    };
+    const onStart = (e) => {
+      const t = e.touches[0];
+      start = !done && e.touches.length === 1 && t.clientX <= EDGE ? { x: t.clientX, y: t.clientY } : null;
+      on = false;
+    };
+    const onMove = (e) => {
+      if (!start) return;
+      const t = e.touches[0], dx = t.clientX - start.x, dy = t.clientY - start.y;
+      if (!on) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) > dx) { start = null; return; }
+        if (dx > 0 && dx >= Math.abs(dy) && e.cancelable) e.preventDefault();
+        if (dx < 8) return;
+        on = true;
+        el.getAnimations?.().forEach((an) => { try { an.finish(); } catch {} });
+      }
+      e.preventDefault();
+      last = { v: last ? (t.clientX - last.x) / Math.max(1, e.timeStamp - last.t) : 0, x: t.clientX, t: e.timeStamp };
+      setX(Math.max(0, dx));
+    };
+    const onEnd = (e) => {
+      if (!start || !on) { start = null; return; }
+      start = null; on = false;
+      const fast = last && e.timeStamp - last.t < 80 && last.v > 0.5;
+      last = null;
+      if (!fast && x < el.offsetWidth / 3) { home(); return; }
+      if (fns.current.onBack) { fns.current.onBack(); home(); return; }
+      done = true;
+      setSwiped(true);
+      el.style.transition = "transform 170ms cubic-bezier(0.3, 0.7, 0.6, 1)";
+      const bd = backdropRef.current;
+      if (bd) { bd.style.transition = "opacity 200ms ease-out"; bd.style.opacity = "0"; }
+      requestAnimationFrame(() => { el.style.transform = `translateX(${el.offsetWidth + 20}px)`; });
+      fns.current.close();
+    };
+    el.addEventListener("touchstart", onStart, { passive: true });
+    el.addEventListener("touchmove", onMove, { passive: false });
+    el.addEventListener("touchend", onEnd);
+    el.addEventListener("touchcancel", onEnd);
+    return () => {
+      el.removeEventListener("touchstart", onStart);
+      el.removeEventListener("touchmove", onMove);
+      el.removeEventListener("touchend", onEnd);
+      el.removeEventListener("touchcancel", onEnd);
+    };
+  }, []);
+  return swiped;
 }
 
 /* useModalDismiss — close on Escape, lock background scroll, trap focus,

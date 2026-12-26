@@ -84,8 +84,8 @@ function PosterCard({ tile, sub, status, onOpen, width = 116, progress }) {
       background: "none", border: "none", padding: 0, margin: 0,
       textAlign: "left", color: "inherit", font: "inherit", cursor: "pointer",
     }}>
-      <span style={{ position: "relative", display: "block", borderRadius: 10, boxShadow: "0 10px 20px -16px rgba(0,0,0,0.55)" }}>
-        <Poster item={tile} size={width} ratio={1.5} radius={10} />
+      <span style={{ position: "relative", display: "block", borderRadius: 12, boxShadow: "0 10px 20px -16px rgba(0,0,0,0.55)" }}>
+        <Poster item={tile} size={width} ratio={1.5} radius={12} />
         {status && <StatusBadge status={status} />}
         {progress && (
           <span role="img" aria-label={progress.l} title={progress.l} style={{ position: "absolute", left: 8, right: 8, bottom: 8, height: 5, borderRadius: 5, background: "rgba(0,0,0,0.55)", boxShadow: "0 0 0 1px rgba(0,0,0,0.25)", overflow: "hidden" }}>
@@ -211,7 +211,7 @@ function LongList({ items, render, leaving, step = 20 }) {
 
 /* ============ Watching ============
    Up Next from what you've logged lately, most recent first: the latest
-   as a big card, the rest as rows. After a quiet month it's filled with the
+   fills the top of the screen, the rest are a shelf of wide cards. After a quiet month it's filled with the
    shows you logged last that still have something to watch, so what you're
    on is always at the top. Then shows you haven't started, ones
    you're caught up on, your watchlist, titles like your recent ones, what
@@ -271,14 +271,20 @@ function WatchingView({ items, tmdbKey, settled, onOpenItem, onOpenTile, onAdvan
 
   return (
     <main className="tvt-view tvt-page" style={{ padding: PAGE_PAD }}>
-      <ScreenTitle title="Watching" detail={pending ? "Updating…" : null} />
+      {!hero && <ScreenTitle title="Watching" detail={pending ? "Updating…" : null} />}
       {hero ? (
-        <section style={{ marginBottom: 22 }}>
-          <SectionHeader title="Up Next" detail={groups.recent.length} />
-          <UpNextHero item={hero} d={dOf(hero)} onOpen={onOpenItem} onTick={() => onAdvance(hero.id)} onMore={() => onMore(hero)} />
-          {rest.map((item, i) => (
-            <AnimatedRow key={item.id} index={i} leaving={isLeaving(item.id)}>{row("recent")(item)}</AnimatedRow>
-          ))}
+        <section style={{ marginBottom: 26 }}>
+          <UpNextHero key={hero.id} item={hero} d={dOf(hero)} tmdbKey={tmdbKey} onOpen={onOpenItem} onTick={() => onAdvance(hero.id)} onMore={() => onMore(hero)} />
+          {rest.length > 0 && (
+            <>
+              <SectionHeader title="Up Next" detail={pending ? "Updating…" : rest.length} />
+              <div className="tvt-shelf">
+                {rest.map((item) => (
+                  <UpNextCard key={item.id} item={item} d={dOf(item)} leaving={isLeaving(item.id)} onOpen={onOpenItem} onTick={() => tick(item, "recent")} onMore={() => onMore(item)} />
+                ))}
+              </div>
+            </>
+          )}
         </section>
       ) : watching.length ? (
         <Card style={{ textAlign: "center", padding: "22px 20px", marginBottom: 22 }}>
@@ -352,47 +358,6 @@ function WatchingView({ items, tmdbKey, settled, onOpenItem, onOpenTile, onAdvan
   );
 }
 
-/* The title you watched most recently, big: its artwork, what's next and a
-   button to tick it off. The tick and the menu sit beside the card's own
-   button (buttons can't nest), over its corners. */
-function UpNextHero({ item, d, onOpen, onTick, onMore }) {
-  const info = upNextInfo(item, d);
-  const press = useLongPress(onMore);
-  return (
-    <div style={{ position: "relative", marginBottom: 10 }}>
-      <button type="button" className="tvt-wide-btn tvt-hold tvt-hero" ref={press.ref} onClick={press.guard(() => onOpen(item))} style={{
-        position: "relative", display: "block", width: "100%", borderRadius: 18, overflow: "hidden",
-        border: "none", padding: 0, margin: 0, background: "var(--bg-2)", color: "#fff", textAlign: "left", font: "inherit", cursor: "pointer",
-        boxShadow: "0 24px 40px -30px rgba(0,0,0,0.7)",
-      }}>
-        <Backdrop path={d?.backdrop} poster={item.poster} title={item.title} size="w1280" />
-        <span aria-hidden style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,0,0,0) 30%, rgba(0,0,0,0.85) 100%)" }} />
-        <span style={{ position: "absolute", left: 18, right: info.canTick ? 136 : 18, bottom: 17 }}>
-          <span style={{ display: "block", fontSize: 12.5, fontWeight: 500, color: "rgba(255,255,255,0.8)" }}>{item.rewatching ? "Rewatching" : item.kind === "tv" ? "Next episode" : "Movie"}</span>
-          <span style={{ display: "block", fontSize: 20, fontWeight: 600, letterSpacing: "-0.025em", marginTop: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.title}</span>
-          <span key={info.line} className="tvt-pop" style={{ fontSize: 13, color: "rgba(255,255,255,0.86)", marginTop: 3 }}>
-            <span className="mono" style={{ fontWeight: 500 }}>{info.line}</span>{info.sub && ` · ${info.sub}`}
-          </span>
-          {info.progress != null && <ProgressBar value={info.progress} height={4} style={{ marginTop: 10, background: "rgba(255,255,255,0.25)" }} />}
-        </span>
-      </button>
-      <button type="button" onClick={onMore} aria-label={`${item.title} options`} style={{
-        position: "absolute", top: 12, right: 12, width: 40, height: 40, borderRadius: 999, border: "none", padding: 0,
-        display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#fff",
-        background: "rgba(0,0,0,0.38)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)",
-      }}><MoreIcon size={18} /></button>
-      {info.canTick && (
-        <button type="button" onClick={onTick} className="tvt-tick" aria-label={info.tick !== "Watched" ? `Finish ${item.title}` : item.kind === "tv" ? `Mark ${item.title} ${info.line} watched` : `Mark ${item.title} watched`} style={{
-          position: "absolute", right: 14, bottom: 14, display: "inline-flex", alignItems: "center", gap: 6,
-          padding: "8px 15px", minHeight: 38, borderRadius: 999, border: "none",
-          background: "#fff", color: "#1b1b1d", fontWeight: 500, fontSize: 13.5, cursor: "pointer",
-          boxShadow: "0 6px 18px -8px rgba(0,0,0,0.6)",
-        }}><CheckIcon size={16} />{info.tick}</button>
-      )}
-    </div>
-  );
-}
-
 /* An Up Next row: a still, the title, the next episode and how far along
    you are, with a tick for the next episode and a "…" menu. With
    `lastWatched` (On Hold rows), when you last watched it stands in for the
@@ -447,23 +412,23 @@ function BecauseShelf({ seed, tmdbKey, lib, onOpen }) {
   if (error || (recs && !shown.length)) return null;
   return (
     <Shelf eyebrow="Because you watched" title={seed.title}>
-      {recs ? shown.map((t) => <PosterCard key={titleKey(t.kind, t.tmdbId)} tile={t} onOpen={onOpen} />) : <SkeletonCards />}
+      {recs ? shown.map((t) => <StillCard key={titleKey(t.kind, t.tmdbId)} tile={t} onOpen={onOpen} />) : <SkeletonStills />}
     </Shelf>
   );
 }
 
 /* ============ Explore ============
-   What's popular, from TMDB: a carousel of today's trending titles, then
-   shelves (what's hot this week, popular, new, top rated), for shows,
+   What's popular, from TMDB: today's trending titles, one filling the top
+   of the screen at a time, then search, then shelves (what's hot this week, popular, new, top rated), for shows,
    movies or both. Searching swaps the shelves for results. */
 const EXPLORE = {
   all: {
     hero: { path: "/trending/all/day" },
     rows: [
-      { title: "What's Hot This Week", path: "/trending/all/week" },
+      { title: "What's Hot This Week", path: "/trending/all/week", wide: true },
       { title: "Popular Shows", path: "/tv/popular", kind: "tv" },
       { title: "Popular Movies", path: "/movie/popular", kind: "movie" },
-      { title: "In Cinemas", path: "/movie/now_playing", kind: "movie" },
+      { title: "In Cinemas", path: "/movie/now_playing", kind: "movie", wide: true },
       { title: "Airing Today", path: "/tv/airing_today", kind: "tv" },
       { title: "Top Rated Shows", path: "/tv/top_rated", kind: "tv" },
       { title: "Top Rated Movies", path: "/movie/top_rated", kind: "movie" },
@@ -472,20 +437,20 @@ const EXPLORE = {
   tv: {
     hero: { path: "/trending/tv/day", kind: "tv" },
     rows: [
-      { title: "What's Hot This Week", path: "/trending/tv/week", kind: "tv" },
+      { title: "What's Hot This Week", path: "/trending/tv/week", kind: "tv", wide: true },
       { title: "Popular", path: "/tv/popular", kind: "tv" },
       { title: "Airing Today", path: "/tv/airing_today", kind: "tv" },
-      { title: "On the Air", path: "/tv/on_the_air", kind: "tv" },
+      { title: "On the Air", path: "/tv/on_the_air", kind: "tv", wide: true },
       { title: "Top Rated", path: "/tv/top_rated", kind: "tv" },
     ],
   },
   movie: {
     hero: { path: "/trending/movie/day", kind: "movie" },
     rows: [
-      { title: "What's Hot This Week", path: "/trending/movie/week", kind: "movie" },
+      { title: "What's Hot This Week", path: "/trending/movie/week", kind: "movie", wide: true },
       { title: "Popular", path: "/movie/popular", kind: "movie" },
       { title: "In Cinemas", path: "/movie/now_playing", kind: "movie" },
-      { title: "Coming Soon", path: "/movie/upcoming", kind: "movie" },
+      { title: "Coming Soon", path: "/movie/upcoming", kind: "movie", wide: true },
       { title: "Top Rated", path: "/movie/top_rated", kind: "movie" },
     ],
   },
@@ -496,6 +461,8 @@ function ExploreView({ items, tmdbKey, kind, setKind, query, setQuery, onOpen, o
   const [attempt, setAttempt] = useStateB(0);
   const anime = kind === "anime";
   const searching = query.trim().length >= 2;
+  // The pictures give way to the results, so start them at the top.
+  React.useLayoutEffect(() => { if (searching) window.scrollTo(0, 0); }, [searching]);
   // Anime searches AniList (it knows romaji names); the rest, TMDB.
   const tmdbSearch = useTmdbSearch(query, tmdbKey, searching && !anime, 20);
   const aniSearch = useAnilistSearch(query, searching && anime);
@@ -548,7 +515,9 @@ function ExploreView({ items, tmdbKey, kind, setKind, query, setQuery, onOpen, o
 
   return (
     <main className="tvt-view tvt-page" style={{ padding: PAGE_PAD }}>
-      <ScreenTitle title="Explore" />
+      {searching ? <ScreenTitle title="Explore" />
+        : anime ? <AnimeFeatures key={"anime" + attempt} statusOf={statusOf} onOpen={onOpen} onAdd={quickAdd} />
+        : <TmdbFeatures key={kind + attempt} plan={plan} tmdbKey={tmdbKey} statusOf={statusOf} onOpen={onOpen} onAdd={quickAdd} />}
       <SearchField value={query} onChange={setQuery} placeholder={anime ? "Anime, in English or Japanese" : undefined} />
       {toggle}
       {searching ? (
@@ -569,7 +538,21 @@ function ExploreView({ items, tmdbKey, kind, setKind, query, setQuery, onOpen, o
   );
 }
 
-/* Explore → Anime: AniList's trending carousel (its banners), then this
+/* The titles filling the top of Explore. Until they arrive, or if they
+   can't be had (the shelves say why), the screen has its plain title. */
+function TmdbFeatures({ plan, tmdbKey, statusOf, onOpen, onAdd }) {
+  const { results, error } = useTmdbList(plan.hero.path, plan.hero.kind, tmdbKey);
+  if (error && !results) return <ScreenTitle title="Explore" />;
+  return results?.length ? <FeatureRow tiles={results} label="today" tmdbKey={tmdbKey} statusOf={statusOf} onOpen={onOpen} onAdd={onAdd} /> : <div className="tvt-key tvt-key-row tvt-skel" />;
+}
+function AnimeFeatures({ statusOf, onOpen, onAdd }) {
+  const { shelves, lists, error } = useAnimeExplore();
+  if (error && !lists) return <ScreenTitle title="Explore" />;
+  const tiles = lists?.[shelves[0].k];
+  return tiles?.length ? <FeatureRow tiles={tiles} label="on AniList" statusOf={statusOf} onOpen={onOpen} onAdd={onAdd} /> : <div className="tvt-key tvt-key-row tvt-skel" />;
+}
+
+/* Explore → Anime: below AniList's trending titles (AnimeFeatures), this
    season's, next season's, the most popular, the top rated and the films.
    Airing cards say when their next episode is out. */
 function AnimeShelves({ statusOf, onOpen }) {
@@ -583,18 +566,9 @@ function AnimeShelves({ statusOf, onOpen }) {
       </Card>
     );
   }
-  const [hero, ...rows] = shelves;
   return (
     <div className="tvt-view">
-      <section style={{ marginBottom: 26 }}>
-        <SectionHeader title={hero.title} eyebrow="On AniList" />
-        <div className="tvt-shelf">
-          {lists
-            ? (lists[hero.k] || []).slice(0, 10).map((t, i) => <HeroCard key={tileKey(t)} tile={t} rank={i + 1} status={statusOf(t)} onOpen={onOpen} />)
-            : [0, 1].map((i) => <span key={i} className="tvt-skel" style={{ flex: "0 0 86%", maxWidth: 460, aspectRatio: "16 / 10", borderRadius: 18 }} />)}
-        </div>
-      </section>
-      {rows.map((r) => {
+      {shelves.slice(1).map((r) => {
         const list = lists?.[r.k];
         if (lists && !list?.length) return null;
         return (
@@ -609,7 +583,7 @@ function AnimeShelves({ statusOf, onOpen }) {
 
 function ExploreShelves({ plan, tmdbKey, statusOf, onOpen, onRetry }) {
   const hero = useTmdbList(plan.hero.path, plan.hero.kind, tmdbKey);
-  // The carousel failing means TMDB can't be reached (or the key's bad):
+  // The trending list failing means TMDB can't be reached (or the key's bad):
   // say so once, rather than under every shelf.
   if (hero.error && !hero.results) {
     return (
@@ -622,38 +596,8 @@ function ExploreShelves({ plan, tmdbKey, statusOf, onOpen, onRetry }) {
   }
   return (
     <div className="tvt-view">
-      <section style={{ marginBottom: 26 }}>
-        <SectionHeader title="Trending Today" />
-        <div className="tvt-shelf">
-          {hero.results
-            ? hero.results.slice(0, 10).map((t, i) => <HeroCard key={titleKey(t.kind, t.tmdbId)} tile={t} rank={i + 1} status={statusOf(t)} onOpen={onOpen} />)
-            : [0, 1].map((i) => <span key={i} className="tvt-skel" style={{ flex: "0 0 86%", maxWidth: 460, aspectRatio: "16 / 10", borderRadius: 18 }} />)}
-        </div>
-      </section>
       {plan.rows.map((row) => <TmdbShelf key={row.path} row={row} tmdbKey={tmdbKey} statusOf={statusOf} onOpen={onOpen} />)}
     </div>
-  );
-}
-
-/* A wide card for the trending carousel, as the TV app draws its hero row. */
-function HeroCard({ tile, rank, status, onOpen }) {
-  return (
-    <button type="button" className="tvt-wide-btn tvt-hero-card" onClick={() => onOpen(tile)} style={{
-      position: "relative", flex: "0 0 86%", maxWidth: 460, aspectRatio: "16 / 10", scrollSnapAlign: "start",
-      borderRadius: 18, overflow: "hidden", border: "none", padding: 0, margin: 0,
-      background: "var(--bg-2)", color: "#fff", textAlign: "left", font: "inherit", cursor: "pointer",
-    }}>
-      <Backdrop path={tile.backdrop} url={tile.banner} poster={tile.poster} img={tile.img} title={tile.title} />
-      <span aria-hidden style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,0.82) 100%)" }} />
-      <span style={{ position: "absolute", left: 16, right: 16, bottom: 14 }}>
-        <span style={{ display: "block", fontSize: 12.5, fontWeight: 500, color: "rgba(255,255,255,0.8)" }}>
-          #{rank} · {tile.anime ? (tile.kind === "tv" ? "Anime" : "Anime Movie") : tile.kind === "tv" ? "Show" : "Movie"}
-        </span>
-        <span style={{ display: "block", fontSize: 18, fontWeight: 500, letterSpacing: "-0.03em", marginTop: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{tile.title}</span>
-        <span style={{ display: "block", fontSize: 12.5, color: "rgba(255,255,255,0.85)", marginTop: 2 }}>{animeMeta(tile)}</span>
-      </span>
-      {status && <StatusBadge status={status} />}
-    </button>
   );
 }
 
@@ -664,8 +608,9 @@ function TmdbShelf({ row, tmdbKey, statusOf, onOpen }) {
   return (
     <Shelf title={row.title}>
       {st.results
-        ? st.results.map((t) => <PosterCard key={titleKey(t.kind, t.tmdbId)} tile={t} status={statusOf(t)} onOpen={onOpen} />)
-        : <SkeletonCards />}
+        ? st.results.map((t) => (row.wide ? <StillCard key={titleKey(t.kind, t.tmdbId)} tile={t} status={statusOf(t)} onOpen={onOpen} />
+          : <PosterCard key={titleKey(t.kind, t.tmdbId)} tile={t} status={statusOf(t)} onOpen={onOpen} />))
+        : row.wide ? <SkeletonStills /> : <SkeletonCards />}
     </Shelf>
   );
 }

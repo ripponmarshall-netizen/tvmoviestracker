@@ -336,7 +336,7 @@ async function pushRows(userId, rows, onSaved, path = "/rpc/tvt_push") {
    history here, and what it hasn't got is sent. The database merges too, so
    neither side can lose a date to the other: an empty device sends nothing
    and is filled. `m.log` is { since, sigs }, as in readLogSync. Returns
-   whether anything was sent. */
+   whether anything came or went. */
 const WATCH_PAGE = 2000;
 const WATCH_CHUNK = 1000;
 async function pullWatches(userId, since) {
@@ -378,7 +378,7 @@ async function syncWatches(userId, m, live, onProgress) {
     await writeLogSync(userId, m.log);
     if (out.length > WATCH_CHUNK) onProgress(`${Math.min(i + WATCH_CHUNK, out.length).toLocaleString("en-GB")} of ${out.length.toLocaleString("en-GB")} watch entries`);
   }
-  return out.length > 0;
+  return got.rows.length > 0 || out.length > 0;
 }
 
 /* useCloudSync — keeps the list in step with the account while signed in.
@@ -443,7 +443,7 @@ function useCloudSync(userId, items, itemsRef, mergeItems) {
     // Then the day's copy, and a count of what's there, by the database.
     const copy = Date.now() - (m.copied || 0) > COPY_EVERY;
     if (copy) { await cloudData(uid, "/rpc/tvt_make_copy", { p_kind: "auto" }); m.copied = Date.now(); }
-    if (copy || dates || out.length || !m.saved) m.saved = await cloudData(uid, "/rpc/tvt_saved", {});
+    if (copy || dates || got.rows.length || out.length || !m.saved) m.saved = await cloudData(uid, "/rpc/tvt_saved", {});
   };
 
   const run = useRefS(null);

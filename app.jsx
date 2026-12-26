@@ -3,7 +3,7 @@
 const { useState, useEffect, useMemo, useRef } = React;
 
 const APP_NAME = "Nostalgiaa";
-const APP_VERSION = "2.2.0";
+const APP_VERSION = "2.3.0";
 // The maker's tag, in the footer of Profile and in Settings → About.
 const MAKER_TAG = "Workflow Coaching and Optimization";
 
@@ -176,7 +176,7 @@ function loadState() {
 }
 /* Everything here can be fetched again: dropped to make room when the
    device's storage is full, so the list itself always saves. */
-const CACHE_KEYS = ["tvt:tmdb:v1", "tvt:lists:v1", "tvt:recs:v1", "tvt:seasons:v1", "tvt:tvmaze:v1", "tvt:wikidata:v1", "tvt:traktstats:v1", "tvt:anilist:v1"];
+const CACHE_KEYS = ["tvt:tmdb:v1", "tvt:lists:v1", "tvt:recs:v1", "tvt:seasons:v1", "tvt:tvmaze:v1", "tvt:wikidata:v1", "tvt:traktstats:v1", "tvt:anilist:v1", "tvt:art:v1"];
 let saveFailed = false;
 function saveState(state) {
   const data = JSON.stringify({ v: 1, ...state });
@@ -783,10 +783,11 @@ function App() {
     const keys = exact ? new Set([...Object.keys(watchLogData()), ...Object.keys(log)]) : Object.keys(log);
     const before = setWatchTimes([...keys].map((k) => [k, exact ? log[k] || [] : [...watchTimes(k), ...(log[k] || [])]]));
     updateItems(() => next, { whole: true });
+    const settings = { region, spoilers };
     if (exact) applySettings(data.settings);
     const dates = before.reduce((n, [k, was]) => n + Math.max(0, watchTimes(k).length - was.length), 0);
     const message = exact ? "Everything is back as it was" : add.length || dates ? `Added back ${plural(add.length, "title")} and ${plural(dates, "watch date")}` : "Nothing was missing";
-    showToast(message, { action: { label: "Undo", onClick: () => { setWatchTimes(before); updateItems(() => prev.map(touch), { whole: true }); } } });
+    showToast(message, { action: { label: "Undo", onClick: () => { setWatchTimes(before); updateItems(() => prev.map(touch), { whole: true }); if (exact) applySettings(settings); } } });
   };
 
   // One part of the library cleared (Settings → Start Again), with Undo.
@@ -1028,15 +1029,19 @@ function App() {
    tab. Titles are added from Explore's search. */
 function Header({ onSettings }) {
   // The hairline under the header only shows once the page has scrolled.
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 4);
+  const [state, setState] = useState("");
+  React.useLayoutEffect(() => {
+    // Over key art (keyart.jsx, useOverHeader) it stays clear for longer.
+    const onScroll = () => {
+      const over = Number(document.body.dataset.over) || 0;
+      setState(window.scrollY > (over || 4) ? " is-scrolled" : over ? " is-over" : "");
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
   return (
-    <header className={"tvt-header" + (scrolled ? " is-scrolled" : "")}>
+    <header className={"tvt-header" + state}>
       <div className="tvt-header-inner">
         <img src="icon.svg" alt="" width="26" height="26" style={{ display: "block", borderRadius: 7, flexShrink: 0 }} />
         <h1 className="tvt-wordmark">{APP_NAME}</h1>
