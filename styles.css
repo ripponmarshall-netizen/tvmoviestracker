@@ -746,7 +746,450 @@ button:focus-visible {
 .tvt-poster-full.is-closing {
   animation: tvtFadeOut 0.18s ease forwards;
 }
-/* The big poster settles in as the sheet arrives. */
+/* ----- Key art -----
+   Artwork that runs edge to edge under the header and the status bar, and
+   fades into the page, with the title over the fade. --key-h is how much
+   of the screen it takes. */
+.tvt-screen {
+  overflow-x: clip;
+}
+.tvt-key {
+  --key-h: clamp(360px, 60svh, 600px);
+  --fade: 330px; /* how far up the page's colour reaches */
+  position: relative;
+  height: var(--key-h);
+}
+/* On a screen it reaches up behind the header and out past the column. */
+.tvt-key-page,
+.tvt-key-row {
+  margin: calc(-65px - var(--safe-top)) calc(50% - 50vw) 0;
+  margin-bottom: 18px;
+}
+.tvt-key-row {
+  --key-h: clamp(330px, 55svh, 560px);
+}
+.tvt-view > .tvt-key,
+.tvt-view > section:first-child:has(> .tvt-key-page) {
+  animation: tvtFadeIn 0.45s ease backwards;
+}
+.tvt-key.tvt-skel {
+  border-radius: 0;
+}
+.tvt-key-open {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+/* A press on something this big shouldn't shrink it. */
+.tvt-key-open:not(:disabled):active {
+  scale: none;
+}
+.tvt-key-art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.tvt-key-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+/* Dark at the top for the clock and buttons; the page's own colour coming
+   up from the bottom, solid by the edge. */
+.tvt-key-shade {
+  position: absolute;
+  inset: 0 0 -1px;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.12) 80px, rgba(0, 0, 0, 0) 150px),
+    linear-gradient(
+      0deg,
+      var(--bg) 0,
+      color-mix(in srgb, var(--bg) 97%, transparent) calc(var(--fade) * 0.25),
+      color-mix(in srgb, var(--bg) 88%, transparent) calc(var(--fade) * 0.45),
+      color-mix(in srgb, var(--bg) 66%, transparent) calc(var(--fade) * 0.62),
+      color-mix(in srgb, var(--bg) 28%, transparent) calc(var(--fade) * 0.8),
+      transparent var(--fade)
+    );
+}
+.tvt-key-text {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 0 calc(var(--pad-r) + 8px) 0 calc(var(--pad-l) + 8px);
+}
+.tvt-key-eyebrow {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.tvt-key-title {
+  margin: 3px 0 0;
+  max-width: 100%;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.06;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  padding-bottom: 0.08em;
+}
+.tvt-key-line {
+  margin-top: 5px;
+  font-size: 13px;
+  color: var(--ink-dim);
+}
+.tvt-key-actions {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 16px;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 0 var(--pad-r) 0 var(--pad-l);
+  pointer-events: none;
+}
+.tvt-key-actions > * {
+  pointer-events: auto;
+}
+.tvt-key-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 172px;
+  min-height: 46px;
+  padding: 0 22px;
+  border: none;
+  border-radius: 999px;
+  background: var(--btn);
+  color: var(--btn-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: var(--press);
+}
+.tvt-key-btn:disabled {
+  opacity: 0.5;
+}
+.tvt-key-btn.is-quiet,
+.tvt-key-round {
+  background: color-mix(in srgb, var(--ink) 13%, transparent);
+  color: var(--ink);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+}
+.tvt-key-btn.is-wide {
+  width: 100%;
+  max-width: 380px;
+  min-height: 50px;
+}
+.tvt-key-round {
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: var(--press);
+}
+.tvt-key-main {
+  padding: 14px var(--pad-r) 0 var(--pad-l);
+  text-align: center;
+}
+.tvt-key-pages {
+  display: flex;
+  height: 100%;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.tvt-key-pages::-webkit-scrollbar {
+  display: none;
+}
+.tvt-key-slide {
+  position: relative;
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+.tvt-key-dots {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.tvt-key-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 6px;
+  background: var(--ink);
+  opacity: 0.28;
+  transition:
+    width 0.3s var(--ease-snappy),
+    opacity 0.2s ease;
+}
+.tvt-key-dots i.is-on {
+  width: 18px;
+  opacity: 0.9;
+}
+/* On an iPad or a phone on its side: a wide still, the title at its left. */
+@media (min-width: 700px), (orientation: landscape) {
+  .tvt-key {
+    --key-h: clamp(300px, 58svh, 620px);
+  }
+  .tvt-key-text {
+    align-items: flex-start;
+    text-align: left;
+    padding-left: var(--pad-l);
+  }
+  .tvt-key-title {
+    font-size: 38px;
+  }
+  .tvt-key-actions {
+    justify-content: flex-start;
+  }
+  .tvt-key-main {
+    text-align: left;
+  }
+}
+
+/* A wide card: a 16:9 still, then two lines. */
+.tvt-wide {
+  position: relative;
+  flex: 0 0 auto;
+  width: min(66vw, 268px);
+  scroll-snap-align: start;
+  transition:
+    opacity 0.2s ease,
+    transform 0.22s ease;
+}
+.tvt-wide.is-leaving {
+  opacity: 0;
+  transform: scale(0.92);
+}
+.tvt-wide-open {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tvt-wide > .tvt-wide-open {
+  width: 100%;
+}
+.tvt-wide-pic {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--bg-2);
+  box-shadow: 0 0 0 1px var(--card-edge);
+}
+.tvt-wide-pic.is-next {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+}
+.tvt-wide-text {
+  display: block;
+  padding: 9px 34px 0 2px;
+  min-width: 0;
+}
+.tvt-wide-bar {
+  position: absolute;
+  left: 10px;
+  right: 60px;
+  bottom: 11px;
+  height: 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.35);
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+.tvt-wide-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: #fff;
+}
+.tvt-wide > .tvt-wide-tick {
+  position: absolute;
+  right: 8px;
+  top: calc(min(66vw, 268px) * 9 / 16 - 46px);
+  width: 38px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  color: #1b1b1d;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  transition: var(--press);
+}
+.tvt-wide-more {
+  position: absolute;
+  right: -6px;
+  top: calc(min(66vw, 268px) * 9 / 16 + 3px);
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+.tvt-wide-seen {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: #1b1b1d;
+  background: rgba(255, 255, 255, 0.92);
+}
+
+/* ----- A page that fills the screen (a title's) ----- */
+.tvt-backdrop.is-full {
+  padding: 0;
+  align-items: stretch;
+}
+.tvt-modal.tvt-full {
+  --seg: var(--bg-2);
+  position: relative;
+  max-width: none;
+  height: 100%;
+  overflow-x: hidden;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: var(--bg);
+  animation:
+    tvtFullIn 0.5s var(--ease-soft),
+    tvtSheetFade 0.18s ease-out;
+}
+.tvt-modal.tvt-full.is-closing {
+  animation: tvtFullOut 0.18s ease-in forwards;
+}
+.tvt-modal.tvt-full.is-flung.is-closing {
+  animation: none;
+}
+/* Being pulled down or swiped away, it has a sheet's corners. */
+.tvt-modal.tvt-full.is-pulled {
+  border-radius: 34px;
+}
+@keyframes tvtFullIn {
+  from {
+    transform: translateY(7%) scale(0.95);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes tvtFullOut {
+  to {
+    transform: translateY(5%) scale(0.96);
+    opacity: 0;
+  }
+}
+.tvt-full .tvt-key {
+  --key-h: min(150vw, 70svh);
+  --fade: 240px;
+}
+.tvt-full .tvt-key-text.is-title {
+  pointer-events: none;
+}
+.tvt-full .tvt-key-title {
+  font-size: 32px;
+}
+.tvt-full .tvt-glass-btn {
+  top: calc(var(--safe-top) + 10px);
+  width: 38px;
+  height: 38px;
+}
+.tvt-full .tvt-sheet-bar {
+  height: calc(var(--safe-top) + 58px);
+  padding: var(--safe-top) 62px 0;
+}
+.tvt-full-body {
+  --sec-l: var(--pad-l);
+  --sec-r: var(--pad-r);
+  max-width: var(--page-max);
+  margin: 0 auto;
+}
+@media (min-width: 700px), (orientation: landscape) {
+  .tvt-full .tvt-key {
+    --key-h: clamp(280px, 62svh, 760px);
+  }
+  .tvt-full .tvt-key-title {
+    font-size: 42px;
+  }
+}
+/* A phone on its side has little height to spare. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .tvt-key {
+    --fade: 250px;
+  }
+  .tvt-full .tvt-key {
+    --key-h: 78svh;
+    --fade: 150px;
+  }
+  .tvt-key .tvt-key-title,
+  .tvt-full .tvt-key-title {
+    font-size: 28px;
+  }
+}
+/* The poster on a book's sheet settles in as it arrives. */
 .tvt-detail-poster {
   display: inline-flex;
   animation: tvtPosterIn 0.75s var(--ease-snappy) 0.08s backwards;
@@ -826,23 +1269,9 @@ button:focus-visible {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px 4px;
 }
-/* Up Next's big card: 16:10 on a phone; on an iPad, wider and capped, so
-   it doesn't fill the screen. */
-.tvt-hero {
-  aspect-ratio: 16 / 10;
-}
 @media (min-width: 700px) {
   .tvt-awards {
     grid-template-columns: repeat(8, minmax(0, 1fr));
-  }
-  .tvt-hero {
-    aspect-ratio: 21 / 9;
-  }
-}
-/* iPhone in landscape: little height, so the big card stays short. */
-@media (max-height: 500px) and (orientation: landscape) {
-  .tvt-hero {
-    aspect-ratio: 3 / 1;
   }
 }
 /* A list pushed over a tab slides in from the right, as in iOS. */
@@ -867,13 +1296,25 @@ button:focus-visible {
   align-items: flex-start;
   gap: 12px;
   overflow-x: auto;
-  margin: 0 calc(-1 * var(--pad-r)) 0 calc(-1 * var(--pad-l));
-  padding: 2px var(--pad-r) 6px var(--pad-l);
+  margin: -4px calc(-1 * var(--pad-r)) 0 calc(-1 * var(--pad-l));
+  padding: 6px var(--pad-r) 6px var(--pad-l);
   scroll-snap-type: x mandatory;
   scroll-padding: 0 var(--pad-r) 0 var(--pad-l);
   overscroll-behavior-x: contain;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
+}
+/* Wider than the column: shelves run on to the screen's edges. */
+@media (min-width: 700px) {
+  .tvt-screen .tvt-shelf,
+  .tvt-full .tvt-shelf {
+    --edge: calc(max(0px, (100vw - var(--page-max)) / 2) + var(--pad-l));
+    margin-left: calc(-1 * var(--edge));
+    margin-right: calc(-1 * var(--edge));
+    padding-left: var(--edge);
+    padding-right: var(--edge);
+    scroll-padding: 0 var(--edge);
+  }
 }
 .tvt-shelf::-webkit-scrollbar,
 .tvt-strip::-webkit-scrollbar {
@@ -958,7 +1399,13 @@ button:focus-visible {
     background-color 0.18s ease,
     border-color 0.2s ease,
     box-shadow 0.2s ease;
-  animation: tvtFadeIn 0.45s ease-out backwards;
+}
+/* Clear, over key art. */
+.tvt-header.is-over {
+  --ink: #fff;
+  --ink-dim: #fff;
+  background: transparent;
+  color: #fff;
 }
 .tvt-header.is-scrolled {
   border-bottom-color: var(--line-soft);
@@ -1228,28 +1675,6 @@ button[role="tab"]:active {
   display: inline-block;
   animation: tvtPopIn 0.45s var(--ease-bouncy) backwards;
 }
-/* The trending carousel: cards ease up to full size as they come to the
-   middle, where scroll-driven animation is supported (Safari 26). */
-@supports (animation-timeline: view()) {
-  .tvt-hero-card {
-    animation: tvtHeroScale linear both;
-    animation-timeline: view(inline);
-    animation-range: cover 0% cover 100%;
-  }
-  @keyframes tvtHeroScale {
-    0%,
-    100% {
-      scale: 0.94;
-      opacity: 0.75;
-    }
-    35%,
-    65% {
-      scale: 1;
-      opacity: 1;
-    }
-  }
-}
-
 /* Respect the OS "reduce motion" setting across the whole app. */
 @media (prefers-reduced-motion: reduce) {
   *,

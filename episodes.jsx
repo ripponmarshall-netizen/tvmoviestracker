@@ -302,11 +302,13 @@ function EpisodesSection({ item, d, tmdbId, tmdbKey, hide, onSee, onOpen, onSeas
   const started = item && item.status !== "watchlist";
   const next = started ? nextEpisode(item, d) : null;
   const here = !nums.length ? 0 : started ? (next && nums.includes(next.season) ? next.season : nums.includes(item.season) ? item.season : nums[nums.length - 1]) : nums[0];
-  const [open, setOpen] = useStateE(() => new Set(started && item.status === "watching" ? [here] : []));
+  // The season you're on is a shelf of stills; the seasons under it fold.
+  // Without TMDB there are no stills, so that season's list opens instead.
+  const [open, setOpen] = useStateE(() => new Set(!tmdbKey && started && item.status === "watching" ? [here] : []));
   const [past, setPast] = useStateE(false);
   const [all, setAll] = useStateE(false);
   // On to the next season: it opens as the one behind folds away.
-  useEffectE(() => { if (started && item.status === "watching" && here) setOpen((o) => (o.has(here) ? o : new Set(o).add(here))); }, [here]);
+  useEffectE(() => { if (!tmdbKey && started && item.status === "watching" && here) setOpen((o) => (o.has(here) ? o : new Set(o).add(here))); }, [here]);
   if (!nums.length || !tmdbId) return null;
   const toggle = (s) => setOpen((o) => { const n = new Set(o); if (n.has(s)) n.delete(s); else n.add(s); return n; });
   const behind = started ? nums.filter((s) => s < here) : [];
@@ -315,7 +317,9 @@ function EpisodesSection({ item, d, tmdbId, tmdbKey, hide, onSee, onOpen, onSeas
   const list = [...(folded ? [] : behind), ...(all ? ahead : ahead.slice(0, EP_BROWSE))];
   const line = { width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "0 14px", minHeight: 54, margin: 0, background: "none", border: "none", textAlign: "left", color: "inherit", font: "inherit", cursor: "pointer" };
   return (
-    <DetailSection title="Episodes">
+    <>
+    {tmdbKey && <EpisodeShelf key={here} s={here} item={item} d={d} tmdbId={tmdbId} tmdbKey={tmdbKey} hide={hide} next={next} onOpen={onOpen} />}
+    <DetailSection title={nums.length > 1 ? "All Seasons" : "All Episodes"}>
       <div style={{ background: "var(--bg-2)", borderRadius: 14, overflow: "hidden" }}>
         {folded && (
           <button type="button" className="tvt-wide-btn" onClick={() => setPast(true)} aria-expanded={false} style={line}>
@@ -338,6 +342,47 @@ function EpisodesSection({ item, d, tmdbId, tmdbKey, hide, onSee, onOpen, onSeas
         )}
       </div>
     </DetailSection>
+    </>
+  );
+}
+
+/* One season's episodes as a shelf of stills, starting at the one you're
+   up to. Tap one for its sheet. */
+function EpisodeShelf({ s, item, d, tmdbId, tmdbKey, hide, next, onOpen }) {
+  const { get } = useSeasons(tmdbId, [s], tmdbKey);
+  const eps = get(s)?.eps || [];
+  const row = useRefE(null);
+  const at = next && next.season === s ? next.episode : 0;
+  useEffectE(() => {
+    const el = row.current, card = at > 1 && el?.children[eps.findIndex((x) => x.n === at)];
+    if (card) el.scrollLeft = card.offsetLeft - el.offsetLeft - parseFloat(getComputedStyle(el).paddingLeft);
+  }, [at, eps.length]);
+  if (!eps.length) return null;
+  return (
+    <section style={{ padding: "28px var(--pad-r) 0 var(--pad-l)" }}>
+      <SectionHeader title={`Season ${s}`} detail={plural(eps.length, "episode")} />
+      <div className="tvt-shelf" ref={row}>
+        {eps.map((x) => {
+          const out = epOut(d, s, x.n, x.date);
+          const seen = !!item && item.status !== "watchlist" && epSeen(item, s, x.n) && out;
+          const veiled = hide && !seen;
+          const soon = !out && airsIn(x.date);
+          return (
+            <button key={x.n} type="button" className="tvt-wide tvt-wide-btn tvt-wide-open" onClick={() => onOpen({ s, e: x.n })}>
+              <span className={"tvt-wide-pic" + (x.n === at ? " is-next" : "")} style={{ opacity: out ? 1 : 0.6 }}>
+                <Backdrop path={(!veiled && x.still) || d.backdrop} title={d.title} />
+                {seen && <span className="tvt-wide-seen" role="img" aria-label="Watched"><CheckIcon size={13} /></span>}
+              </span>
+              <span className="tvt-wide-text" style={{ paddingRight: 0 }}>
+                <span style={{ display: "block", fontSize: 11, fontWeight: 600, letterSpacing: "0.02em", color: x.n === at ? "var(--accent)" : "var(--ink-faint)" }}>{x.n === at ? `Up next · Episode ${x.n}` : `Episode ${x.n}`}</span>
+                {!veiled && x.name && <span className="tvt-line-title">{x.name}</span>}
+                <span className="tvt-line-sub">{[soon ? `Airs ${soon}` : x.date && fmtDate(x.date), out && fmtRuntime(x.rt)].filter(Boolean).join(" · ") || "No date yet"}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 

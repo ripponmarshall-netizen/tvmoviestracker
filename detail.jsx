@@ -1,9 +1,9 @@
-/* detail.jsx — the title sheet: big artwork, the facts (rating, dates,
-   runtime) in a strip like the App Store's, your status, progress and
-   rating, where to watch it, its schedule, facts from Wikidata, Trakt's
+/* detail.jsx — a title's page, filling the screen: its artwork edge to
+   edge, the title and the one thing you'd do next over it, then what it's
+   about, your status, the facts in a strip, your progress and rating, where to watch it, its schedule, facts from Wikidata, Trakt's
    numbers, and more like it. It opens for titles in your library and for
    ones from Explore; picking a status adds a new one. */
-const { useState: useStateD, useEffect: useEffectD } = React;
+const { useState: useStateD, useEffect: useEffectD, useRef: useRefD } = React;
 
 /* The library item a sheet or a card is about: by id, else by TMDB id,
    else (a title TMDB hasn't got, or typed in by hand) by its name, kind and
@@ -35,12 +35,12 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
   const [barOn, setBarOn] = useStateD(false);
   const [bigArt, setBigArt] = useStateD(false); // the poster, filling the screen
   const [ep, setEp] = useStateD(null); // { s, e } open in its own sheet
-  // The poster leads: three quarters of a phone's width.
-  const posterW = Math.round(Math.min(330, Math.min(window.innerWidth, 600) * 0.75, window.innerHeight * 0.42));
+  const tall = useTall();
+  const artRef = useRefD(null);
   useEffectD(() => {
     const el = ref.current;
     if (!el) return;
-    const onScroll = () => setBarOn(el.scrollTop > posterW * 1.5 + 60);
+    const onScroll = () => setBarOn(el.scrollTop > (artRef.current?.offsetHeight || 400) - 120);
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => el.removeEventListener("scroll", onScroll);
   }, []);
@@ -75,40 +75,48 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
   const wiki = useWikidata(tmdbId && ready ? { kind, tmdbId, imdb: d?.imdb || "" } : null);
   const trakt = useTraktStats(kind, tmdbId);
   const nextUpShown = item && tv && (item.status === "watching" || item.rewatch);
+  const back = () => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s));
   // Close first: the sheet keeps what it shows while it slides away.
   const remove = () => { const { id } = item; close(); setTimeout(() => onDelete(id), prefersReducedMotion() ? 0 : 190); };
 
   return (
-    <ModalFrame sheet flush maxWidth={600} dismiss={{ ref, closing, close }} label={title}>
-      {/* Stays at the top of the sheet as it scrolls. */}
+    <ModalFrame full dismiss={{ ref, closing, close }} label={title} onBack={stack.length > 1 ? back : null}>
+      {/* Stays at the top of the page as it scrolls. */}
       <div className={barOn ? "tvt-sheet-top is-barred" : "tvt-sheet-top"}>
         <div className="tvt-sheet-bar" aria-hidden>{title}</div>
         {stack.length > 1 && (
-          <button type="button" onClick={() => setStack((s) => s.slice(0, -1))} aria-label="Back" className="tvt-glass-btn" style={{ left: 12 }}>
-            <ChevronIcon dir="left" size={17} />
+          <button type="button" onClick={back} aria-label="Back" className="tvt-glass-btn" style={{ left: "var(--pad-l)" }}>
+            <ChevronIcon dir="left" size={18} />
           </button>
         )}
-        <button type="button" onClick={close} aria-label="Close" className="tvt-glass-btn" style={{ right: 12 }}><XIcon size={12} /></button>
+        <button type="button" onClick={close} aria-label="Close" className="tvt-glass-btn" style={{ right: "var(--pad-r)" }}><XIcon size={13} /></button>
       </div>
 
       {/* Keyed by depth, so a title opened from "More Like This" rises in. */}
-      <div key={stack.length} className={stack.length > 1 ? "tvt-view" : undefined}>
-        <div style={{ position: "relative", height: Math.round(posterW * 1.08), overflow: "hidden" }}>
-          <Backdrop path={d?.backdrop || top.backdrop} url={opened.banner || ani?.banner} poster={art.poster} img={art.img} title={title} size="w1280" />
-          <span aria-hidden style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,0,0,0.3) 0%, rgba(0,0,0,0) 30%, color-mix(in oklab, var(--bg-1) 55%, transparent) 70%, var(--bg-1) 100%)" }} />
-        </div>
-        <div style={{ display: "flex", justifyContent: "center", marginTop: 48 - Math.round(posterW * 1.08), position: "relative" }}>
-          <button type="button" className="tvt-detail-poster" onClick={() => setBigArt(true)} disabled={!art.poster && !art.img} aria-label={`Show the ${title} poster full screen`} style={{
-            padding: 0, margin: 0, border: "none", background: "none", color: "inherit", font: "inherit", cursor: "pointer",
-            borderRadius: 16, boxShadow: "0 26px 50px -22px rgba(0,0,0,0.85), 0 0 0 1px rgba(255,255,255,0.06)",
-          }}>
-            <Poster item={art} size={posterW} ratio={1.5} radius={16} />
+      <div key={stack.length} className={stack.length > 1 ? "tvt-view tvt-push" : undefined}>
+        <div className="tvt-key" ref={artRef}>
+          <button type="button" className="tvt-wide-btn tvt-key-open" onClick={() => setBigArt(true)} disabled={!art.poster && !art.img} aria-label={`Show the ${title} poster full screen`}>
+            <KeyArt kind={kind} id={tmdbId} tmdbKey={tmdbKey} title={title} backdrop={d?.backdrop || top.backdrop} banner={opened.banner || ani?.banner} poster={art.poster} img={art.img} tall={tall} />
+            <span aria-hidden className="tvt-key-shade" />
           </button>
+          <div className="tvt-key-text is-title">
+            <h2 className="tvt-key-title">{title}</h2>
+            <div className="tvt-key-line">{meta}</div>
+          </div>
         </div>
+        <div className="tvt-full-body">
+        <MainAction item={item && atRewatch(item)} d={d} busy={match === undefined} onStatus={(s) => onStatus(addTarget, s)} onAdvance={onAdvance} />
 
-        <div style={{ textAlign: "center", padding: "18px 22px 0" }}>
-          <h2 style={{ margin: 0, fontSize: 22, fontWeight: 600, letterSpacing: "-0.028em", lineHeight: 1.15, overflowWrap: "anywhere" }}>{title}</h2>
-          <div style={{ fontSize: 13, color: "var(--ink-dim)", marginTop: 6 }}>{meta}</div>
+        {(overview || d?.tagline) && (
+          <div style={{ padding: "18px var(--pad-r) 0 var(--pad-l)" }}>
+            {d?.tagline && <div style={{ fontSize: 14, fontWeight: 600, letterSpacing: "-0.01em", marginBottom: 5 }}>{d.tagline}</div>}
+            <Overview key={overview} text={overview} />
+            {d?.network && <div style={{ fontSize: 12.5, color: "var(--ink-faint)", marginTop: 6 }}>On {d.network}</div>}
+          </div>
+        )}
+
+        <div style={{ padding: "20px var(--pad-r) 0 var(--pad-l)" }}>
+          <StatusTiles status={item?.status} busy={match === undefined} onPick={(s) => onStatus(addTarget, s)} />
         </div>
 
         {tmdbId ? (
@@ -126,12 +134,8 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
           <div style={{ fontSize: 12, color: "var(--ink-faint)", textAlign: "center", padding: "10px 24px 0" }}>Add a TMDB key in Settings for ratings, dates and runtimes.</div>
         )}
 
-        <div style={{ padding: "20px 16px 0" }}>
-          <StatusTiles status={item?.status} busy={match === undefined} onPick={(s) => onStatus(addTarget, s)} />
-        </div>
-
         {nextUpShown && (
-          <ProgressSection item={item} d={d} onAdvance={onAdvance} onPatch={onPatch} onCatchUp={onCatchUp} />
+          <ProgressSection item={item} d={d} onPatch={onPatch} onCatchUp={onCatchUp} />
         )}
 
         {item && (
@@ -161,15 +165,8 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
 
         {tv && <AirSection m={air} mine={nextUp && { s: nextUp.season, e: nextUp.episode }} hide={hideSpoilers} item={item} />}
 
-        {(overview || d?.tagline) && (
-          <DetailSection title="About">
-            {d?.tagline && <div style={{ fontSize: 14, fontStyle: "italic", color: "var(--ink-dim)", marginBottom: 6 }}>{d.tagline}</div>}
-            <Overview key={overview} text={overview} />
-            {d?.network && <div style={{ fontSize: 12.5, color: "var(--ink-faint)", marginTop: 8 }}>On {d.network}</div>}
-          </DetailSection>
-        )}
         {d?.imdb && (
-          <div style={{ padding: "14px 20px 0" }}>
+          <div style={{ padding: "18px var(--pad-r) 0 var(--pad-l)" }}>
             <a href={`https://www.imdb.com/title/${d.imdb}/`} target="_blank" rel="noopener noreferrer" style={{ ...ghostBtn(), display: "inline-flex", alignItems: "center", gap: 8, textDecoration: "none" }}>See It on IMDb<ChevronIcon size={12} /></a>
           </div>
         )}
@@ -186,17 +183,17 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
         )}
 
         {more.length > 0 && (
-          <div style={{ padding: "26px 16px 0", "--pad-l": "16px", "--pad-r": "16px" }}>
+          <div style={{ padding: "30px var(--pad-r) 0 var(--pad-l)" }}>
             <Shelf title="More Like This">
               {more.map((t) => (
-                <PosterCard key={titleKey(t.kind, t.tmdbId)} tile={t} width={104} status={findInLibrary(items, t)?.status}
+                <StillCard key={titleKey(t.kind, t.tmdbId)} tile={t} status={findInLibrary(items, t)?.status}
                   onOpen={(tile) => setStack((s) => [...s, tile])} />
               ))}
             </Shelf>
           </div>
         )}
 
-        <div style={{ display: "flex", gap: 8, padding: more.length ? "0 16px" : "26px 16px 0" }}>
+        <div style={{ display: "flex", gap: 8, padding: `${more.length ? 0 : 26}px var(--pad-r) 0 var(--pad-l)` }}>
           {item && <button type="button" onClick={() => onEdit(item)} style={{ ...ghostBtn(), flex: 1 }}>Edit Details</button>}
           {item && <button type="button" onClick={remove} style={{ ...ghostBtn(), flex: 1, color: "var(--danger)" }}>Remove</button>}
         </div>
@@ -204,6 +201,7 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
           {[tmdbId && "Details from TMDB", providersFor(d) && "Streaming data from JustWatch", air?.id && (
             <React.Fragment key="tvmaze">Schedule from <a href={air.url} target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>TVmaze</a> (CC BY-SA)</React.Fragment>
           ), ani && "Anime data from AniList", wiki?.id && "Facts from Wikidata", trakt?.slug && "Stats from Trakt"].filter(Boolean).flatMap((x, i) => (i ? [" · ", x] : [x]))}
+        </div>
         </div>
       </div>
       {bigArt && <PosterFull art={art} onClose={() => setBigArt(false)} />}
@@ -261,6 +259,27 @@ function InfoStrip({ cells, flat }) {
           <div style={{ fontSize: 11, color: "var(--ink-dim)", marginTop: 3, whiteSpace: "nowrap" }}>{c.sub || " "}</div>
         </div>
       ))}
+    </div>
+  );
+}
+
+/* The one thing you'd do next, under the title: tick the next episode, mark
+   a movie watched, start something from your watchlist, or add a title you
+   haven't got. Caught up, or watched: that, in a line. */
+function MainAction({ item, d, busy, onStatus, onAdvance }) {
+  const info = item && (item.status === "watching" || item.rewatching) ? upNextInfo(item, d) : null;
+  const tv = item?.kind === "tv";
+  const act = !item ? { l: "Add to Watchlist", icon: PlusIcon, run: () => onStatus("watchlist") }
+    : info?.canTick ? { l: info.tick !== "Watched" ? info.tick : tv ? `Mark ${info.line} Watched` : "Mark Watched", icon: CheckIcon, run: () => onAdvance(item.id) }
+    : item.status === "watchlist" ? (tv ? { l: "Start Watching", icon: PlayIcon, run: () => onStatus("watching") } : { l: "Mark Watched", icon: CheckIcon, run: () => onStatus("watched") })
+    : null;
+  const note = info ? (info.canTick ? info.sub : [info.line, info.sub].filter(Boolean).join(" · ")) : "";
+  if (!act && !note) return null;
+  const Icon = act?.icon;
+  return (
+    <div className="tvt-key-main">
+      {act && <button type="button" className={"tvt-key-btn is-wide" + (info?.canTick ? " tvt-tick" : "")} onClick={act.run} disabled={busy}><Icon size={18} />{act.l}</button>}
+      {note && <div key={note} className="tvt-pop" style={{ display: "block", fontSize: 12.5, color: "var(--ink-dim)", marginTop: act ? 9 : 0 }}>{note}</div>}
     </div>
   );
 }
@@ -334,17 +353,17 @@ function WhereToWatch({ d, region }) {
 
 function DetailSection({ title, children }) {
   return (
-    <section style={{ padding: "24px 20px 0" }}>
-      <h3 style={{ margin: "0 0 9px", fontSize: 16, fontWeight: 600, letterSpacing: "-0.015em" }}>{title}</h3>
+    <section style={{ padding: "28px var(--sec-r, 20px) 0 var(--sec-l, 20px)" }}>
+      <h3 style={{ margin: "0 0 10px", fontSize: 18, fontWeight: 700, letterSpacing: "-0.022em" }}>{title}</h3>
       {children}
     </section>
   );
 }
 
-/* Up next, progress through what's aired, a tick for the next episode,
-   "caught up" (straight to the latest episode out) and dropdowns to pick
+/* Up next (the tick for it is under the title), progress through what's
+   aired, "caught up" (straight to the latest episode out) and dropdowns to pick
    the season and episode you're on. */
-function ProgressSection({ item: saved, d, onAdvance, onPatch, onCatchUp }) {
+function ProgressSection({ item: saved, d, onPatch, onCatchUp }) {
   // During a rewatch this is the rewatch's place; your progress stays put.
   const item = atRewatch(saved);
   const again = !!saved.rewatch;
@@ -363,12 +382,6 @@ function ProgressSection({ item: saved, d, onAdvance, onPatch, onCatchUp }) {
           <div key={info.line} className="mono tvt-pop" style={{ fontSize: 21, fontWeight: 450, letterSpacing: "-0.03em", marginTop: 1 }}>{info.line}</div>
           <div style={{ fontSize: 13, color: "var(--ink-dim)", marginTop: 2 }}>{info.sub}</div>
         </div>
-        {info.canTick && (
-          <button type="button" onClick={() => onAdvance(item.id)} style={{ ...accentBtn(), display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-            {/* Not plain "Watched": that's also a status tile above. */}
-            <CheckIcon size={16} />{info.tick === "Watched" ? "Mark Watched" : info.tick}
-          </button>
-        )}
       </div>
       {aired > 0 && (
         <div style={{ marginTop: 12 }}>
