@@ -1028,16 +1028,19 @@ function App() {
    tab. Titles are added from Explore's search. */
 function Header({ onSettings }) {
   // The hairline under the header only shows once the page has scrolled.
-  const [scrolled, setScrolled] = useState(false);
+  const [state, setState] = useState("");
   useEffect(() => {
     // Over key art (keyart.jsx, useOverHeader) it stays clear for longer.
-    const onScroll = () => setScrolled(window.scrollY > (Number(document.body.dataset.over) || 4));
+    const onScroll = () => {
+      const over = Number(document.body.dataset.over) || 0;
+      setState(window.scrollY > (over || 4) ? " is-scrolled" : over ? " is-over" : "");
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
   return (
-    <header className={"tvt-header" + (scrolled ? " is-scrolled" : "")}>
+    <header className={"tvt-header" + state}>
       <div className="tvt-header-inner">
         <img src="icon.svg" alt="" width="26" height="26" style={{ display: "block", borderRadius: 7, flexShrink: 0 }} />
         <h1 className="tvt-wordmark">{APP_NAME}</h1>

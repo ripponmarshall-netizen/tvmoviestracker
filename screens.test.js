@@ -308,6 +308,8 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       await page.waitForTimeout(400);
     });
     await step("an episode ticked off", async () => {
+      const card = page.locator(".tvt-wide").first(), on = await card.locator(".tvt-wide-tick").boundingBox(), pic = await card.locator(".tvt-wide-pic").boundingBox();
+      check("a wide card's tick is on its picture", on.x > pic.x && on.x + on.width < pic.x + pic.width && on.y > pic.y && on.y + on.height < pic.y + pic.height, JSON.stringify([on, pic]));
       await page.getByRole("button", { name: /Mark Harbour Lights S1 · E8 watched/ }).click();
       await page.waitForTimeout(400);
       check("ticking an episode moves the show on", (await saved("show102")).episode === 8);
