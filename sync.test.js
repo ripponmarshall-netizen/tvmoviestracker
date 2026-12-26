@@ -68,3 +68,88 @@ test("an old copy here (a save that failed) isn't sent over the newer one", () =
   assert.ok(needsFullPull([item("a", 1)], { a: at(4) }, {}));
   assert.strictEqual(sent(pendingRows([item("a", 1)], { a: at(4) }, {})), "");
 });
+
+/* ---- The watch history: dates are only ever added together ---- */
+const both = [code, Babel.transform(fs.readFileSync("watchlog.jsx", "utf8"), { presets: ["react"] }).code].join("\n");
+// The account's side, as neon/schema.sql has it.
+const account = () => {
+  const rows = new Map();
+  let clock = 1;
+  return {
+    rows,
+    call: (merge) => async (uid, path, body) => {
+      if (path === "/rpc/tvt_pull_watches") {
+        const list = [...rows].filter(([k, r]) => k > body.p_after && (!body.p_since || r.at > Number(body.p_since))).sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(0, body.p_limit);
+        return { at: String(clock), live: rows.size, rows: list.map(([k, r]) => [k, r.dates]) };
+      }
+      for (const [k, dates] of body.p_rows) {
+        const was = rows.get(k)?.dates, now = merge(was || {}, dates);
+        if (JSON.stringify(was) !== JSON.stringify(now)) rows.set(k, { dates: now, at: ++clock });
+      }
+      return body.p_rows.length;
+    },
+  };
+};
+const device = (server) => {
+  const d = new Function("React", "localStorage", "window", "nowIso", "server", `${both};
+    const kept = {}; const m = { log: null, skipLog: {} };
+    return { log: () => JSON.parse(JSON.stringify(watchLogData())), mergeDates, setWatchTimes, mergeWatchLog, use: (f) => { cloudData = f; },
+      forget: () => { watchLog = {}; watchMarks = {}; m.log = null; }, crash: () => { watchLog = {}; watchMarks = {}; },
+      sync: () => syncWatches("u", m, () => true, () => {}) };`)({}, { getItem: () => null, setItem: () => {} }, {}, () => new Date().toISOString(), null);
+  d.use(server.call(d.mergeDates));
+  return d;
+};
+const later = async (name, fn) => { await fn(); console.log("✓ " + name); };
+(async () => {
+  const E = "t:a:1:1", M = "m:b";
+  await later("watch dates: a full history uploads by itself, and an empty device is filled", async () => {
+    const s = account(), phone = device(s), pad = device(s);
+    phone.mergeWatchLog({ [E]: [100, 200], [M]: [300] });
+    await phone.sync();
+    assert.strictEqual(s.rows.size, 2);
+    await pad.sync();
+    assert.deepStrictEqual(pad.log(), phone.log());
+    await phone.sync();
+    assert.deepStrictEqual(phone.log(), { [E]: [100, 200], [M]: [300] });
+  });
+  await later("watch dates: two devices' dates are added together", async () => {
+    const s = account(), phone = device(s), pad = device(s);
+    phone.mergeWatchLog({ [E]: [100] });
+    pad.mergeWatchLog({ [E]: [200], [M]: [300] });
+    await phone.sync(); await pad.sync(); await phone.sync();
+    assert.deepStrictEqual(phone.log(), { [E]: [100, 200], [M]: [300] });
+    assert.deepStrictEqual(pad.log(), phone.log());
+  });
+  await later("watch dates: one you take off goes everywhere, and an old device can't bring it back", async () => {
+    const s = account(), phone = device(s), pad = device(s);
+    phone.mergeWatchLog({ [E]: [100, 200] });
+    await phone.sync(); await pad.sync();
+    const undo = phone.setWatchTimes([[E, [200]]]);
+    await phone.sync(); await pad.sync();
+    assert.deepStrictEqual(pad.log(), { [E]: [200] });
+    pad.forget(); pad.mergeWatchLog({ [E]: [100, 200] });
+    await pad.sync(); await phone.sync();
+    assert.deepStrictEqual(phone.log(), { [E]: [200] });
+    phone.setWatchTimes(undo); // Undo puts it back, everywhere
+    await phone.sync(); await pad.sync();
+    assert.deepStrictEqual([phone.log(), pad.log()], [{ [E]: [100, 200] }, { [E]: [100, 200] }]);
+  });
+  await later("watch dates: a device that lost its history gets it back; the account keeps every date", async () => {
+    const s = account(), phone = device(s);
+    phone.mergeWatchLog({ [E]: [100], [M]: [300] });
+    await phone.sync();
+    phone.crash();
+    await phone.sync();
+    assert.deepStrictEqual(phone.log(), { [E]: [100], [M]: [300] });
+    s.rows.clear(); // and the other way round
+    await phone.sync();
+    assert.strictEqual(s.rows.size, 2);
+  });
+  await later("watch dates: 4,500 entries go up and come down in pages", async () => {
+    const s = account(), phone = device(s), pad = device(s);
+    phone.mergeWatchLog(Object.fromEntries(Array.from({ length: 4500 }, (_, i) => [`t:s${i % 90}:1:${i}`, [1000 + i]])));
+    await phone.sync(); await pad.sync();
+    assert.strictEqual(Object.keys(pad.log()).length, 4500);
+    assert.strictEqual(await pad.sync(), false);
+  });
+})().catch((e) => { console.error(e); process.exit(1); });

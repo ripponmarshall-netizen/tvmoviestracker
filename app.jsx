@@ -3,7 +3,7 @@
 const { useState, useEffect, useMemo, useRef } = React;
 
 const APP_NAME = "Nostalgiaa";
-const APP_VERSION = "2.1.1";
+const APP_VERSION = "2.2.0";
 // The maker's tag, in the footer of Profile and in Settings → About.
 const MAKER_TAG = "Workflow Coaching and Optimization";
 
@@ -260,6 +260,12 @@ function App() {
   // A sync's merge: not your edit, so nothing in it counts as a delete.
   const mergeItems = (next) => { itemsRef.current = next; setItems(next); };
 
+  // Settings that follow you, from the account or a copy of it.
+  const applySettings = (s) => {
+    if (/^[A-Z]{2}$/.test(s?.region || "")) setRegion(s.region);
+    if (s?.spoilers) setSpoilers(s.spoilers === "hide" ? "hide" : "show");
+  };
+
   const session = useSession();
   const userId = session?.user?.id;
   const sync = useCloudSync(userId, items, itemsRef, mergeItems);
@@ -267,6 +273,11 @@ function App() {
     tmdb_key: { value: keyText, set: setKeyText },
     avatar: { value: avatar, set: setAvatar, clean: cleanAvatar },
     username: { value: username, set: setUsername, clean: cleanUsername },
+    settings: {
+      value: JSON.stringify({ region, spoilers }),
+      set: (v) => applySettings(v && JSON.parse(v)),
+      clean: (v) => { try { const s = JSON.parse(v); return JSON.stringify({ region: s.region, spoilers: s.spoilers === "hide" ? "hide" : "show" }); } catch { return ""; } },
+    },
   });
   // Books live in the same list (so they sync and back up), but the TV
   // and movie screens, TMDB lookups, imports and stats only see `media`.
@@ -757,6 +768,27 @@ function App() {
     showToast(message, { action: { label: "Undo", onClick: () => updateItems(() => prev.map(touch), { whole: true }) } });
   };
 
+  // Back to one of the account's dated copies (cloud.jsx): `exact`, everything
+  // as it was then; else only what's in it and missing here is added.
+  const restoreCopy = (data, exact) => {
+    const list = cleanList(data.items), log = data.watchLog && typeof data.watchLog === "object" ? data.watchLog : {};
+    const prev = itemsRef.current, have = new Map(prev.map((i) => [i.id, i]));
+    const later = (a, b) => (isoTime(a) > isoTime(b) ? a : b);
+    const add = list.filter((i) => !have.has(i.id));
+    const sameAs = (a, b) => JSON.stringify({ ...a, updated: "" }) === JSON.stringify({ ...b, updated: "" });
+    // Later than what's here, so the copy is what wins on every device.
+    const next = exact
+      ? list.map((i) => { const now = have.get(i.id); return now && sameAs(now, i) ? now : touch(now ? { ...i, updated: later(now.updated, i.updated) } : i); })
+      : [...add.map(touch), ...prev];
+    const keys = exact ? new Set([...Object.keys(watchLogData()), ...Object.keys(log)]) : Object.keys(log);
+    const before = setWatchTimes([...keys].map((k) => [k, exact ? log[k] || [] : [...watchTimes(k), ...(log[k] || [])]]));
+    updateItems(() => next, { whole: true });
+    if (exact) applySettings(data.settings);
+    const dates = before.reduce((n, [k, was]) => n + Math.max(0, watchTimes(k).length - was.length), 0);
+    const message = exact ? "Everything is back as it was" : add.length || dates ? `Added back ${plural(add.length, "title")} and ${plural(dates, "watch date")}` : "Nothing was missing";
+    showToast(message, { action: { label: "Undo", onClick: () => { setWatchTimes(before); updateItems(() => prev.map(touch), { whole: true }); } } });
+  };
+
   // One part of the library cleared (Settings → Start Again), with Undo.
   const resetPart = (part) => {
     const kind = { shows: "tv", movies: "movie", books: "book" }[part];
@@ -967,6 +999,7 @@ function App() {
           onReset={resetPart}
           onImportPlan={importPlan}
           onErase={() => replaceAll([], "Everything erased")}
+          onRestoreCopy={(data, exact) => { restoreCopy(data, exact); setSettingsOpen(false); }}
           onClose={() => setSettingsOpen(false)}
         />
       )}
@@ -1460,7 +1493,7 @@ async function saveBackup(items) {
 }
 
 /* ============ Settings ============ */
-function SettingsSheet({ theme, setTheme, tmdbKey, keyText, setKeyText, region, setRegion, avatar, username, onEditProfile, session, sync, items, media, getItems, onImport, onImportCsv, onImportBingers, onImportPlan, spoilers, setSpoilers, onReset, onErase, onClose }) {
+function SettingsSheet({ theme, setTheme, tmdbKey, keyText, setKeyText, region, setRegion, avatar, username, onEditProfile, session, sync, items, media, getItems, onImport, onImportCsv, onImportBingers, onImportPlan, spoilers, setSpoilers, onReset, onErase, onRestoreCopy, onClose }) {
   const { ref, closing, close } = useModalDismiss(onClose);
   const fileRef = useRef(null);
   const [testing, setTesting] = useState(false);
@@ -1508,7 +1541,7 @@ function SettingsSheet({ theme, setTheme, tmdbKey, keyText, setKeyText, region, 
   const RESETS = [
     { v: "ratings", l: "Your ratings", what: "Every star you've given, titles and episodes" },
     { v: "rewatches", l: "Rewatch counts", what: "How many times you've watched things, and rewatches under way" },
-    { v: "history", l: "Watch dates", what: "The history behind Activity, on this device" },
+    { v: "history", l: "Watch dates", what: "Every date you watched something, which Activity is made from" },
     { v: "lists", l: "Your lists", what: "The lists; their titles stay" },
     { v: "shows", l: "All shows", what: "Every show, with its progress" },
     { v: "movies", l: "All movies", what: "Every movie" },
@@ -1517,7 +1550,7 @@ function SettingsSheet({ theme, setTheme, tmdbKey, keyText, setKeyText, region, 
   const [part, setPart] = useState("ratings");
   const clearPart = async () => {
     const r = RESETS.find((x) => x.v === part);
-    const ok = await askConfirm({ title: `Clear ${r.l.toLowerCase()}?`, body: `${r.what} will be cleared${signedIn && part !== "history" ? ", here and in your account" : ""}. The rest stays. You can undo straight after.`, confirmLabel: "Clear", danger: true });
+    const ok = await askConfirm({ title: `Clear ${r.l.toLowerCase()}?`, body: `${r.what} will be cleared${signedIn ? ", here and in your account" : ""}. The rest stays. You can undo straight after.`, confirmLabel: "Clear", danger: true });
     if (ok) { onReset(part); close(); }
   };
 
@@ -1558,7 +1591,7 @@ function SettingsSheet({ theme, setTheme, tmdbKey, keyText, setKeyText, region, 
           <SettingsGroup id="account" icon={<CloudIcon size={18} />} tint="var(--tv)" title="Account & Sync"
             summary={session ? syncShort(sync.status) : "Not signed in"} defaultOpen={accountOpen}>
             <AccountSection key={session ? "in" : "out"} session={session} sync={sync} avatar={avatar} username={username}
-              count={items.length} onBackup={() => saveBackup(items)} />
+              count={items.length} onBackup={() => saveBackup(items)} onRestore={onRestoreCopy} />
           </SettingsGroup>
         )}
       </SettingsSection>
@@ -1601,7 +1634,7 @@ function SettingsSheet({ theme, setTheme, tmdbKey, keyText, setKeyText, region, 
         <SettingsGroup id="backup" icon={<ArchiveIcon size={18} />} tint="var(--ink-dim)" title="Backup & Import" summary={plural(items.length, "title")}>
           <div style={note}>
             {signedIn
-              ? "Your list syncs to your account. A backup file is still worth keeping now and then."
+              ? "Your titles, ratings and watch dates are saved to your account, which also keeps dated copies (Account & Sync). A backup file is still worth keeping now and then."
               : "Your list is saved on this device only. Export a copy now and then: Safari can clear a site's data."}
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

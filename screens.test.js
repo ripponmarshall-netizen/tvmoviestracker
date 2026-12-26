@@ -150,6 +150,48 @@ const EXPORT = zip({
   "lists.csv": "list_name,list_description,title,type,tvdb_id,tmdb_id\nRainy Days,,Paper Moons,movie,,203\n",
 });
 
+/* ---- Neon's answers: one made-up account, with the rules of neon/schema.sql ---- */
+const neon = { items: new Map(), dates: new Map(), copies: [], settings: null, calls: [] };
+const taken = (c) => c < 0;
+const liveDates = () => Object.fromEntries([...neon.dates].map(([k, d]) => [k, Object.keys(d).filter((m) => !taken(d[m])).map(Number)]).filter(([, m]) => m.length));
+const liveItems = () => [...neon.items].filter(([, r]) => !r.deleted).map(([, r]) => r.data);
+const dateCount = () => Object.values(liveDates()).reduce((n, m) => n + m.length, 0);
+function neonData(p, body) {
+  const at = new Date().toISOString(), name = p.split("/").pop();
+  neon.calls.push(name);
+  if (name === "tvt_profiles") return [];
+  if (name === "tvt_settings") return neon.settings ? [{ data: neon.settings }] : [];
+  if (name === "tvt_save_settings") { neon.settings = body.p; return null; }
+  if (name === "tvt_pull") return { at, live: liveItems().length, rows: [...neon.items].filter(([id]) => id > body.p_after).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([id, r]) => ({ id, ...r })) };
+  if (name === "tvt_push") { for (const r of body.p_rows) { const was = neon.items.get(r.id); if (!was || was.data.updated <= r.data.updated) neon.items.set(r.id, { data: r.data, deleted: !!r.deleted }); } return body.p_rows.length; }
+  if (name === "tvt_pull_watches") return { at, live: neon.dates.size, rows: [...neon.dates].filter(([k]) => k > body.p_after).sort((a, b) => (a[0] < b[0] ? -1 : 1)) };
+  if (name === "tvt_push_watches") {
+    for (const [k, d] of body.p_rows) { const was = { ...neon.dates.get(k) }; for (const m in d) if (!(m in was) || Math.abs(d[m]) > Math.abs(was[m])) was[m] = d[m]; neon.dates.set(k, was); }
+    return body.p_rows.length;
+  }
+  if (name === "tvt_saved") return { titles: liveItems().length, dates: dateCount(), copies: neon.copies.length, copy_at: neon.copies[0]?.at || null };
+  if (name === "tvt_make_copy") {
+    const data = JSON.stringify({ items: liveItems(), watchLog: liveDates(), settings: neon.settings || {} });
+    if ((body.p_kind === "auto" && neon.copies.length) || neon.copies[0]?.data === data) return null;
+    neon.copies.unshift({ id: neon.copies.length + 1, at, kind: body.p_kind, titles: liveItems().length, dates: dateCount(), data });
+    return neon.copies.length;
+  }
+  if (name === "tvt_list_copies") return neon.copies.map(({ data, ...c }) => c);
+  if (name === "tvt_get_copy") return JSON.parse(neon.copies.find((c) => c.id === body.p_id).data);
+  return null;
+}
+async function neonAnswer(route, u, signedIn) {
+  const req = route.request();
+  const headers = { "access-control-allow-origin": req.headers().origin || "*", "access-control-allow-credentials": "true", "access-control-allow-headers": "authorization,content-type", "access-control-allow-methods": "GET,POST", "access-control-expose-headers": "set-auth-jwt" };
+  if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+  if (/neonauth/.test(u.hostname)) {
+    if (/sign-in/.test(u.pathname)) signedIn.on = true;
+    const token = `x.${Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 900 })).toString("base64url")}.y`;
+    return route.fulfill({ status: 200, headers: { ...headers, "set-auth-jwt": token }, json: signedIn.on ? { user: { id: "sample-user", email: "sample@example.com" } } : null });
+  }
+  return route.fulfill({ status: 200, headers, json: neonData(u.pathname, req.method() === "POST" ? req.postDataJSON() : null) });
+}
+
 let failed = 0;
 const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? "✓" : "✗"} ${name}${ok || !more ? "" : `: ${more}`}`); };
 
@@ -158,21 +200,23 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
   const url = `http://localhost:${server.address().port}/`;
   const browser = await webkit.launch();
   const errors = [];
-  const open = async (scheme) => {
+  const open = async (scheme, { list = items, history = log } = {}) => {
+    const signedIn = { on: false };
     const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: scheme, locale: "en-GB", timezoneId: "America/Jamaica", reducedMotion: "reduce", serviceWorkers: "block" });
     await ctx.route((u) => u.hostname !== "localhost", (route) => {
       const u = new URL(route.request().url());
       if (u.hostname === "api.themoviedb.org") { const b = tmdb(u); return route.fulfill({ status: b ? 200 : 404, json: b || {}, headers: { "access-control-allow-origin": "*" } }); }
       if (u.hostname === "image.tmdb.org") return route.fulfill({ contentType: "image/svg+xml", body: art(u.pathname.split("/").pop()) });
+      if (/\.neon\.tech$/.test(u.hostname)) return neonAnswer(route, u, signedIn);
       return route.abort();
     });
-    await ctx.addInitScript(([list, key]) => { if (!localStorage.getItem("tvt:v1")) localStorage.setItem("tvt:v1", JSON.stringify({ items: list, theme: "auto", tab: "watching", tmdbKey: key, region: "JM", username: "Sample" })); }, [items, "0".repeat(32)]);
+    await ctx.addInitScript(([list, key]) => { if (!localStorage.getItem("tvt:v1")) localStorage.setItem("tvt:v1", JSON.stringify({ items: list, theme: "auto", tab: "watching", tmdbKey: key, region: "JM", username: "Sample" })); }, [list, "0".repeat(32)]);
     const page = await ctx.newPage();
     page.on("pageerror", (e) => errors.push(String(e.message || e)));
     page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|access control|due to|Fetch API/i.test(m.text())) errors.push(m.text().slice(0, 300)); });
     await page.goto(url);
     await page.waitForSelector(".tvt-tabbar", { timeout: 60000 });
-    await page.evaluate((l) => window.mergeWatchLog(l), log);
+    await page.evaluate((l) => window.mergeWatchLog(l), history);
     await page.waitForTimeout(900);
     return page;
   };
@@ -324,6 +368,57 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       check(`import ${round}: progress, episode rewatches and episode stars`, show.episode === 9 && show.epAgain?.[1]?.[1] === "2" && /9$/.test(show.epStars?.[1] || ""), JSON.stringify([show.episode, show.epAgain, show.epStars]));
       check(`import ${round}: movie count, rating kept, lists`, film.rewatches === 1 && film.rating === 3.5 && film.lists?.includes("Rainy Days") && film.lists?.includes("Favourites"), JSON.stringify([film.rewatches, film.rating, film.lists]));
       check(`import ${round}: the new title is there once`, added === 1, String(added));
+    });
+    /* Signed in: the history uploads itself, a new device is filled from it,
+       and a mistake that synced can be undone from a copy. */
+    const signIn = async (p) => {
+      await tab(p, "Profile");
+      await p.getByRole("button", { name: "Settings" }).first().click();
+      await p.waitForTimeout(400);
+      const row = p.getByRole("button", { name: /^Account & Sync/ });
+      if ((await row.getAttribute("aria-expanded")) === "false") await row.click();
+      await p.getByRole("radio", { name: "Sign In" }).click();
+      await p.getByLabel("Email", { exact: true }).fill("sample@example.com");
+      await p.getByLabel("Password", { exact: true }).fill("made-up-password");
+      await p.locator("form").getByRole("button", { name: "Sign In", exact: true }).last().click();
+      await p.getByText(/watch dates saved online/).waitFor({ timeout: 15000 });
+      await p.waitForTimeout(500);
+    };
+    const dates = (p) => p.evaluate(() => window.watchLogCount());
+    await step("signing in saves every date", async () => {
+      const here = await dates(page);
+      await signIn(page);
+      check("every watch date uploads by itself", here > 50 && dateCount() === here, `${dateCount()} of ${here}`);
+      check("the app shows how many are saved", (await sheet(page).innerText()).includes(`${liveItems().length} titles and ${here} watch dates saved online`), (await sheet(page).innerText()).slice(0, 400));
+      check("a dated copy is made", neon.copies.length === 1 && neon.copies[0].dates === here);
+      check("where you watch is saved too", neon.settings?.region === "JM", JSON.stringify(neon.settings));
+      await shoot(page, "account");
+    });
+    await step("an empty device", async () => {
+      const online = dateCount(), titles = liveItems().length;
+      const other = await open("dark", { list: [], history: {} });
+      await signIn(other);
+      check("signing in on an empty device fills it and empties nothing", (await dates(other)) === online && dateCount() === online && liveItems().length === titles, `${await dates(other)} / ${dateCount()} / ${online}`);
+      await shoot(other, "account-dark");
+      await other.context().close();
+    });
+    await step("a copy", async () => {
+      const online = dateCount();
+      await page.evaluate(() => window.setWatchTimes(Object.keys(window.watchLogData()).map((k) => [k, []])));
+      await page.waitForTimeout(3500);
+      check("dates you clear yourself go online too", dateCount() === 0, String(dateCount()));
+      await page.getByRole("button", { name: "Online Copies" }).click();
+      await page.waitForTimeout(700);
+      await shoot(page, "copies");
+      await sheet(page).locator(".tvt-line").last().click();
+      await page.waitForTimeout(500);
+      await shoot(page, "copy-menu");
+      await page.getByRole("button", { name: /Go Back to This Copy/ }).click();
+      await page.waitForTimeout(600);
+      await page.getByRole("button", { name: "Go Back", exact: true }).click();
+      await page.waitForTimeout(3500);
+      check("going back to the copy brings every date back, here and online", (await dates(page)) === online && dateCount() === online, `${await dates(page)} / ${dateCount()} / ${online}`);
+      check("and how it was before is a copy too", neon.copies[0].kind === "before" && neon.copies[0].dates === 0, JSON.stringify(neon.copies.map((c) => [c.kind, c.dates])));
     });
     check("nothing crashed", !errors.length, [...new Set(errors)].slice(0, 5).join(" / "));
   }
