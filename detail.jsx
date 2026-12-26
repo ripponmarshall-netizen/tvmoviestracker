@@ -15,7 +15,8 @@ function findInLibrary(items, t) {
   return (name && items.find((i) => !i.tmdbId && i.kind === t.kind && foldText(i.title) === name && (!i.year || !t.year || i.year === String(t.year)))) || null;
 }
 
-function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPatch, onCatchUp, onEdit, onDelete, onClose }) {
+function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPatch, onCatchUp, onEdit, onDelete, onClose,
+  hideSpoilers, onTimes, onWatchedAgain, onEpisodeAgain, onRewatch, onRewatchFrom, onStopRewatch, onSeen, onNotSeen, onStars, onSeason, onLists }) {
   const { ref, closing, close } = useModalDismiss(onClose);
   // A title from "More Like This" opens in the same sheet; Back returns.
   const [stack, setStack] = useStateD([target]);
@@ -32,10 +33,14 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
   // Once the big title has scrolled away, a bar with the title takes its
   // place, as an iOS navigation bar does.
   const [barOn, setBarOn] = useStateD(false);
+  const [bigArt, setBigArt] = useStateD(false); // the poster, filling the screen
+  const [ep, setEp] = useStateD(null); // { s, e } open in its own sheet
+  // The poster leads: three quarters of a phone's width.
+  const posterW = Math.round(Math.min(330, Math.min(window.innerWidth, 600) * 0.75, window.innerHeight * 0.42));
   useEffectD(() => {
     const el = ref.current;
     if (!el) return;
-    const onScroll = () => setBarOn(el.scrollTop > 330);
+    const onScroll = () => setBarOn(el.scrollTop > posterW * 1.5 + 60);
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => el.removeEventListener("scroll", onScroll);
   }, []);
@@ -88,14 +93,17 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
 
       {/* Keyed by depth, so a title opened from "More Like This" rises in. */}
       <div key={stack.length} className={stack.length > 1 ? "tvt-view" : undefined}>
-        <div style={{ position: "relative", height: 250, overflow: "hidden" }}>
+        <div style={{ position: "relative", height: Math.round(posterW * 1.08), overflow: "hidden" }}>
           <Backdrop path={d?.backdrop || top.backdrop} url={opened.banner || ani?.banner} poster={art.poster} img={art.img} title={title} size="w1280" />
           <span aria-hidden style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,0,0,0.3) 0%, rgba(0,0,0,0) 30%, color-mix(in oklab, var(--bg-1) 55%, transparent) 70%, var(--bg-1) 100%)" }} />
         </div>
-        <div style={{ display: "flex", justifyContent: "center", marginTop: -186, position: "relative" }}>
-          <span className="tvt-detail-poster" style={{ borderRadius: 24, boxShadow: "0 26px 50px -22px rgba(0,0,0,0.85), 0 0 0 1px rgba(255,255,255,0.06)" }}>
-            <Poster item={art} size={184} ratio={1.5} radius={24} />
-          </span>
+        <div style={{ display: "flex", justifyContent: "center", marginTop: 48 - Math.round(posterW * 1.08), position: "relative" }}>
+          <button type="button" className="tvt-detail-poster" onClick={() => setBigArt(true)} disabled={!art.poster && !art.img} aria-label={`Show the ${title} poster full screen`} style={{
+            padding: 0, margin: 0, border: "none", background: "none", color: "inherit", font: "inherit", cursor: "pointer",
+            borderRadius: 26, boxShadow: "0 26px 50px -22px rgba(0,0,0,0.85), 0 0 0 1px rgba(255,255,255,0.06)",
+          }}>
+            <Poster item={art} size={posterW} ratio={1.5} radius={26} />
+          </button>
         </div>
 
         <div style={{ textAlign: "center", padding: "18px 22px 0" }}>
@@ -132,9 +140,26 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
           </DetailSection>
         )}
 
+        {item && <TimesWatched item={item} d={d} onTimes={onTimes} onAgain={onWatchedAgain} onRewatch={onRewatch} onStop={onStopRewatch} />}
+
+        {item && (
+          <DetailSection title="Lists">
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              {(item.lists || []).map((l) => <span key={l} className="tvt-pop" style={{ display: "inline-flex", alignItems: "center", minHeight: 38, padding: "0 15px", borderRadius: 999, background: "var(--bg-2)", fontSize: 14, fontWeight: 500 }}>{l}</span>)}
+              <button type="button" onClick={() => onLists(item.id)} style={{ ...ghostBtn(), minHeight: 38, padding: "0 15px", fontSize: 14, display: "inline-flex", alignItems: "center", gap: 6 }}><PlusIcon size={14} />{item.lists?.length ? "Change" : "Add to a List"}</button>
+            </div>
+          </DetailSection>
+        )}
+
+        {tv && d && (
+          <EpisodesSection key={`e${stack.length}:${tmdbId}:${item ? item.id : ""}`} item={item} d={d} tmdbId={tmdbId} tmdbKey={tmdbKey} hide={hideSpoilers}
+            onSee={(s, e) => onSeen(item.id, s, e)} onOpen={setEp} onSeason={(s, eps, seen) => onSeason(item.id, s, eps, seen)} />
+        )}
+        {tv && d && <EpisodeRatings key={`r${tmdbId}`} item={item} d={d} tmdbId={tmdbId} tmdbKey={tmdbKey} hide={hideSpoilers} onOpen={setEp} />}
+
         <WhereToWatch d={d} region={region} />
 
-        {tv && <AirSection m={air} mine={nextUp && { s: nextUp.season, e: nextUp.episode }} />}
+        {tv && <AirSection m={air} mine={nextUp && { s: nextUp.season, e: nextUp.episode }} hide={hideSpoilers} item={item} />}
 
         {(overview || d?.tagline) && (
           <DetailSection title="About">
@@ -142,6 +167,11 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
             <Overview key={overview} text={overview} />
             {d?.network && <div style={{ fontSize: 13, color: "var(--ink-faint)", marginTop: 8 }}>On {d.network}</div>}
           </DetailSection>
+        )}
+        {d?.imdb && (
+          <div style={{ padding: "14px 20px 0" }}>
+            <a href={`https://www.imdb.com/title/${d.imdb}/`} target="_blank" rel="noopener noreferrer" style={{ ...ghostBtn(), display: "inline-flex", alignItems: "center", gap: 8, textDecoration: "none" }}>See It on IMDb<ChevronIcon size={12} /></a>
+          </div>
         )}
 
         {ani && <AnilistSection m={ani} onOpen={(tile) => setStack((s) => [...s, tile])} />}
@@ -176,7 +206,26 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
           ), ani && "Anime data from AniList", wiki?.id && "Facts from Wikidata", trakt?.slug && "Stats from Trakt"].filter(Boolean).flatMap((x, i) => (i ? [" · ", x] : [x]))}
         </div>
       </div>
+      {bigArt && <PosterFull art={art} onClose={() => setBigArt(false)} />}
+      {ep && (
+        <EpisodeSheet key={`${ep.s}:${ep.e}`} at={ep} title={title} item={item} d={d} tmdbId={tmdbId} tmdbKey={tmdbKey} hide={hideSpoilers}
+          onSee={(s, e) => onSeen(item.id, s, e)} onUnsee={(s, e) => onNotSeen(item.id, s, e)} onStars={onStars} onTimes={onTimes}
+          onAgain={onEpisodeAgain} onRewatchFrom={onRewatchFrom} onClose={() => setEp(null)} />
+      )}
     </ModalFrame>
+  );
+}
+
+/* The poster on its own, as big as the screen allows. Tap to put it back. */
+function PosterFull({ art, onClose }) {
+  const { ref, closing, close } = useModalDismiss(onClose);
+  const w = Math.round(Math.min(window.innerWidth, (window.innerHeight * 0.86) / 1.5, 640));
+  return ReactDOM.createPortal(
+    <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`${art.title} poster`} onClick={close} className={"tvt-poster-full" + (closing ? " is-closing" : "")}>
+      <Poster item={art} size={w} ratio={1.5} radius={w < window.innerWidth ? 24 : 0} />
+      <button type="button" onClick={close} aria-label="Close" className="tvt-glass-btn" style={{ top: "calc(var(--safe-top) + 12px)", right: 16, width: 44, height: 44 }}><XIcon size={14} /></button>
+    </div>,
+    document.body,
   );
 }
 

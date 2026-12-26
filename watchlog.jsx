@@ -111,6 +111,21 @@ function unlogWatch(key, at) {
   saveWatchLog();
   watchLogNotify();
 }
+/* The times logged for one episode or movie (minutes since 1970, oldest
+   first), and a way to replace them: editing a season's dates, or taking
+   a viewing off. setWatchTimes takes a list of [key, minutes] and returns
+   what was there before, in the same form, for Undo. */
+const watchTimes = (key) => watchLog[key] || [];
+function setWatchTimes(list) {
+  const before = list.map(([key]) => [key, watchLog[key] || []]);
+  for (const [key, mins] of list) {
+    const good = unionMins(mins.filter((m) => m > 0));
+    if (good.length) watchLog[key] = good; else delete watchLog[key];
+  }
+  saveWatchLog();
+  watchLogNotify();
+  return before;
+}
 /* The whole history, for a backup file, and a backup's folded back in
    (dates already here aren't added twice). */
 const watchLogData = () => watchLog;
@@ -142,7 +157,7 @@ function logWatchStep(before, after) {
 }
 
 /* useWatchLog — the history as [{ at (ms), kind: "tv" | "movie", id,
-   again (a rewatch: not the first time for that episode or movie) }],
+   season and episode (a show's), again (a rewatch: not the first time for that episode or movie) }],
    re-read when it changes. `repeats` maps an item's id to its rewatched
    episodes or movie viewings. `ready` is false until it has loaded. */
 function useWatchLog() {
@@ -155,9 +170,9 @@ function useWatchLog() {
   if (!watchLogEvents) {
     const events = [], repeats = new Map();
     for (const [k, mins] of Object.entries(watchLog)) {
-      const [t, id] = k.split(":");
+      const [t, id, s, e] = k.split(":");
       const kind = t === "m" ? "movie" : "tv";
-      mins.forEach((min, i) => events.push({ at: min * 60000, kind, id, again: i > 0 }));
+      mins.forEach((min, i) => events.push({ at: min * 60000, kind, id, season: Number(s) || 0, episode: Number(e) || 0, again: i > 0 }));
       if (mins.length > 1) repeats.set(id, (repeats.get(id) || 0) + mins.length - 1);
     }
     watchLogEvents = { events, repeats };
@@ -165,4 +180,4 @@ function useWatchLog() {
   return { ...watchLogEvents, version: watchLogVersion, ready: watchLogReady };
 }
 
-Object.assign(window, { watchLogData, mergeWatchLog, logWatches, unlogWatch, newWatches, logWatchStep, watchKey, useWatchLog });
+Object.assign(window, { watchLogData, mergeWatchLog, watchTimes, setWatchTimes, toLogMin, logWatches, unlogWatch, newWatches, logWatchStep, watchKey, useWatchLog });

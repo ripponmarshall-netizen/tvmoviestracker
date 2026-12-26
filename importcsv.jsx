@@ -256,6 +256,11 @@ function mergeRecs(a, b) {
     note: a.note || b.note,
     added: [a.added, b.added].filter(Boolean).sort()[0] || "",
     last: [a.last, b.last].filter(Boolean).sort().pop() || "",
+    // What only a Bingers export has (bingers.jsx).
+    keepRating: a.keepRating || b.keepRating, again: Math.max(a.again || 0, b.again || 0),
+    epStars: epMax(a.epStars, b.epStars), epAgain: epMax(a.epAgain, b.epAgain),
+    lists: [...(a.lists || []), ...(b.lists || [])], stopped: a.stopped || b.stopped, rewatch: a.rewatch || b.rewatch,
+    count: Math.max(a.count || 0, b.count || 0), gaps: a.gaps || b.gaps, listOnly: a.listOnly && b.listOnly, tvdbId: a.tvdbId || b.tvdbId,
   };
 }
 /* combineRecs — one record per title. The same title is matched by TMDB
@@ -380,8 +385,13 @@ const hasProgress = (i) => i.kind === "tv" && (i.episode > 0 || i.season > 1);
    (a set status only moves a title further along, never back; ratings and
    progress fill in), the rest added. `toLink` lists titles that still need
    TMDB (no id, or an id but no poster); `caughtUp` the shows to move on to
-   their latest episode once they're linked. */
-function planImport(files, items) {
+   their latest episode once they're linked. A Bingers export brings more
+   (bingers.jsx): how often each thing was watched, stars for episodes and
+   lists. Those only fill in or grow, so reading a file twice is harmless.
+   `skipListOnly`: leave out titles that are only in one of its lists.
+   `places` are shows to check against TMDB's seasons once linked, and
+   `shows` every show the file has. */
+function planImport(files, items, { skipListOnly = false } = {}) {
   const recs = combineRecs(files.filter((f) => !f.error).flatMap((f) => f.recs.map((x) => withRole(x, f.role))));
   const byTmdb = new Map(items.filter((i) => i.tmdbId).map((i) => [`${i.kind}:${i.tmdbId}`, i]));
   const byTitle = new Map();
@@ -392,7 +402,8 @@ function planImport(files, items) {
   const find = (x) => {
     if (x.tmdbId && x.kind && byTmdb.has(`${x.kind}:${x.tmdbId}`)) return byTmdb.get(`${x.kind}:${x.tmdbId}`);
     const same = (byTitle.get(normTitle(x.title)) || []).filter((i) => !x.kind || i.kind === x.kind);
-    return same.find((i) => i.year && i.year === x.year) || same.find((i) => !i.year || !x.year) || null;
+    // Two TMDB ids and no years to compare: two titles that share a name.
+    return same.find((i) => i.year && i.year === x.year) || same.find((i) => (!i.year || !x.year) && !(i.tmdbId && x.tmdbId)) || null;
   };
 
   const changes = new Map();
@@ -401,8 +412,23 @@ function planImport(files, items) {
   const watchLog = [];
   const logFor = (item, x) => { for (const w of x.watches || []) watchLog.push({ key: watchKey(item, w.s, w.e), at: w.at }); };
   const caughtUp = new Set(); // ids of shows the file says you're up to date with
-  for (const x of recs) {
+  const places = new Map(); // id → its record, for a show TMDB's seasons aren't known for yet
+  const shows = [];
+  let kept = 0; // ratings the file has differently: yours stay
+  let listOnly = 0;
+  for (const raw of recs) {
+    let x = raw;
     const found = find(x);
+    if (x.listOnly && !found) {
+      listOnly++;
+      if (skipListOnly) continue;
+    }
+    if (x.count) {
+      const d = cachedDetails("tv", found?.tmdbId || x.tmdbId);
+      if (d) x = { ...x, ...placeOnTmdb(x, d) };
+      else if (found) places.set(found.id, x);
+    }
+    if (found?.kind === "tv") shows.push(found.id);
     if (found && x.caughtUp && found.kind === "tv") caughtUp.add(found.id);
     const base = found && (changes.get(found.id) || found);
     if (base) logFor(base, x);
@@ -412,8 +438,8 @@ function planImport(files, items) {
     }
     const next = { ...base };
     if (x.status && !x.weak && STATUS_RANK[x.status] > STATUS_RANK[next.status]) next.status = x.status;
-    if (x.rating) next.rating = x.rating;
-    if (next.kind === "tv" && x.season && laterEp(next, x) === x) {
+    if (x.rating && x.keepRating && base.rating) { if (base.rating !== x.rating) kept++; } else if (x.rating) next.rating = x.rating;
+    if (next.kind === "tv" && x.season && (laterEp(next, x) === x || (x.count && offMap(next, cachedDetails("tv", next.tmdbId))))) {
       next.season = x.season;
       next.episode = x.episode;
       // A show with no episode ticked has only ever been "put on the go":
@@ -426,8 +452,10 @@ function planImport(files, items) {
     if (!next.tmdbId && x.tmdbId && x.kind === next.kind) next.tmdbId = x.tmdbId;
     if (!next.year && x.year) next.year = x.year;
     if (!next.note && x.note) next.note = x.note;
-    const changed = ["status", "rating", "season", "episode", "tmdbId", "year", "note", "lastWatched"].some((k) => next[k] !== base[k]);
-    if (changed) changes.set(base.id, normaliseItem(touch(next)));
+    if (x.keepRating) bingersExtras(next, x);
+    const after = normaliseItem(next);
+    const changed = [...IMPORT_FIELDS, ...IMPORT_MAPS].some((k) => JSON.stringify(after[k]) !== JSON.stringify(base[k]));
+    if (changed) changes.set(base.id, touch(after));
   }
 
   // Newest first, so the lists show them in the order they were added.
@@ -440,8 +468,11 @@ function planImport(files, items) {
     const item = normaliseItem(touch({
       ...blankItem(x.status), title: x.title, kind: x.kind || "movie", tmdbId: x.tmdbId, year: x.year,
       rating: x.rating, season: x.season || 1, episode: x.episode, note: x.note, added: x.added || undefined, lastWatched: x.last || "",
+      ...(x.keepRating ? bingersExtras({ rewatches: 0, lastWatched: x.last || "", status: x.status, kind: x.kind }, x) : {}),
     }));
     if (item) {
+      if (item.kind === "tv") shows.push(item.id);
+      if (x.count && !cachedDetails("tv", item.tmdbId)) places.set(item.id, x);
       added.push(item);
       source.set(item.id, x);
       logFor(item, x);
@@ -454,7 +485,7 @@ function planImport(files, items) {
   const unchanged = recs.map(find).filter((i) => i && !changes.has(i.id));
   const toLink = [...new Map([...added, ...changes.values(), ...unchanged].map((i) => [i.id, i])).values()].filter((i) => !i.tmdbId || !i.poster).map((i) => {
     const x = source.get(i.id);
-    return { id: i.id, title: i.title, year: i.year, tmdbId: i.tmdbId, kind: x && !x.kind ? null : i.kind, imdbId: x?.imdbId || "" };
+    return { id: i.id, title: i.title, year: i.year, tmdbId: i.tmdbId, kind: x && !x.kind ? null : i.kind, imdbId: x?.imdbId || "", tvdbId: x?.tvdbId || 0 };
   });
   // Where titles land: new ones, and ones moving to another list.
   const before = new Map(items.map((i) => [i.id, i.status]));
@@ -463,7 +494,29 @@ function planImport(files, items) {
   return {
     items: [...added, ...items.map((i) => changes.get(i.id) || i)],
     added: added.length, updated: changes.size, same: recs.length - added.length - changes.size, toLink, into, caughtUp: [...caughtUp], watchLog,
+    places, shows, kept, listOnly,
   };
+}
+const IMPORT_FIELDS = ["status", "rating", "season", "episode", "tmdbId", "year", "note", "lastWatched", "rewatches"];
+const IMPORT_MAPS = ["epStars", "epAgain", "lists", "stopped", "rewatch"];
+/* What a Bingers record adds to a title (changed in place): the larger count
+   of each, episode stars where you've given none, its lists, a later watch. */
+function bingersExtras(next, x) {
+  if (x.again > (next.rewatches || 0)) next.rewatches = x.again;
+  if (next.kind === "tv") {
+    next.epAgain = epMax(next.epAgain, x.epAgain);
+    let stars = next.epStars || null;
+    for (const [s, row] of Object.entries(x.epStars || {})) for (let e = 1; e <= row.length; e++) if (!epGet(stars, s, e)) stars = epSet(stars, s, e, epGet(x.epStars, s, e));
+    next.epStars = stars;
+    // A rewatch under way there carries on here, unless this device is
+    // further on, or it was left more than a year ago.
+    const r = x.rewatch;
+    if (r && !next.rewatch && !offMap(r, cachedDetails("tv", next.tmdbId)) && r.at >= (next.lastWatched || "") && Date.now() - Date.parse(r.at) < 365 * DAY_MS) next.rewatch = { season: r.season, episode: r.episode };
+    if (x.stopped && next.status === "watching" && x.last >= (next.lastWatched || "")) next.stopped = true;
+  }
+  for (const l of x.lists || []) next.lists = withList(next, l).lists;
+  if (x.last && next.status !== "watchlist" && x.last > (next.lastWatched || "")) next.lastWatched = x.last;
+  return next;
 }
 
 /* ============ Matching on TMDB ============ */
@@ -499,6 +552,11 @@ async function matchOnTmdb(t, key) {
     const tv = t.kind !== "movie" && r.tv_results?.[0] ? tmdbTile(r.tv_results[0], "tv") : null;
     const movie = t.kind !== "tv" && r.movie_results?.[0] ? tmdbTile(r.movie_results[0], "movie") : null;
     if (tv || movie) return tilePatch(tv || movie, t);
+  }
+  if (t.tvdbId && t.kind === "tv") {
+    const r = await tmdbGet(`/find/${t.tvdbId}`, { external_source: "tvdb_id", language: TMDB_LANGUAGE }, key);
+    const tv = r.tv_results?.[0] ? tmdbTile(r.tv_results[0], "tv") : null;
+    if (tv) return tilePatch(tv, t);
   }
   const best = await searchBest(t, key);
   return best ? tilePatch(best, t) : null;
@@ -605,17 +663,19 @@ function usePosterBackfill(items, key, updateItems) {
 }
 
 /* ============ The import sheet ============ */
-function CsvImportSheet({ items, tmdbKey, onImport, onClose }) {
+function CsvImportSheet({ items, tmdbKey, bingers, onImport, onClose }) {
   const { ref, closing, close } = useModalDismiss(onClose);
   const fileRef = useRefI(null);
   const [files, setFiles] = useStateI([]);
   const [reading, setReading] = useStateI(false);
   const [recent, setRecent] = useStateI([]);
   useEffectI(() => { loadRecentCsv().then(setRecent); }, []);
-  const plan = useMemoI(() => (files.some((f) => !f.error) ? planImport(files, items) : null), [files, items]);
+  const [listed, setListed] = useStateI(true); // add titles that are only in a list
+  const [finish, setFinish] = useStateI(false); // move finished shows to Watched
+  const plan = useMemoI(() => (files.some((f) => !f.error) ? planImport(files, items, { skipListOnly: !listed }) : null), [files, items, listed]);
   // Recent files not already in this import.
   const shelf = recent.filter((r) => !files.some((f) => f.name === r.name));
-  const readAgain = (r) => setFiles((fs) => [...fs, readCsvText(r.name, r.text, r.role)]);
+  const readAgain = (r) => setFiles((fs) => [...fs, r.role === "bingers" ? readBingers(r.name, r.text) : readCsvText(r.name, r.text, r.role)]);
   const forget = (name) => {
     setRecent((rs) => rs.filter((r) => r.name !== name));
     forgetRecentCsv(name);
@@ -627,7 +687,7 @@ function CsvImportSheet({ items, tmdbKey, onImport, onClose }) {
     e.target.value = ""; // so choosing the same file again still fires
     if (!picked.length) return;
     setReading(true);
-    const read = await Promise.all(picked.map(readCsvFile));
+    const read = await readImportFiles(picked);
     setReading(false);
     setFiles((fs) => [...fs, ...read]);
   };
@@ -640,21 +700,24 @@ function CsvImportSheet({ items, tmdbKey, onImport, onClose }) {
   const extra = plan && tmdbKey ? new Set([...plan.toLink.map((t) => t.id), ...plan.caughtUp]).size : 0;
   // Dated watches the Activity history doesn't have yet.
   const fresh = plan ? newWatches(plan.watchLog) : 0;
-  const any = count || extra || fresh;
+  const hasBingers = files.some((f) => f.role === "bingers" && !f.error);
+  const settle = hasBingers && finish && tmdbKey ? plan.shows.length : 0;
+  const any = count || extra || fresh || settle;
   const go = () => {
     if (!plan || closing || !any) return;
     saveRecentCsv(files);
-    onImport(plan);
+    onImport(settle ? { ...plan, finish: true } : plan);
     close();
   };
   const into = plan && Object.entries(plan.into).filter(([, n]) => n).map(([s, n]) => `${statusLabel(s)} ${n}`).join(", ");
 
   return (
-    <ModalFrame sheet dismiss={{ ref, closing, close }} label="Import CSV files">
-      <ModalHead eyebrow="Backup" title="Import CSV files" onClose={close} />
+    <ModalFrame sheet dismiss={{ ref, closing, close }} label={bingers ? "Import from Bingers" : "Import files"}>
+      <ModalHead title={bingers ? "Import from Bingers" : "Import Files"} onClose={close} />
       <div style={{ ...note, marginBottom: 14 }}>
-        Pick one or more CSV exports: ratings, library, watched or lists. They're merged into your library. Titles you
-        already have are updated, and nothing is removed.
+        {bingers
+          ? "In Bingers, export your data from its Settings and save the .zip to Files. Then choose it here, still zipped. It's merged into your library: nothing is removed, your own ratings stay, and importing the same file twice changes nothing."
+          : "Pick a Bingers .zip, or one or more CSV exports: ratings, library, watched or lists. They're merged into your library. Titles you already have are updated, and nothing is removed."}
       </div>
       {files.map((f, i) => (
         <AnimatedRow key={f.id} index={i} gap={10}>
@@ -663,7 +726,7 @@ function CsvImportSheet({ items, tmdbKey, onImport, onClose }) {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 14.5, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</div>
                 <div style={{ fontSize: 12.5, color: f.error ? "var(--danger)" : "var(--ink-dim)", marginTop: 2 }}>
-                  {f.error || [
+                  {f.error || (f.role === "bingers" ? bingersLine(f.sum) : null) || [
                     plural(f.recs.length, "title"),
                     // So you can see an episode log was read as one, before importing.
                     f.recs.some((x) => x.episode > 0) && `${plural(f.recs.filter((x) => x.episode > 0).length, "show")} with episode progress`,
@@ -680,7 +743,7 @@ function CsvImportSheet({ items, tmdbKey, onImport, onClose }) {
               </div>
               <button type="button" onClick={() => drop(f.id)} aria-label={`Remove ${f.name}`} style={{ ...iconBtn(36), color: "var(--ink-dim)" }}><XIcon size={11} /></button>
             </div>
-            {!f.error && (
+            {!f.error && f.role !== "bingers" && (
               <div style={{ marginTop: 10 }}>
                 <SegToggle full small options={CSV_ROLES} value={f.role} onChange={(v) => setRole(f.id, v)} label={`What ${f.name} holds`} />
                 <div style={{ fontSize: 12, color: "var(--ink-faint)", marginTop: 6, lineHeight: 1.4 }}>{CSV_ROLES.find((r) => r.v === f.role)?.hint}</div>
@@ -690,9 +753,9 @@ function CsvImportSheet({ items, tmdbKey, onImport, onClose }) {
         </AnimatedRow>
       ))}
       <button type="button" onClick={() => fileRef.current?.click()} disabled={reading} style={{ ...ghostBtn(), width: "100%" }}>
-        {reading ? "Reading…" : files.length ? "Add Another File" : "Choose CSV Files"}
+        {reading ? "Reading…" : files.length ? "Add Another File" : bingers ? "Choose the .zip" : "Choose Files"}
       </button>
-      <input ref={fileRef} type="file" accept=".csv,text/csv,text/comma-separated-values,text/plain" multiple onChange={pick} hidden />
+      <input ref={fileRef} type="file" accept=".zip,application/zip,.csv,text/csv,text/comma-separated-values,text/plain" multiple onChange={pick} hidden />
       {shelf.length > 0 && (
         <div style={{ marginTop: 16 }}>
           <div style={{ fontSize: 13, fontWeight: 500, color: "var(--ink-dim)", margin: "0 4px 6px" }}>Recent Files</div>
@@ -705,7 +768,7 @@ function CsvImportSheet({ items, tmdbKey, onImport, onClose }) {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 14, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.name}</div>
                 <div style={{ fontSize: 12, color: "var(--ink-faint)", marginTop: 1 }}>
-                  {[CSV_ROLES.find((x) => x.v === r.role)?.l, fmtSize(r.size), `imported ${fmtAgo(Date.parse(r.saved))}`].filter(Boolean).join(" · ")}
+                  {[r.role === "bingers" ? "Bingers" : CSV_ROLES.find((x) => x.v === r.role)?.l, fmtSize(r.size), `imported ${fmtAgo(Date.parse(r.saved))}`].filter(Boolean).join(" · ")}
                 </div>
               </div>
               <button type="button" onClick={() => readAgain(r)} style={{ ...ghostBtn(), padding: "7px 12px", fontSize: 13.5 }}>Read Again</button>
@@ -721,20 +784,49 @@ function CsvImportSheet({ items, tmdbKey, onImport, onClose }) {
           <span className="mono">{plan.same}</span> already up to date.
           {into && <> Into {into}.</>}
           {fresh > 0 && ` ${fmtWatches(fresh)} with dates go to your Activity charts on Profile.`}
+          {plan.kept > 0 && ` ${plural(plan.kept, "rating")} differ from yours; yours stay.`}
           {plan.caughtUp.length > 0 && ` ${plural(plan.caughtUp.length, "show")} marked up to date will jump to the latest episode out${tmdbKey ? "" : " once you add a TMDB key"}.`}
           {unlinked > 0 && (tmdbKey
             ? ` ${plural(unlinked, "title")} will then be matched on TMDB for posters and episode details.`
             : ` Add a TMDB key in Settings first if you want posters for the ${plural(unlinked, "title")} without one.`)}
         </div>
       )}
+      {plan && plan.listOnly > 0 && (
+        <CheckRow on={listed} onChange={setListed} label={`Add ${plural(plan.listOnly, "title")} that ${plan.listOnly === 1 ? "is" : "are"} only in your lists`} sub="They go on your Watchlist, in their lists." />
+      )}
+      {hasBingers && tmdbKey && plan.shows.length > 0 && (
+        <CheckRow on={finish} onChange={setFinish} label="Move shows I've finished to Watched" sub="Only shows that have ended, where you've seen the last episode. Bingers has no list of its own for them." />
+      )}
       <div style={{ display: "flex", gap: 8, marginTop: 18, justifyContent: "flex-end" }}>
         <button type="button" onClick={close} style={ghostBtn()}>Cancel</button>
         <button type="button" onClick={go} disabled={!any} style={{ ...accentBtn(), opacity: any ? 1 : 0.4, cursor: any ? "pointer" : "default" }}>
-          {count ? `Import ${plural(count, "title")}` : extra ? `Update ${plural(extra, "title")}` : fresh ? `Add ${fmtWatches(fresh)}` : "Import"}
+          {count ? `Import ${plural(count, "title")}` : settle ? "Tidy Up" : extra ? `Update ${plural(extra, "title")}` : fresh ? `Add ${fmtWatches(fresh)}` : "Import"}
         </button>
       </div>
     </ModalFrame>
   );
 }
 
-Object.assign(window, { parseCsv, csvRecords, planImport, linkWithTmdb, usePosterBackfill, CsvImportSheet });
+/* What a Bingers export holds, in a line. */
+const bingersLine = (s) => [
+  s.shows && plural(s.shows, "show"), s.movies && plural(s.movies, "movie"), s.watches && fmtWatches(s.watches),
+  s.again && `${s.again.toLocaleString("en-GB")} rewatched`, s.epRatings && `${s.epRatings.toLocaleString("en-GB")} episode ratings`,
+  s.ratings && `${s.ratings.toLocaleString("en-GB")} other ratings`, s.favourites && `${plural(s.favourites, "favourite")}`, s.lists && plural(s.lists, "list"),
+].filter(Boolean).join(" · ");
+/* A tick box with a line under it. */
+function CheckRow({ on, onChange, label, sub }) {
+  return (
+    <button type="button" role="checkbox" aria-checked={on} className="tvt-wide-btn" onClick={() => onChange(!on)} style={{
+      width: "100%", display: "flex", alignItems: "center", gap: 12, marginTop: 12, padding: "12px 14px", background: "var(--bg-2)", border: "none", borderRadius: 20,
+      color: "inherit", font: "inherit", textAlign: "left", cursor: "pointer",
+    }}>
+      <TickMark on={on} />
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: "block", fontSize: 14.5, fontWeight: 500 }}>{label}</span>
+        <span style={{ display: "block", fontSize: 12.5, color: "var(--ink-dim)", marginTop: 2, lineHeight: 1.4 }}>{sub}</span>
+      </span>
+    </button>
+  );
+}
+
+Object.assign(window, { CheckRow, parseCsv, csvRecords, planImport, linkWithTmdb, usePosterBackfill, CsvImportSheet });

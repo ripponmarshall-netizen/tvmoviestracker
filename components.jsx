@@ -974,6 +974,15 @@ function AnimeIcon({ size }) {
 function BookIcon({ size }) {
   return <Svg size={size}><path d="M12 6.8C10.2 5.5 7.7 4.8 4.5 4.8v12.8c3.2 0 5.7.7 7.5 2 1.8-1.3 4.3-2 7.5-2V4.8c-3.2 0-5.7.7-7.5 2z" /><path d="M12 6.8v12.8" /></Svg>;
 }
+function CalendarIcon({ size }) {
+  return <Svg size={size}><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></Svg>;
+}
+function GridIcon({ size }) {
+  return <Svg size={size}><rect x="4" y="4" width="6.5" height="7.5" rx="1.6" /><rect x="13.5" y="4" width="6.5" height="7.5" rx="1.6" /><rect x="4" y="14.5" width="6.5" height="5.5" rx="1.6" /><rect x="13.5" y="14.5" width="6.5" height="5.5" rx="1.6" /></Svg>;
+}
+function RowsIcon({ size }) {
+  return <Svg size={size}><path d="M4 7h16M4 12h16M4 17h16" /></Svg>;
+}
 function ArchiveIcon({ size }) {
   return <Svg size={size}><rect x="3.5" y="4.5" width="17" height="4.5" rx="1" /><path d="M5 9v10.5h14V9M10 13h4" /></Svg>;
 }
@@ -986,5 +995,5 @@ Object.assign(window, {
   ModalFrame, ModalHead, springTo, useModalDismiss, PullToRefresh, downloadBlob, useLongPress,
   XIcon, PlusIcon, MinusIcon, GearIcon, PlayIcon, BookmarkIcon, CheckCircleIcon, StarIcon,
   CompassIcon, PersonIcon, CameraIcon, SearchIcon, CheckIcon, ChevronIcon, ActivityIcon, MoreIcon,
-  TvIcon, FilmIcon, TrashIcon, PencilIcon, ForwardIcon, UploadIcon, PaletteIcon, KeyIcon, CloudIcon, ArchiveIcon, InfoIcon, AnimeIcon, BookIcon,
+  TvIcon, FilmIcon, TrashIcon, PencilIcon, ForwardIcon, UploadIcon, PaletteIcon, KeyIcon, CloudIcon, ArchiveIcon, CalendarIcon, GridIcon, RowsIcon, InfoIcon, AnimeIcon, BookIcon,
 });

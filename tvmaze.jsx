@@ -190,7 +190,7 @@ const epLabel = (ep) => `S${ep.s} · E${ep.e}`;
 /* The Schedule section: your next episode by name, the next one to air
    and the latest out, and the show's days and channel. Nothing at all
    until TVmaze has something to say. */
-function AirSection({ m, mine }) {
+function AirSection({ m, mine, hide, item }) {
   if (!m?.id) return null;
   const rows = [];
   const yours = mine && m.eps?.[`${mine.s}:${mine.e}`];
@@ -215,6 +215,8 @@ function AirSection({ m, mine }) {
     : days.map((d) => `${d}s`).join(" and ");
   const line = [when, m.channel].filter(Boolean).join(" · ");
   if (!rows.length && !line) return null;
+  // With spoilers hidden, an episode you haven't seen has only its number.
+  const veiled = (ep) => hide && !epSeen(item, ep.s, ep.e);
   return (
     <DetailSection title="Schedule">
       {rows.length > 0 && (
@@ -224,10 +226,10 @@ function AirSection({ m, mine }) {
               <div className="label" style={{ color: r.accent ? "var(--accent)" : undefined }}>{r.label}</div>
               <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 3, minWidth: 0 }}>
                 <span className="mono" style={{ fontSize: 14, fontWeight: 600, flexShrink: 0 }}>{epLabel(r.ep)}</span>
-                {r.ep.name && <span style={{ fontSize: 15, fontWeight: 500, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.ep.name}</span>}
+                {r.ep.name && !veiled(r.ep) && <span style={{ fontSize: 15, fontWeight: 500, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.ep.name}</span>}
               </div>
               {r.sub && <div style={{ fontSize: 12.5, color: "var(--ink-dim)", marginTop: 2 }}>{r.sub}</div>}
-              {r.summary && <div className="tvt-clamp-2" style={{ fontSize: 13.5, color: "var(--ink-dim)", lineHeight: 1.4, marginTop: 6 }}>{r.summary}</div>}
+              {r.summary && !veiled(r.ep) && <div className="tvt-clamp-2" style={{ fontSize: 13.5, color: "var(--ink-dim)", lineHeight: 1.4, marginTop: 6 }}>{r.summary}</div>}
             </div>
           ))}
         </div>

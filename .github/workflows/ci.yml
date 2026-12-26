@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: [main, "claude/**"]
   pull_request:
 
 jobs:
@@ -15,3 +16,32 @@ jobs:
       - run: npm install --no-save --no-package-lock @babel/standalone@7.29.0
       - run: node check.js
       - run: node sync.test.js
+      - run: node import.test.js
+
+  # The app in Safari's engine at an iPhone 15 Pro's size, with a made-up
+  # library. The pictures (and, on a pull request, main's to compare) are in
+  # the run's "screens" artifact.
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        if: github.ref != 'refs/heads/main'
+        with:
+          ref: main
+          path: .before
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save --no-package-lock playwright@1.55.0
+      - run: npx playwright install --with-deps webkit
+      - run: node screens.test.js . screens/after
+      - if: always() && github.ref != 'refs/heads/main'
+        run: node screens.test.js .before screens/before --pictures-only
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: screens
+          retention-days: 14

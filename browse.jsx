@@ -60,8 +60,23 @@ function animeMeta(t) {
   return t.next ? `Ep ${t.next.ep} ${fmtCountdown(t.next.at)}` : tileMeta(t);
 }
 
+/* How far along a show is, for the bar along a poster's foot: amber while
+   you're watching it, green once you're caught up, blue when it has ended and
+   you've seen it all, red if you've stopped. null for one not started, a
+   movie, or a show TMDB hasn't details for. */
+function progressOf(item) {
+  if (item.kind !== "tv" || item.status === "watchlist") return null;
+  const d = cachedDetails("tv", item.tmdbId);
+  const aired = airedEpisodes(d);
+  const v = item.status === "watched" ? 1 : aired ? Math.min(1, episodesWatched(item, d) / aired) : 0;
+  if (!v) return null;
+  if (item.stopped) return { v, c: "var(--danger)", l: "Stopped" };
+  if (v < 1) return { v, c: "var(--star)", l: `${Math.round(v * 100)}% watched` };
+  return item.status === "watched" || isFinished(d) ? { v, c: "var(--tv)", l: "Finished" } : { v, c: "var(--ok)", l: "Caught up" };
+}
+
 /* A poster card for a shelf: tap to open the title's sheet. */
-function PosterCard({ tile, sub, status, onOpen, width = 116 }) {
+function PosterCard({ tile, sub, status, onOpen, width = 116, progress }) {
   return (
     <button type="button" onClick={() => onOpen(tile)} style={{
       width, flexShrink: 0, scrollSnapAlign: "start", display: "block",
@@ -71,6 +86,11 @@ function PosterCard({ tile, sub, status, onOpen, width = 116 }) {
       <span style={{ position: "relative", display: "block", borderRadius: 18, boxShadow: "0 14px 26px -18px rgba(0,0,0,0.6)" }}>
         <Poster item={tile} size={width} ratio={1.5} radius={18} />
         {status && <StatusBadge status={status} />}
+        {progress && (
+          <span role="img" aria-label={progress.l} title={progress.l} style={{ position: "absolute", left: 8, right: 8, bottom: 8, height: 5, borderRadius: 5, background: "rgba(0,0,0,0.55)", boxShadow: "0 0 0 1px rgba(0,0,0,0.25)", overflow: "hidden" }}>
+            <span style={{ display: "block", height: "100%", width: `${progress.v * 100}%`, borderRadius: 5, background: progress.c }} />
+          </span>
+        )}
       </span>
       <span className="tvt-clamp-2" style={{ fontSize: 13, fontWeight: 500, lineHeight: 1.25, marginTop: 8, letterSpacing: "-0.005em" }}>{tile.title}</span>
       <span style={{ display: "block", fontSize: 12, color: "var(--ink-dim)", marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
@@ -134,27 +154,33 @@ function upNextInfo(item, d) {
 }
 
 /* Where a title in Watching goes on the Watching screen:
+   - "recent" (Up Next): you've logged it in the last RECENT_DAYS, even if
+     that caught you up, or a new episode is out since you last watched.
    - "unstarted" (Not Started): a show still at S1 · E0, so no episode is
      ticked yet (an import that only had the show's name lands here).
    - "caughtup" (Caught Up): a show you've seen everything aired of, as far
      as TMDB says. It comes back to Up Next when a new episode airs.
-   - "recent" (Up Next): watched or added in the last RECENT_DAYS, or a new
-     episode is out since you last watched.
-   - "onhold" (On Hold): the rest, not watched in a while. */
+   - "onhold" (On Hold): the rest, not watched in a while, and shows you've
+     stopped. */
 const RECENT_DAYS = 30;
-const lastActive = (i) => Math.max(isoTime(i.lastWatched), isoTime(i.added));
-/* Most recently watched first, by when you last moved each title on (or
-   added it), not when it was last edited: an import or a sync edits
-   everything at once, which would leave the order to chance. */
-const byWatched = (list) => [...list].sort((a, b) => lastActive(b) - lastActive(a) || b.updated.localeCompare(a.updated));
+const UP_NEXT_MIN = 6; // Up Next is filled from On Hold to at least this many
+const loggedAt = (i) => isoTime(i.lastWatched);
+const lastActive = (i) => loggedAt(i) || isoTime(i.added);
+/* Most recently logged first, by when you last watched something of each
+   title. Not when it was added or edited: adding a show isn't watching it,
+   and an import or a sync edits everything at once. Titles never logged come
+   after, newest first. */
+const byWatched = (list) => [...list].sort((a, b) => loggedAt(b) - loggedAt(a) || isoTime(b.added) - isoTime(a.added) || b.updated.localeCompare(a.updated));
 function watchingGroup(item, d, now = Date.now()) {
   // A rewatch is Up Next while you keep at it, from its first episode.
-  if (item.rewatching) return now - lastActive(item) < RECENT_DAYS * DAY_MS ? "recent" : "onhold";
-  if (item.kind === "tv" && item.season === 1 && item.episode === 0) return "unstarted";
-  if (item.kind === "tv" && d?.seasons && !nextEpisode(item, d)?.aired) return "caughtup";
   const span = RECENT_DAYS * DAY_MS;
   const last = lastActive(item);
+  if (item.rewatching) return now - last < span ? "recent" : "onhold";
+  if (item.stopped) return "onhold";
+  if (item.kind === "tv" && item.season === 1 && item.episode === 0) return "unstarted";
+  // What you've logged lately stays at the top, caught up or not.
   if (now - last < span) return "recent";
+  if (item.kind === "tv" && d?.seasons && !nextEpisode(item, d)?.aired) return "caughtup";
   const aired = isoTime(d?.lastDate);
   if (item.kind === "tv" && aired > last && now - aired < span) return "recent";
   return "onhold";
@@ -183,12 +209,14 @@ function LongList({ items, render, leaving, step = 20 }) {
 }
 
 /* ============ Watching ============
-   Up Next from what you've watched lately, most recent first: the latest
-   as a big card, the rest as rows. Then shows you haven't started, ones
+   Up Next from what you've logged lately, most recent first: the latest
+   as a big card, the rest as rows. After a quiet month it's filled with the
+   shows you logged last that still have something to watch, so what you're
+   on is always at the top. Then shows you haven't started, ones
    you're caught up on, your watchlist, titles like your recent ones, what
    you've finished lately and what's on hold. The lists fold away under
    their headers (remembered), and each has a "…" menu for all its shows. */
-function WatchingView({ items, tmdbKey, onOpenItem, onOpenTile, onAdvance, onSeeAll, onExplore, onMore, onBulk, onSettings }) {
+function WatchingView({ items, tmdbKey, settled, onOpenItem, onOpenTile, onAdvance, onSeeAll, onExplore, onMore, onBulk, onSettings }) {
   // A show you're rewatching shows where the rewatch is (`rewatching`), in
   // place of your progress, whichever list it's in.
   const watching = items.filter((i) => i.status === "watching" || i.rewatch)
@@ -198,6 +226,11 @@ function WatchingView({ items, tmdbKey, onOpenItem, onOpenTile, onAdvance, onSee
   // the list screens), so a card you tick doesn't jump under your finger.
   // New ones go on top.
   const orderRef = useRefB(null);
+  // Back from a title's sheet, where you may have logged something: in
+  // order again.
+  const wasSettled = useRefB(settled);
+  if (settled && !wasSettled.current) orderRef.current = null;
+  wasSettled.current = settled;
   // A batch arriving while you're here (a first sync, an import) sets the
   // order afresh, rather than leave the newcomers in no order at the top.
   if (!orderRef.current || watching.filter((i) => !orderRef.current.includes(i.id)).length > 3) orderRef.current = byWatched(watching).map((i) => i.id);
@@ -206,6 +239,11 @@ function WatchingView({ items, tmdbKey, onOpenItem, onOpenTile, onAdvance, onSee
   const dOf = (i) => cachedDetails(i.kind, i.tmdbId);
   const groups = { recent: [], unstarted: [], caughtup: [], onhold: [] };
   for (const i of ordered) groups[watchingGroup(i, dOf(i), now)].push(i);
+  for (const i of byWatched(groups.onhold).filter((x) => !x.stopped && loggedAt(x))) {
+    if (groups.recent.length >= UP_NEXT_MIN) break;
+    groups.recent.push(i);
+    groups.onhold.splice(groups.onhold.indexOf(i), 1);
+  }
   const [hero, ...rest] = groups.recent;
   // Not Started: the shows on air most lately first (likely the ones
   // you're watching now). Caught Up: the next episode soonest first.
@@ -235,7 +273,7 @@ function WatchingView({ items, tmdbKey, onOpenItem, onOpenTile, onAdvance, onSee
       <ScreenTitle title="Watching" detail={pending ? "Updating…" : null} />
       {hero ? (
         <section style={{ marginBottom: 22 }}>
-          <SectionHeader title="Up Next" detail={groups.recent.length} />
+          <SectionHeader title="Up Next" eyebrow="Logged most recently first" detail={groups.recent.length} />
           <UpNextHero item={hero} d={dOf(hero)} onOpen={onOpenItem} onTick={() => onAdvance(hero.id)} onMore={() => onMore(hero)} />
           {rest.map((item, i) => (
             <AnimatedRow key={item.id} index={i} leaving={isLeaving(item.id)}>{row("recent")(item)}</AnimatedRow>
@@ -288,7 +326,7 @@ function WatchingView({ items, tmdbKey, onOpenItem, onOpenTile, onAdvance, onSee
       {watchlist.length > 0 && (
         <Shelf title="Watchlist" action={{ label: "See All", onClick: () => onSeeAll("watchlist") }}>
           {watchlist.slice(0, 15).map((item) => (
-            <PosterCard key={item.id} tile={item} onOpen={onOpenItem} sub={[item.kind === "tv" ? "Show" : "Movie", item.year].filter(Boolean).join(" · ")} />
+            <PosterCard key={item.id} tile={item} onOpen={onOpenItem} sub={airsIn(dOf(item)?.date) ? `Out ${airsIn(dOf(item).date)}` : [item.kind === "tv" ? "Show" : "Movie", item.year].filter(Boolean).join(" · ")} />
           ))}
         </Shelf>
       )}
@@ -298,14 +336,14 @@ function WatchingView({ items, tmdbKey, onOpenItem, onOpenTile, onAdvance, onSee
       {watched.length > 0 && (
         <Shelf title="Recently Watched" action={{ label: "See All", onClick: () => onSeeAll("watched") }}>
           {watched.slice(0, 15).map((item) => (
-            <PosterCard key={item.id} tile={item} onOpen={onOpenItem} sub={item.rating ? starText(item.rating) : item.year || (item.kind === "tv" ? "Show" : "Movie")} />
+            <PosterCard key={item.id} tile={item} onOpen={onOpenItem} progress={progressOf(item)} sub={item.rating ? starText(item.rating) : item.year || (item.kind === "tv" ? "Show" : "Movie")} />
           ))}
         </Shelf>
       )}
 
       {onhold.length > 0 && (
         <FoldSection id="watching:onhold" title="On Hold" count={onhold.length} onMenu={bulk("onhold", onhold)}
-          note={`Not watched in the last ${RECENT_DAYS} days. Tick an episode and it's back in Up Next; a new episode brings a show back too.`}>
+          note={`Not watched in the last ${RECENT_DAYS} days, or stopped. Tick an episode and it's back in Up Next; a new episode brings a show back too, unless you've stopped it.`}>
           <LongList items={onhold} leaving={isLeaving} render={row("onhold")} />
         </FoldSection>
       )}
@@ -705,4 +743,4 @@ function SearchList({ state, kind, source = "TMDB", statusOf, onOpen, onAdd }) {
   );
 }
 
-Object.assign(window, { atRewatch, titleKey, tileKey, animeMeta, useLibraryIndex, Backdrop, PosterCard, Shelf, upNextInfo, watchingGroup, GROUP_NAMES, LongList, WatchingView, ExploreView, SearchField });
+Object.assign(window, { atRewatch, titleKey, tileKey, animeMeta, useLibraryIndex, Backdrop, PosterCard, Shelf, upNextInfo, watchingGroup, byWatched, progressOf, GROUP_NAMES, LongList, WatchingView, ExploreView, SearchField });

@@ -44,8 +44,7 @@ function watchStats(items, repeats = new Map()) {
       s.episodes += eps;
       min = eps * (d?.rt || EST_EPISODE_MIN);
       s.tvMin += min;
-      const passes = (it.rewatches || 0) * eps + (it.rewatch ? episodesWatched({ ...it, ...it.rewatch }, d) : 0);
-      again = Math.max(repeats.get(it.id) || 0, passes);
+      again = showAgain(it, eps, repeats.get(it.id) || 0, it.rewatch ? episodesWatched({ ...it, ...it.rewatch }, d) : 0);
     }
     if (again) {
       const extra = again * (d?.rt || (it.kind === "movie" ? EST_MOVIE_MIN : EST_EPISODE_MIN));
@@ -90,7 +89,7 @@ const BADGES = [
   { id: "eps1000", icon: "👑", hue: 50, name: "Series Royalty", desc: "Watch 1,000 episodes", goal: 1000, of: (s) => s.episodes },
 ];
 
-function ProfileView({ items, tmdbKey, session, sync, avatar, setAvatar, username, onEditProfile, onOpenList, onSettings, onImportCsv, onOpenItem }) {
+function ProfileView({ items, books, tmdbKey, session, sync, avatar, setAvatar, username, onEditProfile, onOpenList, onSettings, onImportCsv, onImportBingers, onNewList, onOpenItem, onOpenBook }) {
   // Runtimes and episode counts for everything that counts towards time.
   const pending = usePrefetchDetails(items.filter((i) => i.status !== "watchlist"), tmdbKey, "old");
   const { repeats } = useWatchLog();
@@ -123,6 +122,8 @@ function ProfileView({ items, tmdbKey, session, sync, avatar, setAvatar, usernam
         </button>
       )}
 
+      <RecentActivity items={items} books={books} onOpenItem={onOpenItem} onOpenBook={onOpenBook} />
+
       <SectionHeader title="Watch Time" detail={pending ? "Updating…" : null} />
       <WatchTimeCard s={s} />
       <div className="tvt-tiles" style={{ marginBottom: 26 }}>
@@ -134,7 +135,9 @@ function ProfileView({ items, tmdbKey, session, sync, avatar, setAvatar, usernam
         {s.anime > 0 && <StatTile tone="var(--tone-rose)" label="Anime time" value={fmtRuntime(s.animeMin)} color="var(--anime)" icon={<AnimeIcon size={15} />} />}
       </div>
 
-      <ActivitySection items={items} tmdbKey={tmdbKey} onOpenItem={onOpenItem} onImportCsv={onImportCsv} />
+      <YourLists items={items} onOpen={(name) => onOpenList({ name })} onNew={onNewList} />
+
+      <ActivitySection items={items} tmdbKey={tmdbKey} rewatched={s.rewatched} onOpenItem={onOpenItem} onImportCsv={onImportCsv} />
       <div style={{ height: 16 }} />
 
       {genres.length > 0 && (
@@ -164,6 +167,7 @@ function ProfileView({ items, tmdbKey, session, sync, avatar, setAvatar, usernam
 
       <SectionHeader title="Import" />
       <ListRows rows={[
+        { key: "bingers", icon: <ArchiveIcon size={18} />, tint: "var(--star)", label: "Import from Bingers", sub: "Its export .zip, with rewatches and episode stars", onClick: onImportBingers },
         { key: "csv", icon: <UploadIcon size={18} />, tint: "var(--movie)", label: "Import CSV", sub: "From another tracker or a spreadsheet", onClick: onImportCsv },
       ]} />
 
@@ -315,7 +319,7 @@ function HowCounted({ s }) {
         <div style={{ fontSize: 12.5, color: "var(--ink-faint)", lineHeight: 1.5, paddingBottom: 4 }}>
           Times use TMDB's runtimes. A show counts the episodes up to your progress (never more than have aired), or all of them once
           it's in Watched; a show in Not Started counts nothing until you tick an episode or mark it caught up. Watchlist titles don't count.
-          Rewatches (each episode or movie watched again, from your watch history or Rewatch and Watched It Again) count on top{s.rewatched > 0 ? `: ${s.rewatched.toLocaleString("en-GB")} so far, ${fmtRuntime(s.rewatchMin)}` : ""}.
+          Rewatches (each episode or movie watched again, from your watch history or the counts on its sheet) count on top{s.rewatched > 0 ? `: ${s.rewatched.toLocaleString("en-GB")} so far, ${fmtRuntime(s.rewatchMin)}` : ""}.
           {s.estimated > 0 && ` ${plural(s.estimated, "title")} without a runtime ${s.estimated === 1 ? "is" : "are"} estimated at 45 min an episode or 1h 50m a movie.`}
         </div>
       </Collapse>
