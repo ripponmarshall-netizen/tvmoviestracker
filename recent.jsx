@@ -1,5 +1,6 @@
 /* recent.jsx — Profile's Recent Activity: what you've logged lately, newest
-   first, in tabs for shows, movies and books, under the day you logged it.
+   first, in tabs for shows, movies and books, under the day you logged it. It's
+   a drop-down, shut until you open it (and then as you left it).
 
    Shows and movies come from the watch history (watchlog.jsx), a show's
    episodes on one day gathered into one row. That history is only on the
@@ -75,44 +76,62 @@ function RecentActivity({ items, books, onOpenItem, onOpenBook }) {
   const [view, setView] = useListView("recent", { tab: "tv" });
   const tab = all[view.tab] ? view.tab : "tv";
   const [shown, setShown] = useStateR(RECENT_STEP);
+  const [open, toggle] = useFold("profile:recent", false);
   const rows = all[tab];
   if (!all.tv.length && !all.movie.length && !all.book.length) return null;
   const list = rows.slice(0, shown);
   let day = "";
+  // Shut, it's one line: the last thing you logged, of any kind.
+  const last = [all.tv[0], all.movie[0], all.book[0]].filter(Boolean).sort((a, b) => b.at - a.at)[0];
   return (
-    <section style={{ marginBottom: 28 }}>
-      <SectionHeader title="Recent Activity" />
-      <SegToggle full small options={RECENT_TABS} value={tab} onChange={(v) => { setView({ tab: v }); setShown(RECENT_STEP); }} label="Recent activity" />
-      <Card key={tab} style={{ margin: "10px 0 0", padding: "4px 14px 6px" }}>
-        {list.map((r) => {
-          const label = recentDay(r.at);
-          const head = label !== day;
-          day = label;
-          return (
-            <React.Fragment key={r.key}>
-              {head && <div className="tvt-day">{label}</div>}
-              <button type="button" className="tvt-wide-btn tvt-line" onClick={() => (tab === "book" ? onOpenBook(r.item) : onOpenItem(r.item))}>
-                <Poster item={tab === "book" ? bookArt(r.item) : r.item} size={34} ratio={1.5} radius={7} />
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span className="tvt-line-title">{r.item.title}</span>
-                  <span className="tvt-line-sub">{[r.line, tab === "book" ? r.item.author : r.n > 1 ? `${r.n} episodes` : ""].filter(Boolean).join(" · ")}</span>
-                </span>
-                {r.again && <span role="img" aria-label={tab === "book" ? "Read again" : "Watched again"} title={tab === "book" ? "Read again" : "Watched again"} style={{ color: "var(--accent)", display: "inline-flex" }}><RepeatIcon size={14} /></span>}
-                <Stars value={r.item.rating} size={11} />
-              </button>
-            </React.Fragment>
-          );
-        })}
-        {!rows.length && (
-          <div style={{ fontSize: 12.5, color: "var(--ink-dim)", padding: "18px 4px", textAlign: "center" }}>
-            {tab === "book" ? "Books you start or finish show up here." : `${tab === "tv" ? "Episodes" : "Movies"} you log show up here.`}
+    <Card style={{ marginBottom: 26, padding: 0 }}>
+      <h3 style={{ margin: 0, font: "inherit" }}>
+        <button type="button" className="tvt-wide-btn" onClick={toggle} aria-expanded={open} style={{
+          width: "100%", display: "flex", alignItems: "center", gap: 12, minHeight: 58, padding: "9px 14px", margin: 0,
+          background: "none", border: "none", color: "inherit", font: "inherit", textAlign: "left", cursor: "pointer",
+        }}>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: "block", fontSize: 14.5, fontWeight: 600, letterSpacing: "-0.01em" }}>Recent Activity</span>
+            <span className="tvt-line-sub">{last.item.title} · {recentDay(last.at)}</span>
+          </span>
+          <span aria-hidden style={{ display: "inline-flex", color: "var(--ink-dim)", transform: open ? "rotate(180deg)" : "none", transition: "transform 0.3s var(--ease-snappy)" }}><ChevronIcon dir="down" size={15} /></span>
+        </button>
+      </h3>
+      <Collapse open={open}>
+        <div style={{ padding: "2px 14px 6px" }}>
+          <SegToggle full small options={RECENT_TABS} value={tab} onChange={(v) => { setView({ tab: v }); setShown(RECENT_STEP); }} label="Recent activity" />
+          <div key={tab}>
+            {list.map((r) => {
+              const label = recentDay(r.at);
+              const head = label !== day;
+              day = label;
+              return (
+                <React.Fragment key={r.key}>
+                  {head && <div className="tvt-day">{label}</div>}
+                  <button type="button" className="tvt-wide-btn tvt-line" onClick={() => (tab === "book" ? onOpenBook(r.item) : onOpenItem(r.item))}>
+                    <Poster item={tab === "book" ? bookArt(r.item) : r.item} size={34} ratio={1.5} radius={7} />
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span className="tvt-line-title">{r.item.title}</span>
+                      <span className="tvt-line-sub">{[r.line, tab === "book" ? r.item.author : r.n > 1 ? `${r.n} episodes` : ""].filter(Boolean).join(" · ")}</span>
+                    </span>
+                    {r.again && <span role="img" aria-label={tab === "book" ? "Read again" : "Watched again"} title={tab === "book" ? "Read again" : "Watched again"} style={{ color: "var(--accent)", display: "inline-flex" }}><RepeatIcon size={14} /></span>}
+                    <Stars value={r.item.rating} size={11} />
+                  </button>
+                </React.Fragment>
+              );
+            })}
+            {!rows.length && (
+              <div style={{ fontSize: 12.5, color: "var(--ink-dim)", padding: "18px 4px", textAlign: "center" }}>
+                {tab === "book" ? "Books you start or finish show up here." : `${tab === "tv" ? "Episodes" : "Movies"} you log show up here.`}
+              </div>
+            )}
+            {rows.length > shown && (
+              <button type="button" className="tvt-link" onClick={() => setShown((n) => n + RECENT_MORE)} style={{ width: "100%", borderTop: "1px solid var(--line-soft)" }}>Show More</button>
+            )}
           </div>
-        )}
-        {rows.length > shown && (
-          <button type="button" className="tvt-link" onClick={() => setShown((n) => n + RECENT_MORE)} style={{ width: "100%", borderTop: "1px solid var(--line-soft)" }}>Show More</button>
-        )}
-      </Card>
-    </section>
+        </div>
+      </Collapse>
+    </Card>
   );
 }
 
