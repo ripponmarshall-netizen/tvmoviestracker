@@ -291,14 +291,21 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
     });
     await step("Recent Activity", async () => {
       await tab(page, "Profile");
-      const box = page.locator("section", { has: page.getByRole("heading", { name: "Recent Activity" }) }).last();
+      const box = page.locator("section", { has: page.getByRole("button", { name: /^Recent Activity/ }) }).last();
+      const row = box.getByRole("button", { name: /^Recent Activity/ });
+      check("Recent Activity starts shut, one row high", (await row.getAttribute("aria-expanded")) === "false" && (await box.boundingBox()).height < 80, String((await box.boundingBox()).height));
+      await row.click();
+      await page.waitForTimeout(600);
+      await shoot(page, "recent-open");
       check("Recent Activity lists the newest show first", (await box.locator(".tvt-line-title").first().innerText()) === "Harbour Lights");
       await box.getByRole("radio", { name: "Movies" }).click();
       check("its Movies tab lists movies", (await box.locator(".tvt-line-title").first().innerText()) === "A Quiet Tide");
       await box.getByRole("radio", { name: "Books" }).click();
       check("its Books tab lists books", (await box.locator(".tvt-line-title").first().innerText()) === "The Orchard Keeper's Map");
-      await box.scrollIntoViewIfNeeded();
       await shoot(page, "recent-books");
+      await row.click();
+      await page.waitForTimeout(600);
+      check("and shuts again", (await box.boundingBox()).height < 80);
     });
     for (const round of [1, 2]) await step(`Bingers import, time ${round}`, async () => {
       await tab(page, "Profile");
