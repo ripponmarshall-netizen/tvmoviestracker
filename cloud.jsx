@@ -2,8 +2,11 @@
    The list lives on the device first, so the app works offline and signed
    out. Signed in, each title is also a row in the account's online copy,
    and every device you sign in on merges its list with it, title by title:
-   the newer edit wins. Deletes travel too. Your TMDB key, username and
-   profile picture ride along in your profile. Clear CLOUD_AUTH_URL and the
+   the newer edit wins. Deletes travel too. So is every date you watched
+   something (watchlog.jsx), and those are only ever added together. Your
+   TMDB key, username, profile picture and settings ride along in your
+   profile. And once a day the account is copied as it stands, inside the
+   database, so a mistake that synced can be undone (CopiesSheet). Clear CLOUD_AUTH_URL and the
    app goes back to device-only.
 
    Neon Auth (Managed Better Auth) signs people in with an email and
@@ -315,9 +318,9 @@ async function pullRows(userId, since) {
 /* Send rows, calling onSaved with each batch that landed. If the server
    refuses a batch's contents, halve it until the odd one out is alone, so
    one title it can't take doesn't hold up the rest. Returns those. */
-async function pushRows(userId, rows, onSaved) {
+async function pushRows(userId, rows, onSaved, path = "/rpc/tvt_push") {
   try {
-    await cloudData(userId, "/rpc/tvt_push", { p_rows: rows });
+    await cloudData(userId, path, { p_rows: rows });
     onSaved(rows);
     return [];
   } catch (e) {
@@ -325,8 +328,57 @@ async function pushRows(userId, rows, onSaved) {
     if (!contents) throw e;
     if (rows.length === 1) return rows;
     const mid = Math.ceil(rows.length / 2);
-    return [...await pushRows(userId, rows.slice(0, mid), onSaved), ...await pushRows(userId, rows.slice(mid), onSaved)];
+    return [...await pushRows(userId, rows.slice(0, mid), onSaved, path), ...await pushRows(userId, rows.slice(mid), onSaved, path)];
   }
+}
+
+/* The watch history, both ways. What the account has is folded into the
+   history here, and what it hasn't got is sent. The database merges too, so
+   neither side can lose a date to the other: an empty device sends nothing
+   and is filled. `m.log` is { since, sigs }, as in readLogSync. Returns
+   whether anything was sent. */
+const WATCH_PAGE = 2000;
+const WATCH_CHUNK = 1000;
+async function pullWatches(userId, since) {
+  const rows = [];
+  let first = null;
+  for (let after = ""; ;) {
+    const page = await cloudData(userId, "/rpc/tvt_pull_watches", { p_since: since, p_after: after, p_limit: WATCH_PAGE });
+    if (!page || !Array.isArray(page.rows)) throw new CloudError("http", "The online copy sent something unexpected. Try again.");
+    first = first || page;
+    rows.push(...page.rows);
+    if (page.rows.length < WATCH_PAGE) return { rows, at: first.at, live: first.live };
+    after = page.rows[page.rows.length - 1][0];
+  }
+}
+async function syncWatches(userId, m, live, onProgress) {
+  const was = m.log || await readLogSync(userId);
+  const whole = !was.since || lostWatches(was.sigs);
+  let sigs = whole ? {} : { ...was.sigs };
+  let got = await pullWatches(userId, whole ? null : was.since);
+  if (!live()) return false;
+  takeWatchRows(got.rows, sigs);
+  // The account holds more or fewer entries than that adds up to (it lost
+  // some, say): look at everything, so what's missing is sent again.
+  if (!whole && got.live !== Object.keys(sigs).length) {
+    got = await pullWatches(userId, null);
+    if (!live()) return false;
+    sigs = {};
+    takeWatchRows(got.rows, sigs);
+  }
+  m.log = { since: got.at, sigs };
+  await writeLogSync(userId, m.log);
+  const out = pendingWatches(sigs, m.skipLog);
+  for (let i = 0; i < out.length; i += WATCH_CHUNK) {
+    const refused = await pushRows(userId, out.slice(i, i + WATCH_CHUNK), (saved) => {
+      for (const [key, dates] of saved) sigs[key] = datesSig(dates);
+    }, "/rpc/tvt_push_watches");
+    for (const [key, dates] of refused) m.skipLog[key] = datesSig(dates);
+    if (!live()) return false;
+    await writeLogSync(userId, m.log);
+    if (out.length > WATCH_CHUNK) onProgress(`${Math.min(i + WATCH_CHUNK, out.length).toLocaleString("en-GB")} of ${out.length.toLocaleString("en-GB")} watch entries`);
+  }
+  return out.length > 0;
 }
 
 /* useCloudSync — keeps the list in step with the account while signed in.
@@ -335,7 +387,8 @@ async function pushRows(userId, rows, onSaved) {
    latest list and `mergeItems` must update it straight away, so a merge
    never works from a stale copy. Returns { status, syncNow }; the status's
    `count` is how many of your titles the account holds. */
-const SYNC_IDLE = { state: "idle", at: 0, error: "", count: 0, refused: 0 };
+const SYNC_IDLE = { state: "idle", at: 0, error: "", count: 0, refused: 0, saved: null };
+const COPY_EVERY = 6 * 36e5; // how often to ask; the database makes at most one a day
 function useCloudSync(userId, items, itemsRef, mergeItems) {
   const [status, setStatus] = useStateS(SYNC_IDLE);
   const memo = useRefS(null); // { userId, synced, since, skip }
@@ -385,6 +438,12 @@ function useCloudSync(userId, items, itemsRef, mergeItems) {
       for (const r of refused) m.skip[r.id] = r.data.updated;
       if (!live()) return;
     }
+    const dates = await syncWatches(uid, m, live, (progress) => setStatus((s) => ({ ...s, progress })));
+    if (!live()) return;
+    // Then the day's copy, and a count of what's there, by the database.
+    const copy = Date.now() - (m.copied || 0) > COPY_EVERY;
+    if (copy) { await cloudData(uid, "/rpc/tvt_make_copy", { p_kind: "auto" }); m.copied = Date.now(); }
+    if (copy || dates || out.length || !m.saved) m.saved = await cloudData(uid, "/rpc/tvt_saved", {});
   };
 
   const run = useRefS(null);
@@ -399,7 +458,7 @@ function useCloudSync(userId, items, itemsRef, mergeItems) {
         do { again.current = false; await once(userId); } while (again.current && memo.current === m);
         retry.current.wait = 0;
         if (memo.current === m) {
-          setStatus({ state: "ok", at: Date.now(), error: "", count: Object.keys(m.synced).length, refused: Object.keys(m.skip).length });
+          setStatus({ state: "ok", at: Date.now(), error: "", count: Object.keys(m.synced).length, refused: Object.keys(m.skip).length, refusedDates: Object.keys(m.skipLog).length, saved: m.saved });
         }
       } catch (e) {
         if (memo.current !== m) return;
@@ -421,7 +480,7 @@ function useCloudSync(userId, items, itemsRef, mergeItems) {
   useEffectS(() => {
     if (!userId) { memo.current = null; setStatus(SYNC_IDLE); return; }
     const saved = loadSync(userId);
-    memo.current = { userId, ...saved, skip: {} };
+    memo.current = { userId, ...saved, skip: {}, log: null, skipLog: {} };
     setStatus({ ...SYNC_IDLE, count: Object.keys(saved.synced).length });
     run.current();
     const onVisible = () => { if (document.visibilityState === "visible") run.current(); };
@@ -442,13 +501,32 @@ function useCloudSync(userId, items, itemsRef, mergeItems) {
     const t = setTimeout(() => run.current(), 800);
     return () => clearTimeout(t);
   }, [items, userId]);
+  // The same for the watch history: a date changed on its own (a season's
+  // dates, an import) has no change to a title with it.
+  useEffectS(() => {
+    if (!userId) return;
+    let t = 0;
+    const off = onWatchLog(() => {
+      clearTimeout(t);
+      t = setTimeout(() => { const m = memo.current; if (m?.log && pendingWatches(m.log.sigs, m.skipLog).length) run.current(); }, 1500);
+    });
+    return () => { clearTimeout(t); off(); };
+  }, [userId]);
 
-  return { status, syncNow: () => run.current() };
+  // For the copies screen: the count there again, after making one by hand.
+  const recount = async () => {
+    const m = memo.current;
+    if (!m) return;
+    m.saved = await cloudData(m.userId, "/rpc/tvt_saved", {});
+    if (memo.current === m) setStatus((s) => ({ ...s, saved: m.saved }));
+  };
+  return { status, syncNow: () => run.current(), recount };
 }
 
 /* ============ Profile ============
    The settings that follow you between devices, a column each: the TMDB
-   key, the profile picture and the username. `fields` maps a column to
+   key, the profile picture and the username; and `settings`, a small object
+   (as JSON text here) in a table of its own. `fields` maps a column to
    { value, set, clean }. On sign-in (and each launch) each is a three-way
    merge against the value this device last agreed with the server (kept as
    a hash): whichever side changed since wins, so clearing one on a device
@@ -479,16 +557,19 @@ function useProfileSync(userId, fields) {
     s.again = false;
     try {
       if (!s.loaded) {
-        const rows = await cloudData(userId, "/tvt_profiles?select=tmdb_key,avatar,username");
+        const [rows, more] = await Promise.all([
+          cloudData(userId, "/tvt_profiles?select=tmdb_key,avatar,username"),
+          cloudData(userId, "/tvt_settings?select=data"),
+        ]);
         if (st.current !== s) return;
-        const row = rows?.[0] || {};
+        const row = { ...rows?.[0], settings: more?.[0]?.data ? JSON.stringify(more[0].data) : "" };
         for (const [col, f] of Object.entries(latest.current)) {
           const theirs = (f.clean || String)(row[col] || ""), mine = f.value || "";
           let agreed = null;
           try { agreed = localStorage.getItem(agreedKey(col)); } catch {}
           if (theirs === mine) agree(s, col, theirs);
           // Only this device changed it since (or the server has none yet).
-          else if (agreed === hashStr(theirs) || (!theirs && agreed == null)) s.saved[col] = theirs;
+          else if (agreed === hashStr(theirs) || (!theirs && (agreed == null || col === "settings"))) s.saved[col] = theirs;
           else { agree(s, col, theirs); f.set(theirs); s.incoming = { ...s.incoming, [col]: theirs }; }
         }
         s.loaded = true;
@@ -501,7 +582,9 @@ function useProfileSync(userId, fields) {
         if (v !== s.saved[col]) patch[col] = v;
       }
       if (Object.keys(patch).length) {
-        await cloudData(userId, "/rpc/tvt_save_profile", { p: Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v || null])) });
+        const { settings, ...cols } = patch;
+        if (Object.keys(cols).length) await cloudData(userId, "/rpc/tvt_save_profile", { p: Object.fromEntries(Object.entries(cols).map(([k, v]) => [k, v || null])) });
+        if (settings) await cloudData(userId, "/rpc/tvt_save_settings", { p: JSON.parse(settings) });
         if (st.current === s) for (const [col, v] of Object.entries(patch)) agree(s, col, v);
       }
     } catch { s.again = false; } finally {
@@ -623,7 +706,88 @@ function SignInForm({ count, onBackup }) {
   );
 }
 
-function AccountSection({ session, sync, avatar, username, count, onBackup }) {
+const many = (n, word) => `${Number(n || 0).toLocaleString("en-GB")} ${word}${n === 1 ? "" : "s"}`;
+/* Dated copies of the account, kept by the database: one a day while you
+   use the app (every one for a week, then one a week for five weeks and one
+   a month for a year), plus ones made by hand or before going back. Going
+   back either adds what's missing, or puts everything as it was; a copy of
+   how things are now is saved first. */
+const COPY_KINDS = { auto: "Daily copy", hand: "Saved by you", before: "Before you went back" };
+const fmtCopy = (iso) => new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", ...(new Date(iso).getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
+function CopiesSheet({ userId, sync, onRestore, onClose }) {
+  const { ref, closing, close } = useModalDismiss(onClose);
+  const [copies, setCopies] = useStateS(null);
+  const [error, setError] = useStateS("");
+  const [busy, setBusy] = useStateS("");
+  const load = async () => {
+    try { setCopies(await cloudData(userId, "/rpc/tvt_list_copies", {})); setError(""); } catch (e) { setError(e.message); }
+  };
+  useEffectS(() => { load(); }, []);
+  // One thing at a time, with what went wrong said in the sheet.
+  const doing = (what, fn) => async () => {
+    if (busy) return;
+    setBusy(what);
+    setError("");
+    try { await fn(); } catch (e) { setError(e?.message || "That didn't work. Try again."); } finally { setBusy(""); }
+  };
+  const copyNow = async (kind) => {
+    await sync.syncNow();
+    const made = await cloudData(userId, "/rpc/tvt_make_copy", { p_kind: kind });
+    await sync.recount().catch(() => {});
+    return made;
+  };
+  const makeOne = doing("Saving…", async () => {
+    showToast(await copyNow("hand") ? "Copy saved" : "Nothing has changed since the last copy");
+    await load();
+  });
+  const goBack = (c, exact) => doing("Going back…", async () => {
+    const ok = await askConfirm(exact ? {
+      title: `Go back to ${fmtCopy(c.at)}?`,
+      body: `Your library and watch dates become what they were then: ${many(c.titles, "title")} and ${many(c.dates, "watch date")}. Anything added since goes. How things are now is saved as a copy first.`,
+      confirmLabel: "Go Back", danger: true,
+    } : {
+      title: "Add back what's missing?",
+      body: `Titles and watch dates in this copy that aren't here now are added back. Nothing here is changed or removed.`,
+      confirmLabel: "Add Back",
+    });
+    if (!ok) return;
+    await copyNow("before"); // stops here if it can't be saved
+    const data = await cloudData(userId, "/rpc/tvt_get_copy", { p_id: c.id });
+    if (!Array.isArray(data?.items)) throw new CloudError("http", "That copy couldn't be opened. Nothing was changed.");
+    onRestore(data, exact);
+    close();
+  })();
+  const open = (c) => showMenu({
+    title: fmtCopy(c.at),
+    sub: `${many(c.titles, "title")} · ${many(c.dates, "watch date")}`,
+    actions: [
+      { label: "Add Back What's Missing", sub: "Titles and dates in it that aren't here now", icon: <PlusIcon size={18} />, run: () => goBack(c, false) },
+      { label: "Go Back to This Copy", sub: "Everything as it was then", icon: <CloudIcon size={18} />, danger: true, run: () => goBack(c, true) },
+    ],
+  });
+  return (
+    <ModalFrame sheet dismiss={{ ref, closing, close }} zIndex={76} label="Online copies">
+      <ModalHead title="Online Copies" onClose={close} />
+      <div className="tvt-note">Your account is copied once a day while you use the app, so a mistake can be undone. Copies are kept for a year, fewer as they get older.</div>
+      <button type="button" onClick={makeOne} disabled={!!busy} style={{ ...ghostBtn(), width: "100%", marginBottom: 14, opacity: busy ? 0.6 : 1 }}>{busy || "Save a Copy Now"}</button>
+      {error && <div role="alert" style={{ fontSize: 12.5, color: "var(--danger)", lineHeight: 1.4, marginBottom: 12 }}>{error}</div>}
+      {!copies && !error && <div className="tvt-note">Looking…</div>}
+      {copies && !copies.length && <div className="tvt-note">No copies yet. The first is made after the next sync.</div>}
+      {copies?.map((c) => (
+        <button key={c.id} type="button" className="tvt-wide-btn tvt-line" onClick={() => open(c)} disabled={!!busy} style={{ borderTop: "1px solid var(--line-soft)", minHeight: 58 }}>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span className="tvt-line-title">{fmtCopy(c.at)}</span>
+            <span className="tvt-line-sub">{COPY_KINDS[c.kind] || "Copy"} · {many(c.titles, "title")} · {many(c.dates, "watch date")}</span>
+          </span>
+          <span aria-hidden style={{ color: "var(--ink-faint)", display: "inline-flex" }}><ChevronIcon size={14} /></span>
+        </button>
+      ))}
+    </ModalFrame>
+  );
+}
+
+function AccountSection({ session, sync, avatar, username, count, onBackup, onRestore }) {
+  const [copiesOpen, setCopiesOpen] = useStateS(false);
   if (!cloudOn) return null;
   if (!session) return <SignInForm count={count} onBackup={onBackup} />;
   const { status } = sync;
@@ -650,8 +814,18 @@ function AccountSection({ session, sync, avatar, username, count, onBackup }) {
         </div>
       </div>
       <div aria-live="polite" className="tvt-inset" style={{ marginTop: 12 }}>
-        <div style={{ fontSize: 14, fontWeight: 500 }}>{plural(status.count, "title")} saved online</div>
+        <div style={{ fontSize: 14, fontWeight: 500 }}>{many(status.saved ? status.saved.titles : status.count, "title")}{status.saved ? ` and ${many(status.saved.dates, "watch date")}` : ""} saved online</div>
         <div style={{ fontSize: 12.5, color: failed ? "var(--danger)" : "var(--ink-dim)", marginTop: 2, lineHeight: 1.4 }}>{syncLabel(status)}</div>
+        {status.saved && status.state === "ok" && (
+          <div style={{ fontSize: 12.5, color: "var(--ink-dim)", marginTop: 2, lineHeight: 1.4 }}>
+            {many(watchLogCount(), "watch date")} on this device{status.saved.copy_at ? ` · last copy ${fmtCopy(status.saved.copy_at)}` : ""}
+          </div>
+        )}
+        {status.refusedDates > 0 && (
+          <div style={{ fontSize: 12.5, color: "var(--danger)", marginTop: 4, lineHeight: 1.4 }}>
+            Watch dates for {plural(status.refusedDates, "episode")} couldn't be saved online. They're still on this device.
+          </div>
+        )}
         {status.refused > 0 && (
           <div style={{ fontSize: 12.5, color: "var(--danger)", marginTop: 4, lineHeight: 1.4 }}>
             {plural(status.refused, "title")} couldn't be saved online. {status.refused === 1 ? "It's" : "They're"} still on this device.
@@ -660,8 +834,10 @@ function AccountSection({ session, sync, avatar, username, count, onBackup }) {
       </div>
       <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
         <button type="button" onClick={sync.syncNow} disabled={status.state === "syncing"} style={{ ...ghostBtn(), flex: 1 }}>Sync Now</button>
-        <button type="button" onClick={signOut} style={{ ...ghostBtn(), flex: 1 }}>Sign Out</button>
+        <button type="button" onClick={() => setCopiesOpen(true)} style={{ ...ghostBtn(), flex: 1 }}>Online Copies</button>
       </div>
+      <button type="button" className="tvt-link" onClick={signOut} style={{ display: "block", margin: "6px auto 0" }}>Sign Out</button>
+      {copiesOpen && <CopiesSheet userId={session.user.id} sync={sync} onRestore={onRestore} onClose={() => setCopiesOpen(false)} />}
     </div>
   );
 }

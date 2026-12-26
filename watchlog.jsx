@@ -9,9 +9,14 @@
    count) and from the app: episodes ticked, movies marked watched, a
    rewatch ticked through, a movie watched again. A date already there
    isn't added twice, so reading a file again doesn't double it. It's kept
-   on this device only (IndexedDB `tvt-log`; a big history runs to a few
-   hundred KB, more than localStorage should carry), not synced, but a
-   backup file carries it.
+   on the device (IndexedDB `tvt-log`; a big history runs to a few hundred
+   KB, more than localStorage should carry), and signed in, in your account
+   too (cloud.jsx, syncWatches). A backup file carries it as well.
+
+   Two devices' histories are put together, never swapped: every date on
+   either is kept. A date you took off yourself is remembered in
+   `watchMarks` with when, so it stays off everywhere; one put back after
+   that is remembered too, and the later of the two wins.
 
    Keys: "t:<item id>:<season>:<episode>" for an episode, "m:<item id>"
    for a movie. Values: the times watched, oldest first, as minutes since
@@ -20,6 +25,7 @@
 const { useState: useStateL, useEffect: useEffectL } = React;
 
 let watchLog = {}; // key → [minutes, …], oldest first
+let watchMarks = {}; // key → { minute: second it was put back, or -second it was taken off }
 let watchLogReady = false;
 const watchLogListeners = new Set();
 let watchLogVersion = 0;
@@ -49,12 +55,12 @@ function watchLogStore(mode, fn) {
 // kept: the stored ones only fill in around them.
 const watchLogLoading = (async () => {
   try {
-    const stored = await watchLogStore("readonly", (s) => s.get("entries"));
+    const [stored, marks] = await Promise.all(["entries", "marks"].map((k) => watchLogStore("readonly", (st) => st.get(k))));
+    const early = Object.keys({ ...watchLog, ...watchMarks }).map((k) => [k, datesOf(k)]);
     if (stored && typeof stored === "object") {
-      const merged = {};
-      for (const [k, v] of Object.entries(stored)) merged[k] = (Array.isArray(v) ? v : [v]).filter((m) => m > 0);
-      for (const [k, v] of Object.entries(watchLog)) merged[k] = unionMins(merged[k], v);
-      watchLog = merged;
+      watchLog = Object.fromEntries(Object.entries(stored).map(([k, v]) => [k, (Array.isArray(v) ? v : [v]).filter((m) => m > 0)]));
+      watchMarks = marks && typeof marks === "object" ? marks : {};
+      for (const [k, d] of early) setDates(k, mergeDates(datesOf(k), d));
     }
   } catch {}
   watchLogReady = true;
@@ -66,7 +72,7 @@ function saveWatchLog() {
   clearTimeout(watchLogTimer);
   watchLogTimer = setTimeout(async () => {
     await watchLogLoading;
-    try { await watchLogStore("readwrite", (s) => s.put(watchLog, "entries")); } catch {}
+    try { await watchLogStore("readwrite", (s) => { s.put(watchMarks, "marks"); return s.put(watchLog, "entries"); }); } catch {}
   }, 600);
 }
 
@@ -74,6 +80,41 @@ const watchKey = (item, season, episode) =>
   item.kind === "movie" ? `m:${item.id}` : `t:${item.id}:${season}:${episode}`;
 const toLogMin = (iso) => Math.floor((Date.parse(iso) || 0) / 60000);
 const unionMins = (a = [], b = []) => [...new Set([...a, ...b])].sort((x, y) => x - y);
+/* One entry as the account keeps it: { minute: clock }, 0 for a date simply
+   logged, else the second it was put back (+) or taken off (-). */
+function datesOf(key) {
+  const out = {}, marks = watchMarks[key] || {};
+  for (const m of watchLog[key] || []) out[m] = Math.max(0, marks[m] || 0);
+  for (const m of Object.keys(marks)) if (marks[m] < 0) out[m] = marks[m];
+  return out;
+}
+function setDates(key, dates) {
+  const mins = Object.keys(dates).filter((m) => dates[m] >= 0).map(Number).sort((a, b) => a - b);
+  const marks = Object.fromEntries(Object.entries(dates).filter(([, c]) => c));
+  if (mins.length) watchLog[key] = mins; else delete watchLog[key];
+  if (Object.keys(marks).length) watchMarks[key] = marks; else delete watchMarks[key];
+}
+/* Two copies of one entry as one: every date in either and, for one in
+   both, the later word on it; a tie keeps the date. The database does the
+   same (tvt_merge_dates in neon/schema.sql). */
+function mergeDates(a, b) {
+  const out = { ...a };
+  for (const [m, c] of Object.entries(b)) {
+    const was = out[m];
+    if (was === undefined || Math.abs(c) > Math.abs(was) || (Math.abs(c) === Math.abs(was) && c > was)) out[m] = c;
+  }
+  return out;
+}
+/* The one way an entry's dates change here: what went is marked as taken
+   off, and one that comes back as put back. */
+function putTimes(key, mins) {
+  const before = watchLog[key] || [], marks = { ...watchMarks[key] };
+  const clock = (m) => Math.max(Math.floor(Date.now() / 1000), Math.abs(marks[m] || 0) + 1);
+  for (const m of before) if (!mins.includes(m)) marks[m] = -clock(m);
+  for (const m of mins) if (!before.includes(m) && marks[m]) marks[m] = clock(m);
+  if (mins.length) watchLog[key] = mins; else delete watchLog[key];
+  if (Object.keys(marks).length) watchMarks[key] = marks;
+}
 /* A tick on an episode watched in the app under CORRECTION_MIN ago is a
    correction (ticked, undone, ticked again), not a rewatch: it moves the
    date rather than adding one. */
@@ -91,9 +132,9 @@ function logWatches(entries, { live = false } = {}) {
     if (!min || have.includes(min)) continue;
     const last = have[have.length - 1];
     if (live && last && min - last >= 0 && min - last < CORRECTION_MIN) {
-      watchLog[key] = [...have.slice(0, -1), min];
+      putTimes(key, [...have.slice(0, -1), min]);
     } else {
-      watchLog[key] = unionMins(have, [min]);
+      putTimes(key, unionMins(have, [min]));
       n++;
     }
   }
@@ -106,8 +147,7 @@ function unlogWatch(key, at) {
   const min = toLogMin(at);
   const have = watchLog[key];
   if (!have?.includes(min)) return;
-  const left = have.filter((m) => m !== min);
-  if (left.length) watchLog[key] = left; else delete watchLog[key];
+  putTimes(key, have.filter((m) => m !== min));
   saveWatchLog();
   watchLogNotify();
 }
@@ -118,10 +158,7 @@ function unlogWatch(key, at) {
 const watchTimes = (key) => watchLog[key] || [];
 function setWatchTimes(list) {
   const before = list.map(([key]) => [key, watchLog[key] || []]);
-  for (const [key, mins] of list) {
-    const good = unionMins(mins.filter((m) => m > 0));
-    if (good.length) watchLog[key] = good; else delete watchLog[key];
-  }
+  for (const [key, mins] of list) putTimes(key, unionMins(mins.filter((m) => m > 0)));
   saveWatchLog();
   watchLogNotify();
   return before;
@@ -129,16 +166,57 @@ function setWatchTimes(list) {
 /* The whole history, for a backup file, and a backup's folded back in
    (dates already here aren't added twice). */
 const watchLogData = () => watchLog;
+const WATCH_KEY = /^(t:[^:]+:\d+:\d+|m:[^:]+)$/;
 function mergeWatchLog(entries) {
   if (!entries || typeof entries !== "object" || Array.isArray(entries)) return;
   for (const [key, mins] of Object.entries(entries)) {
-    if (!/^(t:[^:]+:\d+:\d+|m:[^:]+)$/.test(key) || !Array.isArray(mins)) continue;
+    if (!WATCH_KEY.test(key) || !Array.isArray(mins)) continue;
     const good = mins.filter((m) => Number.isInteger(m) && m > 0);
-    if (good.length) watchLog[key] = unionMins(watchLog[key], good);
+    if (good.length) putTimes(key, unionMins(watchLog[key], good));
   }
   saveWatchLog();
   watchLogNotify();
 }
+
+/* ============ For sync (cloud.jsx, syncWatches) ============
+   `sigs` maps each entry the account has to a print of it as the account
+   has it, so what differs here is what needs sending. Kept beside the
+   history itself, so a device that lost one has lost both and asks for
+   everything. */
+const datesSig = (dates) => hashStr(JSON.stringify(dates));
+const readLogSync = async (uid) => {
+  await watchLogLoading;
+  const s = await watchLogStore("readonly", (st) => st.get(`sync:${uid}`)).catch(() => null);
+  return s && s.sigs && typeof s.since === "string" ? s : { since: null, sigs: {} };
+};
+// In one go with the history, so it never claims a date that wasn't saved.
+const writeLogSync = (uid, s) => watchLogStore("readwrite", (st) => { st.put(watchMarks, "marks"); st.put(watchLog, "entries"); return st.put(s, `sync:${uid}`); }).catch(() => {});
+/* The account's entries, [key, dates], folded in. Notes each one's print in
+   `sigs`. Nothing here is ever removed by an entry being missing. */
+function takeWatchRows(rows, sigs) {
+  let changed = false;
+  for (const [key, theirs] of rows) {
+    if (!WATCH_KEY.test(key) || !theirs || typeof theirs !== "object") continue;
+    sigs[key] = datesSig(theirs);
+    const mine = datesOf(key), both = mergeDates(mine, theirs);
+    if (datesSig(both) !== datesSig(mine)) { setDates(key, both); changed = true; }
+  }
+  if (changed) { saveWatchLog(); watchLogNotify(); }
+}
+/* Entries the account hasn't got, or has differently. */
+function pendingWatches(sigs, skip = {}) {
+  const out = [];
+  for (const key of new Set([...Object.keys(watchLog), ...Object.keys(watchMarks)])) {
+    const dates = datesOf(key), sig = datesSig(dates);
+    if (sigs[key] !== sig && skip[key] !== sig && WATCH_KEY.test(key)) out.push([key, dates]);
+  }
+  return out;
+}
+/* Entries the account has that this device has lost altogether. */
+const lostWatches = (sigs) => Object.keys(sigs).some((k) => !(k in watchLog) && !(k in watchMarks));
+const watchLogCount = () => Object.values(watchLog).reduce((n, m) => n + m.length, 0);
+const onWatchLog = (fn) => { watchLogListeners.add(fn); return () => watchLogListeners.delete(fn); };
+
 /* How many of `entries` the history doesn't already have. */
 const newWatches = (entries) => entries.filter(({ key, at }) => !(watchLog[key] || []).includes(toLogMin(at))).length;
 
@@ -180,4 +258,5 @@ function useWatchLog() {
   return { ...watchLogEvents, version: watchLogVersion, ready: watchLogReady };
 }
 
-Object.assign(window, { watchLogData, mergeWatchLog, watchTimes, setWatchTimes, toLogMin, logWatches, unlogWatch, newWatches, logWatchStep, watchKey, useWatchLog });
+Object.assign(window, { watchLogData, mergeWatchLog, watchTimes, setWatchTimes, toLogMin, logWatches, unlogWatch, newWatches, logWatchStep, watchKey, useWatchLog,
+  mergeDates, readLogSync, writeLogSync, takeWatchRows, pendingWatches, lostWatches, watchLogCount, onWatchLog, datesSig });
