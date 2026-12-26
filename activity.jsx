@@ -94,7 +94,7 @@ function ActivitySection({ items, tmdbKey, rewatched = 0, onOpenItem, onImportCs
       {stats.total ? (
         <>
           <ActivityCalendar stats={stats} />
-          <div className="tvt-tiles" style={{ marginBottom: 10 }}>
+          <div className="tvt-stats" style={{ marginBottom: 10 }}>
             <StatTile label="Current streak" value={`${stats.current}d`} color="var(--accent)" icon={<FlameIcon size={15} />} />
             <StatTile label="Longest streak" value={`${stats.longest}d`} color="var(--accent)" icon={<TrophyIcon size={15} />} />
             <StatTile label="Rewatches" value={Math.max(stats.rewatches, rewatched).toLocaleString("en-GB")} color="var(--accent)" icon={<RepeatIcon size={15} />} />
@@ -105,7 +105,7 @@ function ActivitySection({ items, tmdbKey, rewatched = 0, onOpenItem, onImportCs
       ) : ready && (
         <Card style={{ marginBottom: 10, textAlign: "center", padding: "22px 20px" }}>
           <div style={{ fontSize: 16, fontWeight: 500 }}>Your watch history starts here</div>
-          <div style={{ fontSize: 13.5, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 14px", maxWidth: 320 }}>
+          <div style={{ fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 14px", maxWidth: 320 }}>
             Tick episodes in Watching, or import a watch history with dates (TV Time's watches.csv, a Letterboxd diary), and
             your calendar, streaks and viewing hours show up here.
           </div>
@@ -165,10 +165,10 @@ function ActivityCalendar({ stats }) {
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="label">Calendar</div>
-          <div style={{ fontSize: 15, fontWeight: 500, marginTop: 2, minHeight: 20 }}>
+          <div style={{ fontSize: 14, fontWeight: 500, marginTop: 2, minHeight: 20 }}>
             {picked ? `${fmtDay(picked.d)}: ${countLine(picked.c.tv, picked.c.movie)}` : `${plural(sum.days, "day")} watched · ${countLine(sum.tv, sum.movie)}`}
           </div>
-          <div style={{ fontSize: 12.5, color: "var(--ink-faint)", marginTop: 1 }}>{range}</div>
+          <div style={{ fontSize: 12, color: "var(--ink-faint)", marginTop: 1 }}>{range}</div>
         </div>
         <button type="button" disabled={!canBack} onClick={() => { setBack((b) => b + 1); setPick(null); }} aria-label="Earlier"
           style={{ ...iconBtn(34), opacity: canBack ? 1 : 0.35 }}><ChevronIcon dir="left" size={12} /></button>
@@ -180,7 +180,7 @@ function ActivityCalendar({ stats }) {
         <span />
         {Array.from({ length: CAL_WEEKS }, (_, w) => {
           const m = months.find((x) => x.w === w);
-          return <span key={w} style={{ fontSize: 10.5, color: "var(--ink-faint)", whiteSpace: "nowrap", overflow: "visible", height: 14 }}>{m ? m.l : ""}</span>;
+          return <span key={w} style={{ fontSize: 10, color: "var(--ink-faint)", whiteSpace: "nowrap", overflow: "visible", height: 14 }}>{m ? m.l : ""}</span>;
         })}
       </div>
       <div role="grid" aria-label={`Days watched, ${range}`} style={{
@@ -209,10 +209,10 @@ function ActivityCalendar({ stats }) {
         Less{HEAT.map((c, i) => <span key={i} style={{ width: 10, height: 10, borderRadius: 2, background: c, marginLeft: i ? 0 : 4 }} />)}<span style={{ marginLeft: 4 }}>More</span>
       </div>
       {stats.busiest && (
-        <div style={{ fontSize: 12.5, color: "var(--ink-dim)", marginTop: 8, borderTop: "1px solid var(--line-soft)", paddingTop: 8 }}>
+        <div style={{ fontSize: 12, color: "var(--ink-dim)", marginTop: 8, borderTop: "1px solid var(--line-soft)", paddingTop: 8 }}>
           Busiest day: <b style={{ color: "var(--ink)" }}>{fmtDay(stats.busiest.date, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</b>, {stats.busiest.n} watched
           {stats.bulk > 0 && (
-            <div style={{ fontSize: 12, color: "var(--ink-faint)", marginTop: 4, lineHeight: 1.4 }}>
+            <div style={{ fontSize: 11.5, color: "var(--ink-faint)", marginTop: 4, lineHeight: 1.4 }}>
               {stats.bulk.toLocaleString("en-GB")} marked in bulk (several a minute, as when a tracker marks a whole show watched) aren't counted here.
             </div>
           )}
@@ -250,7 +250,7 @@ function ColumnChart({ bars, colors, height = 120, picked, onPick, label }) {
       </div>
       <div aria-hidden style={{ display: "flex", gap: 2, marginTop: 5 }}>
         {bars.map((b) => (
-          <span key={b.label} style={{ flex: 1, minWidth: 0, fontSize: 10.5, color: "var(--ink-faint)", textAlign: "center", whiteSpace: "nowrap", overflow: "visible" }}>{b.tick || ""}</span>
+          <span key={b.label} style={{ flex: 1, minWidth: 0, fontSize: 10, color: "var(--ink-faint)", textAlign: "center", whiteSpace: "nowrap", overflow: "visible" }}>{b.tick || ""}</span>
         ))}
       </div>
     </div>
@@ -265,12 +265,12 @@ function ChartCard({ caption, readout, sub, action, children, legend }) {
       <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="label">{caption}</div>
-          <div style={{ fontSize: 15, fontWeight: 500, marginTop: 2 }}>{readout}</div>
-          {sub && <div style={{ fontSize: 12.5, color: "var(--ink-faint)", marginTop: 1 }}>{sub}</div>}
+          <div style={{ fontSize: 14, fontWeight: 500, marginTop: 2 }}>{readout}</div>
+          {sub && <div style={{ fontSize: 12, color: "var(--ink-faint)", marginTop: 1 }}>{sub}</div>}
         </div>
         {action}
       </div>
-      {legend && <div style={{ display: "flex", gap: 14, margin: "10px 0 0", fontSize: 12, color: "var(--ink-dim)" }}>{legend}</div>}
+      {legend && <div style={{ display: "flex", gap: 14, margin: "10px 0 0", fontSize: 11.5, color: "var(--ink-dim)" }}>{legend}</div>}
       <div style={{ marginTop: 14 }}>{children}</div>
     </Card>
   );
@@ -358,15 +358,15 @@ function ComingUp({ items, tmdbKey, onOpenItem }) {
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="label">Coming Up</div>
-          <div style={{ fontSize: 15, fontWeight: 500, marginTop: 2 }}>{first.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</div>
-          <div style={{ fontSize: 12.5, color: "var(--ink-faint)", marginTop: 1 }}>{count ? `${count} new episode${count === 1 ? "" : "s"} and releases` : "Nothing out yet"}</div>
+          <div style={{ fontSize: 14, fontWeight: 500, marginTop: 2 }}>{first.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</div>
+          <div style={{ fontSize: 12, color: "var(--ink-faint)", marginTop: 1 }}>{count ? `${count} new episode${count === 1 ? "" : "s"} and releases` : "Nothing out yet"}</div>
         </div>
         <button type="button" disabled={!month} onClick={() => { setMonth((m) => m - 1); setPick(null); }} aria-label="Previous month"
           style={{ ...iconBtn(34), opacity: month ? 1 : 0.35 }}><ChevronIcon dir="left" size={12} /></button>
         <button type="button" disabled={month >= 5} onClick={() => { setMonth((m) => m + 1); setPick(null); }} aria-label="Next month"
           style={{ ...iconBtn(34), opacity: month < 5 ? 1 : 0.35 }}><ChevronIcon dir="right" size={12} /></button>
       </div>
-      <div style={{ display: "flex", gap: 14, margin: "10px 0 0", fontSize: 12, color: "var(--ink-dim)" }}>
+      <div style={{ display: "flex", gap: 14, margin: "10px 0 0", fontSize: 11.5, color: "var(--ink-dim)" }}>
         <LegendKey color="var(--chart-tv)" label="Episodes" /><LegendKey color="var(--chart-movie)" label="Movies" />
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 4, marginTop: 10, textAlign: "center" }}>
@@ -388,7 +388,7 @@ function ComingUp({ items, tmdbKey, onOpenItem }) {
                 display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, font: "inherit",
                 boxShadow: isToday ? "inset 0 0 0 1.5px var(--accent)" : "none",
               }}>
-              <span className="mono" style={{ fontSize: 13.5, fontWeight: list.length ? 700 : 400 }}>{i + 1}</span>
+              <span className="mono" style={{ fontSize: 13, fontWeight: list.length ? 700 : 400 }}>{i + 1}</span>
               <span style={{ display: "flex", gap: 2, height: 6 }}>
                 {list.slice(0, 3).map((x, j) => <span key={j} style={{ width: 6, height: 6, borderRadius: 999, background: x.kind === "movie" ? "var(--chart-movie)" : "var(--chart-tv)" }} />)}
               </span>
@@ -398,15 +398,15 @@ function ComingUp({ items, tmdbKey, onOpenItem }) {
       </div>
       {shown.length > 0 && (
         <div style={{ marginTop: 10, borderTop: "1px solid var(--line-soft)", paddingTop: 8 }}>
-          <div style={{ fontSize: 12.5, color: "var(--ink-dim)", marginBottom: 4 }}>{shownKey === dayKeyOf(today) ? "Today" : fmtDay(shownDate, { weekday: "long", day: "numeric", month: "long" })}</div>
+          <div style={{ fontSize: 12, color: "var(--ink-dim)", marginBottom: 4 }}>{shownKey === dayKeyOf(today) ? "Today" : fmtDay(shownDate, { weekday: "long", day: "numeric", month: "long" })}</div>
           {shown.map((x) => (
             <button key={x.item.id} type="button" onClick={() => onOpenItem?.(x.item)} style={{
               display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "6px 0", border: "none", background: "none",
               color: "var(--ink)", font: "inherit", textAlign: "left", cursor: "pointer",
             }}>
               <span style={{ width: 8, height: 8, borderRadius: 999, flexShrink: 0, background: x.kind === "movie" ? "var(--chart-movie)" : "var(--chart-tv)" }} />
-              <span style={{ flex: 1, minWidth: 0, fontSize: 14.5, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{x.item.title}</span>
-              <span className="mono" style={{ fontSize: 12.5, color: "var(--ink-dim)", flexShrink: 0 }}>{x.what}</span>
+              <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{x.item.title}</span>
+              <span className="mono" style={{ fontSize: 12, color: "var(--ink-dim)", flexShrink: 0 }}>{x.what}</span>
             </button>
           ))}
         </div>
@@ -486,8 +486,8 @@ function HallOfFame({ items, stats, events, onOpenItem }) {
       <div className="label">Hall of Fame</div>
       {type && (
         <div style={{ margin: "4px 0 6px" }}>
-          <div style={{ fontSize: 20, fontWeight: 500, letterSpacing: "-0.02em" }}>{type[0]}</div>
-          <div style={{ fontSize: 13, color: "var(--ink-dim)", marginTop: 1 }}>{type[1]}</div>
+          <div style={{ fontSize: 17, fontWeight: 500, letterSpacing: "-0.02em" }}>{type[0]}</div>
+          <div style={{ fontSize: 12.5, color: "var(--ink-dim)", marginTop: 1 }}>{type[1]}</div>
         </div>
       )}
       {rows.map((r, i) => (
@@ -497,12 +497,12 @@ function HallOfFame({ items, stats, events, onOpenItem }) {
         }}>
           {r.item ? <Poster item={r.item} size={32} ratio={1.45} radius={9} /> : <span aria-hidden style={{ width: 32, display: "inline-flex", justifyContent: "center", color: "var(--accent)" }}><FlameIcon size={22} /></span>}
           <span style={{ flex: 1, minWidth: 0 }}>
-            <span style={{ display: "block", fontSize: 12.5, color: "var(--ink-dim)" }}>{r.label}</span>
-            <span style={{ display: "block", fontSize: 15, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.item ? r.item.title : r.value}</span>
+            <span style={{ display: "block", fontSize: 12, color: "var(--ink-dim)" }}>{r.label}</span>
+            <span style={{ display: "block", fontSize: 14, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.item ? r.item.title : r.value}</span>
           </span>
           <span style={{ textAlign: "right", flexShrink: 0 }}>
-            {r.item && <span className="mono" style={{ display: "block", fontSize: 14, fontWeight: 600 }}>{r.value}</span>}
-            <span style={{ display: "block", fontSize: 12.5, color: "var(--ink-dim)" }}>{r.sub}</span>
+            {r.item && <span className="mono" style={{ display: "block", fontSize: 13.5, fontWeight: 600 }}>{r.value}</span>}
+            <span style={{ display: "block", fontSize: 12, color: "var(--ink-dim)" }}>{r.sub}</span>
           </span>
         </button>
       ))}

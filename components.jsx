@@ -9,7 +9,7 @@ function Card({ children, style }) {
     <section style={{
       background: "var(--bg-1)",
       border: "1px solid var(--card-edge)",
-      borderRadius: 26,
+      borderRadius: 16,
       padding: 18,
       marginBottom: 14,
       ...style,
@@ -17,7 +17,7 @@ function Card({ children, style }) {
   );
 }
 
-/* A segmented control: a round-ended track and an ink pill that slides
+/* A segmented control: a quiet track and a raised pill that slides
    between options. full: the options share the whole width. */
 function SegToggle({ options, value, onChange, small, full, label }) {
   const rootRef = useRefC(null);
@@ -40,12 +40,12 @@ function SegToggle({ options, value, onChange, small, full, label }) {
     <div ref={rootRef} role="radiogroup" aria-label={label} style={{
       display: full ? "grid" : "inline-grid", gridAutoFlow: "column", gridAutoColumns: full ? "1fr" : undefined,
       position: "relative", isolation: "isolate",
-      background: "var(--seg)", borderRadius: 999, padding: 4, gap: 2,
+      background: "var(--seg)", borderRadius: 11, padding: 3, gap: 2,
     }}>
       {pill && (
         <span aria-hidden className="tvt-seg-pill" style={{
           position: "absolute", left: 0, top: 0, zIndex: -1,
-          width: pill.w, height: pill.h, borderRadius: 999, background: "var(--btn)",
+          width: pill.w, height: pill.h, borderRadius: 8, background: "var(--seg-pill)", boxShadow: "var(--seg-shadow)",
           transform: `translate(${pill.x}px, ${pill.y}px)`,
         }} />
       )}
@@ -53,11 +53,11 @@ function SegToggle({ options, value, onChange, small, full, label }) {
         const active = o.v === value;
         return (
           <button key={String(o.v)} type="button" data-seg role="radio" aria-checked={active} onClick={() => onChange(o.v)} style={{
-            padding: small ? "6px 10px" : "10px 12px", minWidth: 0,
-            borderRadius: 999, border: "none",
+            padding: small ? "6px 10px" : "8px 12px", minWidth: 0, minHeight: small ? 30 : 34,
+            borderRadius: 8, border: "none",
             // Until the pill is measured, paint the active option directly.
-            background: active && !pill ? "var(--btn)" : "transparent",
-            color: active ? "var(--btn-ink)" : "var(--ink-dim)",
+            background: active && !pill ? "var(--seg-pill)" : "transparent",
+            color: active ? "var(--ink)" : "var(--ink-dim)",
             fontSize: small ? 12.5 : 14, fontWeight: 500,
             cursor: "pointer", whiteSpace: "nowrap",
             transition: "color 0.2s ease, var(--press)",
@@ -79,28 +79,28 @@ function iconBtn(size = 44) {
     fontSize: 16, padding: 0,
   };
 }
-/* Buttons are round-ended and 44px high. The main one is ink. */
+/* Buttons are round-ended and 40px high. The main one is ink. */
 function accentBtn() {
   return {
-    padding: "11px 20px", minHeight: 44, borderRadius: 999, border: "none",
+    padding: "9px 18px", minHeight: 40, borderRadius: 999, border: "none",
     background: "var(--btn)", color: "var(--btn-ink)",
-    fontWeight: 500, fontSize: 14.5, cursor: "pointer",
+    fontWeight: 500, fontSize: 13.5, cursor: "pointer",
   };
 }
 const primaryBtn = accentBtn;
 /* A quiet (filled, not outlined) button, for what's secondary. */
 function ghostBtn() {
   return {
-    padding: "11px 18px", minHeight: 44, borderRadius: 999,
+    padding: "9px 16px", minHeight: 40, borderRadius: 999,
     border: "none", background: "var(--fill)",
-    color: "var(--ink)", fontSize: 14.5, cursor: "pointer", fontWeight: 500,
+    color: "var(--ink)", fontSize: 13.5, cursor: "pointer", fontWeight: 500,
   };
 }
 /* Text fields: 16px, or iOS zooms the page in when one is focused. */
 function fieldStyle() {
   return {
     width: "100%", background: "var(--field)", border: "1px solid var(--line)",
-    borderRadius: 20, padding: "12px 14px", color: "var(--ink)", fontSize: 16,
+    borderRadius: 12, padding: "12px 14px", color: "var(--ink)", fontSize: 16,
   };
 }
 
@@ -133,8 +133,8 @@ function useFoldAway(onRemove, ms = 220) {
 }
 
 /* AnimatedRow — one row of a list: rises in a beat after the row above it
-   and folds away when `leaving`. The gap below it folds with it. */
-function AnimatedRow({ index = 0, leaving, gap = 8, children }) {
+   and folds away when `leaving`. A gap below it, if any, folds with it. */
+function AnimatedRow({ index = 0, leaving, gap = 0, children }) {
   return (
     <div className={"tvt-row" + (leaving ? " is-leaving" : "")}>
       <div>
@@ -211,7 +211,7 @@ function ToastHost() {
     }}>
       <div key={toast.id} className={"tvt-toast" + (toast.leaving ? " is-leaving" : "")} style={{
         background: "var(--float)", border: "1px solid var(--glass-edge)",
-        color: "var(--ink)", borderRadius: 26, padding: toast.action ? "6px 6px 6px 18px" : "12px 18px", fontSize: 14, lineHeight: 1.35,
+        color: "var(--ink)", borderRadius: 16, padding: toast.action ? "6px 6px 6px 18px" : "12px 18px", fontSize: 13.5, lineHeight: 1.35,
         boxShadow: "var(--shadow-float)", maxWidth: 420,
         display: "flex", alignItems: "center", gap: 12,
         pointerEvents: toast.action && !toast.leaving ? "auto" : "none",
@@ -219,7 +219,7 @@ function ToastHost() {
         <span className="tvt-clamp-4" style={{ minWidth: 0, overflowWrap: "anywhere" }}>{toast.message}</span>
         {toast.action && (
           <button type="button" onClick={act} style={{
-            ...accentBtn(), padding: "8px 16px", minHeight: 40, flexShrink: 0, fontSize: 14,
+            ...accentBtn(), padding: "8px 16px", minHeight: 40, flexShrink: 0, fontSize: 13.5,
           }}>{toast.action.label}</button>
         )}
       </div>
@@ -255,7 +255,7 @@ function ConfirmDialog({ title, body, confirmLabel, danger, onDone }) {
   return (
     <ModalFrame dismiss={{ ref, closing, close: () => answer(false) }} zIndex={95} maxWidth={380} role="alertdialog" label={title}>
       <div style={{ fontSize: 16, fontWeight: 500 }}>{title}</div>
-      {body && <div style={{ fontSize: 13.5, color: "var(--ink-dim)", lineHeight: 1.5, marginTop: 6 }}>{body}</div>}
+      {body && <div style={{ fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.5, marginTop: 6 }}>{body}</div>}
       <div style={{ display: "flex", gap: 8, marginTop: 18, justifyContent: "flex-end" }}>
         <button type="button" onClick={() => answer(false)} style={ghostBtn()}>Cancel</button>
         <button type="button" onClick={() => answer(true)} style={danger
@@ -300,11 +300,11 @@ function ActionSheet({ title, sub, actions = [], onDone }) {
     <ModalFrame sheet dismiss={{ ref, closing, close }} zIndex={85} maxWidth={460} label={title || "Actions"}>
       {(title || sub) && (
         <div style={{ textAlign: "center", padding: "0 8px 14px" }}>
-          {title && <div style={{ fontSize: 18, fontWeight: 500, letterSpacing: "-0.02em", overflowWrap: "anywhere" }}>{title}</div>}
-          {sub && <div style={{ fontSize: 13, color: "var(--ink-dim)", marginTop: 3, lineHeight: 1.4 }}>{sub}</div>}
+          {title && <div style={{ fontSize: 16, fontWeight: 500, letterSpacing: "-0.02em", overflowWrap: "anywhere" }}>{title}</div>}
+          {sub && <div style={{ fontSize: 12.5, color: "var(--ink-dim)", marginTop: 3, lineHeight: 1.4 }}>{sub}</div>}
         </div>
       )}
-      <div style={{ background: "var(--bg-2)", borderRadius: 24, overflow: "hidden" }}>
+      <div style={{ background: "var(--bg-2)", borderRadius: 14, overflow: "hidden" }}>
         {shown.map((a, i) => (
           <button key={a.label} type="button" className="tvt-wide-btn" disabled={a.disabled} onClick={() => pick(a)} style={{
             width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "10px 16px 10px 12px", margin: 0, minHeight: 58,
@@ -314,13 +314,13 @@ function ActionSheet({ title, sub, actions = [], onDone }) {
           }}>
             {a.icon && <span aria-hidden className="tvt-settings-icon" style={a.danger ? { "--tint": "var(--danger)" } : { "--tint": "var(--ink)", background: "var(--bg-1)" }}>{a.icon}</span>}
             <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: "block", fontSize: 15 }}>{a.label}</span>
-              {a.sub && <span style={{ display: "block", fontSize: 12.5, color: "var(--ink-dim)", marginTop: 2, lineHeight: 1.35 }}>{a.sub}</span>}
+              <span style={{ display: "block", fontSize: 14 }}>{a.label}</span>
+              {a.sub && <span style={{ display: "block", fontSize: 12, color: "var(--ink-dim)", marginTop: 2, lineHeight: 1.35 }}>{a.sub}</span>}
             </span>
           </button>
         ))}
       </div>
-      <button type="button" onClick={close} style={{ ...ghostBtn(), width: "100%", marginTop: 10, padding: 14, minHeight: 50, fontSize: 15 }}>Cancel</button>
+      <button type="button" onClick={close} style={{ ...ghostBtn(), width: "100%", marginTop: 10, padding: 14, minHeight: 50, fontSize: 14 }}>Cancel</button>
     </ModalFrame>
   );
 }
@@ -415,15 +415,15 @@ function FoldSection({ id, title, count, note, defaultOpen = false, onMenu, menu
           flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 8, padding: "6px 4px",
           background: "none", border: "none", textAlign: "left", color: "inherit", font: "inherit", cursor: "pointer",
         }}>
-          <span style={{ fontSize: 20, fontWeight: 500, letterSpacing: "-0.02em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</span>
-          {count != null && <span key={count} className="mono tvt-pop" style={{ fontSize: 13, color: "var(--ink-faint)" }}>{count}</span>}
+          <span style={{ fontSize: 16.5, fontWeight: 600, letterSpacing: "-0.018em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</span>
+          {count != null && <span key={count} className="mono tvt-pop" style={{ fontSize: 12.5, color: "var(--ink-faint)" }}>{count}</span>}
           <span style={{ flex: 1 }} />
           <FoldChevron open={open} />
         </button>
         {onMenu && <MoreButton onClick={onMenu} label={menuLabel || `${title} options`} size={38} style={{ background: "var(--bg-1)" }} />}
       </div>
       <Collapse open={open}>
-        {note && <div style={{ fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.45, margin: "0 4px 12px" }}>{note}</div>}
+        {note && <div style={{ fontSize: 12.5, color: "var(--ink-dim)", lineHeight: 1.45, margin: "0 4px 12px" }}>{note}</div>}
         {children}
       </Collapse>
     </section>
@@ -437,7 +437,7 @@ function FoldSection({ id, title, count, note, defaultOpen = false, onMenu, menu
 function Picker({ label, value, options, onChange, style }) {
   const cur = options.find((o) => String(o.v) === String(value));
   return (
-    <div className="tvt-picker" style={{ position: "relative", background: "var(--bg-2)", borderRadius: 18, padding: "9px 34px 10px 14px", minWidth: 0, ...style }}>
+    <div className="tvt-picker" style={{ position: "relative", background: "var(--bg-2)", borderRadius: 12, padding: "9px 34px 10px 14px", minWidth: 0, ...style }}>
       <div style={{ fontSize: 11, color: "var(--ink-faint)" }}>{label}</div>
       <div key={String(value)} className="mono tvt-pop" style={{ fontSize: 16, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{cur ? cur.short ?? cur.l : String(value)}</div>
       <span aria-hidden style={{ position: "absolute", right: 12, top: "50%", marginTop: -7, display: "inline-flex", color: "var(--ink-dim)" }}>
@@ -457,16 +457,16 @@ function Picker({ label, value, options, onChange, style }) {
    icon button (`action`: { icon, label, onClick }) at its end. */
 function ScreenTitle({ title, detail, back, action }) {
   return (
-    <div style={{ margin: "4px 4px 16px" }}>
+    <div style={{ margin: "2px 2px 14px" }}>
       {back && (
         <button type="button" onClick={back.onClick} style={{
           display: "inline-flex", alignItems: "center", gap: 2, margin: "0 0 2px -6px", padding: "6px 8px 6px 2px",
-          background: "none", border: "none", color: "var(--accent)", fontSize: 15, cursor: "pointer",
+          background: "none", border: "none", color: "var(--accent)", fontSize: 14, cursor: "pointer",
         }}><ChevronIcon dir="left" size={18} />{back.label}</button>
       )}
       <div style={{ display: "flex", alignItems: action ? "center" : "baseline", justifyContent: "space-between", gap: 12 }}>
         <h2 className="tvt-title">{title}</h2>
-        {detail != null && <span className="mono" style={{ fontSize: 13, color: "var(--ink-faint)" }}>{detail}</span>}
+        {detail != null && <span className="mono" style={{ fontSize: 12.5, color: "var(--ink-faint)" }}>{detail}</span>}
         {action && (
           <button type="button" onClick={action.onClick} aria-label={action.label} title={action.label} style={{ ...iconBtn(38), color: "var(--ink-dim)" }}>
             {action.icon}
@@ -481,16 +481,16 @@ function ScreenTitle({ title, detail, back, action }) {
    above it (eyebrow), a detail beside it, or a "See All" style action. */
 function SectionHeader({ title, eyebrow, detail, action }) {
   return (
-    <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, margin: "0 4px 10px" }}>
+    <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, margin: "0 2px 9px" }}>
       <div style={{ minWidth: 0 }}>
-        {eyebrow && <div style={{ fontSize: 13, color: "var(--ink-dim)", marginBottom: 1 }}>{eyebrow}</div>}
-        <h3 style={{ margin: 0, fontSize: 20, fontWeight: 500, letterSpacing: "-0.02em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</h3>
+        {eyebrow && <div style={{ fontSize: 12.5, color: "var(--ink-dim)", marginBottom: 1 }}>{eyebrow}</div>}
+        <h3 style={{ margin: 0, fontSize: 16.5, fontWeight: 600, letterSpacing: "-0.018em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</h3>
       </div>
-      {detail != null && <span className="mono" style={{ fontSize: 13, color: "var(--ink-faint)", flexShrink: 0, paddingBottom: 3 }}>{detail}</span>}
+      {detail != null && <span className="mono" style={{ fontSize: 12.5, color: "var(--ink-faint)", flexShrink: 0, paddingBottom: 3 }}>{detail}</span>}
       {action && (
         <button type="button" onClick={action.onClick} style={{
           flexShrink: 0, background: "none", border: "none", padding: "6px 0 3px 12px",
-          color: "var(--accent)", fontSize: 14, cursor: "pointer",
+          color: "var(--accent)", fontSize: 13.5, cursor: "pointer",
         }}>{action.label}</button>
       )}
     </div>
@@ -498,7 +498,7 @@ function SectionHeader({ title, eyebrow, detail, action }) {
 }
 
 /* A thin rounded bar, filled to `value` (0–1). */
-function ProgressBar({ value, color = "var(--sunset)", height = 4, style }) {
+function ProgressBar({ value, color = "var(--sunset)", height = 3, style }) {
   const v = Math.max(0, Math.min(1, value || 0));
   return (
     <span role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(v * 100)} style={{

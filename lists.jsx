@@ -62,11 +62,11 @@ function ListCard({ list, onOpen }) {
       width: 232, flexShrink: 0, scrollSnapAlign: "start", display: "block", padding: 0, margin: 0,
       background: "none", border: "none", textAlign: "left", color: "inherit", font: "inherit", cursor: "pointer",
     }}>
-      <span style={{ display: "flex", gap: 2, height: 116, borderRadius: 22, overflow: "hidden", background: "var(--bg-2)", boxShadow: "0 14px 26px -18px rgba(0,0,0,0.6)" }}>
+      <span style={{ display: "flex", gap: 2, height: 116, borderRadius: 14, overflow: "hidden", background: "var(--bg-2)", boxShadow: "0 14px 26px -18px rgba(0,0,0,0.6)" }}>
         {art.map((i) => <span key={i.id} style={{ flex: 1, minWidth: 0, display: "flex", justifyContent: "center", overflow: "hidden" }}><Poster item={i} size={art.length > 1 ? 118 : 234} ratio={1.5} radius={0} /></span>)}
       </span>
-      <span style={{ display: "block", fontSize: 15, fontWeight: 500, marginTop: 9, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{list.name}</span>
-      <span style={{ display: "block", fontSize: 12.5, color: "var(--ink-dim)", marginTop: 1 }}>{plural(list.items.length, "title")}</span>
+      <span style={{ display: "block", fontSize: 14, fontWeight: 500, marginTop: 9, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{list.name}</span>
+      <span style={{ display: "block", fontSize: 12, color: "var(--ink-dim)", marginTop: 1 }}>{plural(list.items.length, "title")}</span>
     </button>
   );
 }
@@ -78,7 +78,7 @@ function YourLists({ items, onOpen, onNew }) {
       {lists.length ? (
         <div className="tvt-shelf">{lists.map((l) => <ListCard key={l.name} list={l} onOpen={() => onOpen(l.name)} />)}</div>
       ) : (
-        <div style={{ fontSize: 13.5, color: "var(--ink-dim)", lineHeight: 1.5, margin: "0 4px" }}>Group titles any way you like: favourites, films for Christmas, shows to watch together.</div>
+        <div style={{ fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.5, margin: "0 4px" }}>Group titles any way you like: favourites, films for Christmas, shows to watch together.</div>
       )}
     </section>
   );
@@ -110,7 +110,7 @@ function TitleLists({ item, items, onSet, onClose }) {
   return (
     <ModalFrame sheet dismiss={{ ref, closing, close }} zIndex={76} label={`Lists for ${item.title}`}>
       <ModalHead eyebrow={item.title} title="Add to a List" onClose={close} />
-      <div style={{ background: "var(--bg-2)", borderRadius: 24, overflow: "hidden" }}>
+      <div style={{ background: "var(--bg-2)", borderRadius: 14, overflow: "hidden" }}>
         {lists.map((l, i) => {
           const on = inList(item, l.name);
           return (
@@ -119,8 +119,8 @@ function TitleLists({ item, items, onSet, onClose }) {
               borderTop: i ? "1px solid var(--line-soft)" : "none", color: "inherit", font: "inherit", textAlign: "left", cursor: "pointer",
             }}>
               <TickMark on={on} />
-              <span style={{ flex: 1, minWidth: 0, fontSize: 15.5, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l.name}</span>
-              <span className="mono" style={{ fontSize: 13.5, color: "var(--ink-dim)" }}>{l.items.length}</span>
+              <span style={{ flex: 1, minWidth: 0, fontSize: 14.5, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l.name}</span>
+              <span className="mono" style={{ fontSize: 13, color: "var(--ink-dim)" }}>{l.items.length}</span>
             </button>
           );
         })}
@@ -161,13 +161,13 @@ function ListEditor({ name: was, items, onSave, onClose }) {
         <ModalHead title={was ? "Edit List" : "New List"} onClose={close} />
         <Field label="Name" htmlFor="tvt-list-name">
           <input id="tvt-list-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Films for Christmas" maxLength={LIST_NAME_MAX} autoCapitalize="words" autoComplete="off" enterKeyHint="done" style={fieldStyle()} />
-          {taken && <div style={{ fontSize: 13, color: "var(--danger)", marginTop: 8 }}>You already have a list called that.</div>}
+          {taken && <div style={{ fontSize: 12.5, color: "var(--danger)", marginTop: 8 }}>You already have a list called that.</div>}
         </Field>
         <Field label={`Titles · ${ids.size} chosen`} htmlFor="tvt-list-find">
           <input id="tvt-list-find" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search your library" autoComplete="off" enterKeyHint="search"
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} style={fieldStyle()} />
         </Field>
-        <div style={{ background: "var(--bg-2)", borderRadius: 24, overflow: "hidden" }}>
+        <div style={{ background: "var(--bg-2)", borderRadius: 14, overflow: "hidden" }}>
           {found.slice(0, LIST_PICK_SHOWN).map((i, n) => (
             <button key={i.id} type="button" role="checkbox" aria-checked={ids.has(i.id)} className="tvt-wide-btn" onClick={() => flip(i.id)} style={{
               width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "7px 14px 7px 8px", margin: 0, background: "none", border: "none",
@@ -175,15 +175,15 @@ function ListEditor({ name: was, items, onSave, onClose }) {
             }}>
               <Poster item={i} size={34} ratio={1.5} radius={9} />
               <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ display: "block", fontSize: 14.5, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{i.title}</span>
-                <span style={{ display: "block", fontSize: 12.5, color: "var(--ink-dim)", marginTop: 1 }}>{[i.kind === "tv" ? "Show" : "Movie", i.year].filter(Boolean).join(" · ")}</span>
+                <span style={{ display: "block", fontSize: 13.5, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{i.title}</span>
+                <span style={{ display: "block", fontSize: 12, color: "var(--ink-dim)", marginTop: 1 }}>{[i.kind === "tv" ? "Show" : "Movie", i.year].filter(Boolean).join(" · ")}</span>
               </span>
               <TickMark on={ids.has(i.id)} />
             </button>
           ))}
-          {!found.length && <div style={{ fontSize: 13.5, color: "var(--ink-dim)", padding: 14 }}>Nothing in your library matches.</div>}
+          {!found.length && <div style={{ fontSize: 13, color: "var(--ink-dim)", padding: 14 }}>Nothing in your library matches.</div>}
         </div>
-        {found.length > LIST_PICK_SHOWN && <div style={{ fontSize: 12.5, color: "var(--ink-faint)", margin: "8px 4px 0" }}>{found.length - LIST_PICK_SHOWN} more. Search to find them.</div>}
+        {found.length > LIST_PICK_SHOWN && <div style={{ fontSize: 12, color: "var(--ink-faint)", margin: "8px 4px 0" }}>{found.length - LIST_PICK_SHOWN} more. Search to find them.</div>}
         <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
           <button type="button" onClick={close} style={{ ...ghostBtn(), flex: 1 }}>Cancel</button>
           <button type="submit" disabled={!ok} style={{ ...accentBtn(), flex: 1, opacity: ok ? 1 : 0.4 }}>Save</button>

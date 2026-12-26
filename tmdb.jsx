@@ -580,7 +580,7 @@ function useTmdbSearch(query, key, enabled, limit = 8) {
 /* Matches under the title field. Each one rises in as it arrives; tap
    one to fill in the title, type, year and poster. */
 function SearchResults({ state, onPick }) {
-  const note = (text) => <div style={{ fontSize: 12.5, color: "var(--ink-faint)", padding: "8px 2px 0" }}>{text}</div>;
+  const note = (text) => <div style={{ fontSize: 12, color: "var(--ink-faint)", padding: "8px 2px 0" }}>{text}</div>;
   if (state.error) return note(state.error);
   if (!state.results.length) return note(state.loading ? "Searching TMDB…" : "No matches on TMDB. Keep typing, or add it as it is.");
   return (
@@ -594,8 +594,8 @@ function SearchResults({ state, onPick }) {
           }}>
             <PosterThumb path={r.poster} />
             <span style={{ minWidth: 0, flex: 1 }}>
-              <span style={{ display: "block", fontSize: 14.5, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.title}</span>
-              <span style={{ display: "block", fontSize: 12.5, color: "var(--ink-dim)", marginTop: 2 }}>
+              <span style={{ display: "block", fontSize: 13.5, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.title}</span>
+              <span style={{ display: "block", fontSize: 12, color: "var(--ink-dim)", marginTop: 2 }}>
                 {r.kind === "tv" ? "Show" : "Movie"}{r.year && ` · ${r.year}`}
               </span>
             </span>

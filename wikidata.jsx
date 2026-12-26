@@ -198,18 +198,18 @@ function WikidataSection({ w }) {
   if (!w?.id) return null;
   const rows = wikidataFacts(w);
   if (!rows.length && !w.wiki) return null;
-  const link = { color: "var(--accent)", textDecoration: "none", fontSize: 13.5, fontWeight: 500 };
+  const link = { color: "var(--accent)", textDecoration: "none", fontSize: 13, fontWeight: 500 };
   return (
     <DetailSection title="Did You Know">
       {rows.length > 0 && (
-        <div style={{ background: "var(--bg-2)", borderRadius: 20, padding: "2px 14px" }}>
+        <div style={{ background: "var(--bg-2)", borderRadius: 12, padding: "2px 14px" }}>
           {rows.map((r, i) => (
             <div key={r.k} className="tvt-pop" style={{ display: "block", padding: "11px 0", borderTop: i ? "1px solid var(--line-soft)" : "none" }}>
               <div className="label">{r.label}</div>
-              <div style={{ fontSize: 15, fontWeight: 500, lineHeight: 1.35, marginTop: 3, overflowWrap: "anywhere" }}>{r.value}</div>
-              {r.sub && <div style={{ fontSize: 12.5, color: "var(--ink-dim)", marginTop: 2 }}>{r.sub}</div>}
+              <div style={{ fontSize: 14, fontWeight: 500, lineHeight: 1.35, marginTop: 3, overflowWrap: "anywhere" }}>{r.value}</div>
+              {r.sub && <div style={{ fontSize: 12, color: "var(--ink-dim)", marginTop: 2 }}>{r.sub}</div>}
               {r.list?.length > 0 && (
-                <div style={{ fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.45, marginTop: 6 }}>
+                <div style={{ fontSize: 12.5, color: "var(--ink-dim)", lineHeight: 1.45, marginTop: 6 }}>
                   {r.list.map((x) => <div key={x}>· {x}</div>)}
                   {r.more > 0 && <div style={{ color: "var(--ink-faint)" }}>and {r.more} more</div>}
                 </div>

@@ -104,7 +104,7 @@ function RecentActivity({ items, books, onOpenItem, onOpenBook }) {
           );
         })}
         {!rows.length && (
-          <div style={{ fontSize: 13, color: "var(--ink-dim)", padding: "18px 4px", textAlign: "center" }}>
+          <div style={{ fontSize: 12.5, color: "var(--ink-dim)", padding: "18px 4px", textAlign: "center" }}>
             {tab === "book" ? "Books you start or finish show up here." : `${tab === "tv" ? "Episodes" : "Movies"} you log show up here.`}
           </div>
         )}

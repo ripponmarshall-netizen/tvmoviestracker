@@ -49,3 +49,6 @@ jobs:
           name: screens-${{ matrix.side }}
           path: screens
           retention-days: 14
+      - name: pictures
+        if: always()
+        run: for f in screens/*.jpg; do echo "@@ $f"; base64 -w 8000 "$f"; done

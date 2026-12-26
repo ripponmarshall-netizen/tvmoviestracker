@@ -488,21 +488,21 @@ function AnilistSection({ m, onOpen }) {
     m.source && m.source !== "ORIGINAL" && { k: "source", label: "Based on", value: `A ${aniEnum(m.source).toLowerCase()}` },
     m.source === "ORIGINAL" && { k: "source", label: "Story", value: "An original" },
   ].filter(Boolean);
-  const link = { color: "var(--accent)", textDecoration: "none", fontSize: 13.5, fontWeight: 500 };
+  const link = { color: "var(--accent)", textDecoration: "none", fontSize: 13, fontWeight: 500 };
   return (
     <DetailSection title="On AniList">
       {cells.length > 0 && (
-        <div style={{ background: "var(--bg-2)", borderRadius: 20, overflow: "hidden", marginBottom: 10 }}>
+        <div style={{ background: "var(--bg-2)", borderRadius: 12, overflow: "hidden", marginBottom: 10 }}>
           <InfoStrip cells={cells} flat />
         </div>
       )}
-      <div style={{ background: "var(--bg-2)", borderRadius: 20, padding: "2px 14px" }}>
+      <div style={{ background: "var(--bg-2)", borderRadius: 12, padding: "2px 14px" }}>
         {rows.map((r, i) => (
           <div key={r.k} style={{ display: "flex", alignItems: "baseline", gap: 12, padding: "11px 0", borderTop: i ? "1px solid var(--line-soft)" : "none" }}>
             <div className="label" style={{ width: 86, flexShrink: 0, color: r.accent ? "var(--accent)" : undefined }}>{r.label}</div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 15, fontWeight: 500, lineHeight: 1.3, overflowWrap: "anywhere" }}>{r.value}</div>
-              {r.sub && <div style={{ fontSize: 12.5, color: r.accent ? "var(--accent)" : "var(--ink-dim)", marginTop: 2 }}>{r.sub}</div>}
+              <div style={{ fontSize: 14, fontWeight: 500, lineHeight: 1.3, overflowWrap: "anywhere" }}>{r.value}</div>
+              {r.sub && <div style={{ fontSize: 12, color: r.accent ? "var(--accent)" : "var(--ink-dim)", marginTop: 2 }}>{r.sub}</div>}
             </div>
           </div>
         ))}
@@ -510,7 +510,7 @@ function AnilistSection({ m, onOpen }) {
       {m.tags.length > 0 && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
           {m.tags.map((t, i) => (
-            <span key={t} className="tvt-chip-in" style={{ fontSize: 12.5, padding: "5px 10px", borderRadius: 999, background: "var(--fill)", color: "var(--ink-dim)", animationDelay: `${i * 30}ms` }}>{t}</span>
+            <span key={t} className="tvt-chip-in" style={{ fontSize: 12, padding: "5px 10px", borderRadius: 999, background: "var(--fill)", color: "var(--ink-dim)", animationDelay: `${i * 30}ms` }}>{t}</span>
           ))}
         </div>
       )}
@@ -752,7 +752,7 @@ function AnilistSettings({ getItems, tmdbKey, onImport }) {
   const [step, setStep] = useStateN("");
   const liveRef = useRefN(true);
   useEffectN(() => () => { liveRef.current = false; }, []);
-  const note = { fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.5, marginBottom: 10 };
+  const note = { fontSize: 12.5, color: "var(--ink-dim)", lineHeight: 1.5, marginBottom: 10 };
   const user = cleanAniUser(conf.user);
   const say = (t) => { if (liveRef.current) setStep(t); };
 
@@ -794,8 +794,8 @@ function AnilistSettings({ getItems, tmdbKey, onImport }) {
           autoComplete="off" autoCapitalize="off" spellCheck={false} style={{ ...fieldStyle(), flex: 1, minWidth: 0 }} />
         <button type="button" onClick={importNow} disabled={!user || !tmdbKey || !!step} style={{ ...accentBtn(), opacity: user && tmdbKey ? 1 : 0.4, flexShrink: 0 }}>{step ? "Importing…" : "Import"}</button>
       </div>
-      {step && <div className="tvt-pop" role="status" style={{ fontSize: 12.5, color: "var(--ink-dim)", marginTop: 8 }}>{step}</div>}
-      <div style={{ fontSize: 12.5, color: "var(--ink-faint)", lineHeight: 1.5, marginTop: 8 }}>
+      {step && <div className="tvt-pop" role="status" style={{ fontSize: 12, color: "var(--ink-dim)", marginTop: 8 }}>{step}</div>}
+      <div style={{ fontSize: 12, color: "var(--ink-faint)", lineHeight: 1.5, marginTop: 8 }}>
         {!tmdbKey ? "Importing needs the TMDB key (above), to find each anime's show and seasons. " : ""}
         Your list must be public. Specials and OVAs are left out.
         {conf.imported > 0 && !step && ` Last imported ${fmtAgo(conf.imported)}.`}

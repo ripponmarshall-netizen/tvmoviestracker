@@ -680,7 +680,7 @@ function CsvImportSheet({ items, tmdbKey, bingers, onImport, onClose }) {
     setRecent((rs) => rs.filter((r) => r.name !== name));
     forgetRecentCsv(name);
   };
-  const note = { fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.5 };
+  const note = { fontSize: 12.5, color: "var(--ink-dim)", lineHeight: 1.5 };
 
   const pick = async (e) => {
     const picked = Array.from(e.target.files || []);
@@ -721,11 +721,11 @@ function CsvImportSheet({ items, tmdbKey, bingers, onImport, onClose }) {
       </div>
       {files.map((f, i) => (
         <AnimatedRow key={f.id} index={i} gap={10}>
-          <div style={{ background: "var(--bg-2)", borderRadius: 20, padding: 12 }}>
+          <div style={{ background: "var(--bg-2)", borderRadius: 12, padding: 12 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 14.5, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</div>
-                <div style={{ fontSize: 12.5, color: f.error ? "var(--danger)" : "var(--ink-dim)", marginTop: 2 }}>
+                <div style={{ fontSize: 13.5, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</div>
+                <div style={{ fontSize: 12, color: f.error ? "var(--danger)" : "var(--ink-dim)", marginTop: 2 }}>
                   {f.error || (f.role === "bingers" ? bingersLine(f.sum) : null) || [
                     plural(f.recs.length, "title"),
                     // So you can see an episode log was read as one, before importing.
@@ -736,7 +736,7 @@ function CsvImportSheet({ items, tmdbKey, bingers, onImport, onClose }) {
                 {/* So a file whose status or episode column wasn't
                     recognised shows it before anything is imported. */}
                 {!f.error && f.fields && (
-                  <div style={{ fontSize: 12, color: "var(--ink-faint)", marginTop: 2, lineHeight: 1.35 }}>
+                  <div style={{ fontSize: 11.5, color: "var(--ink-faint)", marginTop: 2, lineHeight: 1.35 }}>
                     Reads {f.fields.map((k) => CSV_FIELD_NAMES[k]).join(", ")}
                   </div>
                 )}
@@ -746,7 +746,7 @@ function CsvImportSheet({ items, tmdbKey, bingers, onImport, onClose }) {
             {!f.error && f.role !== "bingers" && (
               <div style={{ marginTop: 10 }}>
                 <SegToggle full small options={CSV_ROLES} value={f.role} onChange={(v) => setRole(f.id, v)} label={`What ${f.name} holds`} />
-                <div style={{ fontSize: 12, color: "var(--ink-faint)", marginTop: 6, lineHeight: 1.4 }}>{CSV_ROLES.find((r) => r.v === f.role)?.hint}</div>
+                <div style={{ fontSize: 11.5, color: "var(--ink-faint)", marginTop: 6, lineHeight: 1.4 }}>{CSV_ROLES.find((r) => r.v === f.role)?.hint}</div>
               </div>
             )}
           </div>
@@ -758,20 +758,20 @@ function CsvImportSheet({ items, tmdbKey, bingers, onImport, onClose }) {
       <input ref={fileRef} type="file" accept=".zip,application/zip,.csv,text/csv,text/comma-separated-values,text/plain" multiple onChange={pick} hidden />
       {shelf.length > 0 && (
         <div style={{ marginTop: 16 }}>
-          <div style={{ fontSize: 13, fontWeight: 500, color: "var(--ink-dim)", margin: "0 4px 6px" }}>Recent Files</div>
-          <div style={{ ...note, fontSize: 12.5, margin: "0 4px 8px" }}>
+          <div style={{ fontSize: 12.5, fontWeight: 500, color: "var(--ink-dim)", margin: "0 4px 6px" }}>Recent Files</div>
+          <div style={{ ...note, fontSize: 12, margin: "0 4px 8px" }}>
             Read one again to bring in anything this version of the app understands that it didn't before, and to retry
             matching titles without a poster. Kept on this device only.
           </div>
           {shelf.map((r) => (
-            <div key={r.name} style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--bg-2)", borderRadius: 18, padding: "8px 8px 8px 12px", marginBottom: 6 }}>
+            <div key={r.name} style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--bg-2)", borderRadius: 12, padding: "8px 8px 8px 12px", marginBottom: 6 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 14, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.name}</div>
-                <div style={{ fontSize: 12, color: "var(--ink-faint)", marginTop: 1 }}>
+                <div style={{ fontSize: 13.5, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.name}</div>
+                <div style={{ fontSize: 11.5, color: "var(--ink-faint)", marginTop: 1 }}>
                   {[r.role === "bingers" ? "Bingers" : CSV_ROLES.find((x) => x.v === r.role)?.l, fmtSize(r.size), `imported ${fmtAgo(Date.parse(r.saved))}`].filter(Boolean).join(" · ")}
                 </div>
               </div>
-              <button type="button" onClick={() => readAgain(r)} style={{ ...ghostBtn(), padding: "7px 12px", fontSize: 13.5 }}>Read Again</button>
+              <button type="button" onClick={() => readAgain(r)} style={{ ...ghostBtn(), padding: "7px 12px", fontSize: 13 }}>Read Again</button>
               <button type="button" onClick={() => forget(r.name)} aria-label={`Forget ${r.name}`} style={{ ...iconBtn(32), color: "var(--ink-dim)" }}><XIcon size={10} /></button>
             </div>
           ))}
@@ -817,13 +817,13 @@ const bingersLine = (s) => [
 function CheckRow({ on, onChange, label, sub }) {
   return (
     <button type="button" role="checkbox" aria-checked={on} className="tvt-wide-btn" onClick={() => onChange(!on)} style={{
-      width: "100%", display: "flex", alignItems: "center", gap: 12, marginTop: 12, padding: "12px 14px", background: "var(--bg-2)", border: "none", borderRadius: 20,
+      width: "100%", display: "flex", alignItems: "center", gap: 12, marginTop: 12, padding: "12px 14px", background: "var(--bg-2)", border: "none", borderRadius: 12,
       color: "inherit", font: "inherit", textAlign: "left", cursor: "pointer",
     }}>
       <TickMark on={on} />
       <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: "block", fontSize: 14.5, fontWeight: 500 }}>{label}</span>
-        <span style={{ display: "block", fontSize: 12.5, color: "var(--ink-dim)", marginTop: 2, lineHeight: 1.4 }}>{sub}</span>
+        <span style={{ display: "block", fontSize: 13.5, fontWeight: 500 }}>{label}</span>
+        <span style={{ display: "block", fontSize: 12, color: "var(--ink-dim)", marginTop: 2, lineHeight: 1.4 }}>{sub}</span>
       </span>
     </button>
   );

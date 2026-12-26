@@ -176,7 +176,7 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
     await page.waitForTimeout(900);
     return page;
   };
-  const shoot = async (page, name, full) => { await page.waitForTimeout(500); await page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage: !!full }); };
+  const shoot = async (page, name, full) => { await page.waitForTimeout(500); await page.screenshot({ path: path.join(OUT, `${name}.jpg`), type: "jpeg", quality: 78, fullPage: !!full }); };
   const tab = async (page, name) => { await page.getByRole("tab", { name }).click(); await page.waitForTimeout(400); };
   const sheet = (page) => page.locator(".tvt-modal").last();
   const step = async (name, fn) => { try { await fn(); } catch (e) { if (!PICTURES_ONLY) check(name, false, String(e.message).split("\n")[0]); else console.log(`– ${name}: not in this version`); } };

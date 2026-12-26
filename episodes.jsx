@@ -206,12 +206,12 @@ function airsIn(date, now = Date.now()) {
 /* A count with − and + either side. */
 function Stepper({ value, min = 0, max = 99, onChange, label }) {
   const btn = (to, icon, name, off) => (
-    <button type="button" onClick={() => onChange(to)} disabled={off} aria-label={name} style={{ ...iconBtn(44), background: "var(--bg-1)", opacity: off ? 0.35 : 1, cursor: off ? "default" : "pointer" }}>{icon}</button>
+    <button type="button" onClick={() => onChange(to)} disabled={off} aria-label={name} style={{ ...iconBtn(40), background: "var(--bg-1)", opacity: off ? 0.35 : 1, cursor: off ? "default" : "pointer" }}>{icon}</button>
   );
   return (
     <div role="group" aria-label={label} style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
       {btn(value - 1, <MinusIcon size={18} />, "One fewer", value <= min)}
-      <span key={value} aria-live="polite" className="mono tvt-pop" style={{ minWidth: 34, textAlign: "center", fontSize: 24, fontWeight: 500, letterSpacing: "-0.03em" }}>{value}</span>
+      <span key={value} aria-live="polite" className="mono tvt-pop" style={{ minWidth: 34, textAlign: "center", fontSize: 19, fontWeight: 500, letterSpacing: "-0.03em" }}>{value}</span>
       {btn(value + 1, <PlusIcon size={18} />, "One more", value >= max)}
     </div>
   );
@@ -221,7 +221,7 @@ function TimesBadge({ n }) {
   if (!(n > 1)) return null;
   return (
     <span key={n} className="mono tvt-pop" title={`Watched ${n} times`} style={{
-      display: "inline-flex", alignItems: "center", gap: 3, fontSize: 12, fontWeight: 600, padding: "2px 7px", borderRadius: 999,
+      display: "inline-flex", alignItems: "center", gap: 3, fontSize: 11.5, fontWeight: 600, padding: "2px 7px", borderRadius: 999,
       color: "var(--accent)", background: "color-mix(in oklab, var(--accent) 14%, transparent)", whiteSpace: "nowrap",
     }}><RepeatIcon size={11} />{n}×</span>
   );
@@ -255,13 +255,13 @@ function TimesWatched({ item, d, onTimes, onAgain, onRewatch, onStop }) {
   const again = tv ? eps.filter(([s, e]) => episodeAgain(item, s, e) > n).length : 0;
   return (
     <DetailSection title={tv ? "Rewatches" : "Times Watched"}>
-      <div style={{ background: "var(--bg-2)", borderRadius: 24, padding: 14 }}>
+      <div style={{ background: "var(--bg-2)", borderRadius: 14, padding: 14 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 15.5, fontWeight: 500 }}>
+            <div style={{ fontSize: 14.5, fontWeight: 500 }}>
               {tv ? (n ? `Rewatched ${n === 1 ? "once" : `${n} times`} in full` : "Not rewatched in full") : n === 1 ? "Watched once" : `Watched ${n} times`}
             </div>
-            <div style={{ fontSize: 13, color: "var(--ink-dim)", marginTop: 3, lineHeight: 1.4 }}>
+            <div style={{ fontSize: 12.5, color: "var(--ink-dim)", marginTop: 3, lineHeight: 1.4 }}>
               {tv ? (again ? `${plural(again, "episode")} watched ${n ? "more often than that" : "more than once"}` : "Use + for a rewatch from before") : <WatchDates item={item} times={n} />}
             </div>
           </div>
@@ -309,12 +309,12 @@ function EpisodesSection({ item, d, tmdbId, tmdbKey, hide, onSee, onOpen, onSeas
   const line = { width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "0 14px", minHeight: 54, margin: 0, background: "none", border: "none", textAlign: "left", color: "inherit", font: "inherit", cursor: "pointer" };
   return (
     <DetailSection title="Episodes">
-      <div style={{ background: "var(--bg-2)", borderRadius: 24, overflow: "hidden" }}>
+      <div style={{ background: "var(--bg-2)", borderRadius: 14, overflow: "hidden" }}>
         {folded && (
           <button type="button" className="tvt-wide-btn" onClick={() => setPast(true)} aria-expanded={false} style={line}>
             <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: "block", fontSize: 15.5, fontWeight: 500 }}>Seasons {behind[0]}–{behind[behind.length - 1]}</span>
-              <span style={{ display: "block", fontSize: 12.5, color: "var(--ink-dim)", marginTop: 1 }}>Watched. Tap to show them</span>
+              <span style={{ display: "block", fontSize: 14.5, fontWeight: 500 }}>Seasons {behind[0]}–{behind[behind.length - 1]}</span>
+              <span style={{ display: "block", fontSize: 12, color: "var(--ink-dim)", marginTop: 1 }}>Watched. Tap to show them</span>
             </span>
             <span style={{ color: "var(--ok)", display: "inline-flex" }}><CheckIcon size={16} /></span>
             <FoldChevron open={false} />
@@ -325,7 +325,7 @@ function EpisodesSection({ item, d, tmdbId, tmdbKey, hide, onSee, onOpen, onSeas
             hide={hide} next={next} onSee={onSee} onOpen={onOpen} onSeason={onSeason} />
         ))}
         {!all && ahead.length > EP_BROWSE && (
-          <button type="button" className="tvt-wide-btn" onClick={() => setAll(true)} style={{ ...line, justifyContent: "center", color: "var(--accent)", fontSize: 14, borderTop: "1px solid var(--line-soft)" }}>
+          <button type="button" className="tvt-wide-btn" onClick={() => setAll(true)} style={{ ...line, justifyContent: "center", color: "var(--accent)", fontSize: 13.5, borderTop: "1px solid var(--line-soft)" }}>
             Show All {nums.length} Seasons
           </button>
         )}
@@ -352,8 +352,8 @@ function SeasonFold({ s, first, open, onToggle, item, d, tmdbId, tmdbKey, hide, 
           <FoldChevron open={open} />
           <span style={{ flex: 1, minWidth: 0 }}>
             <span style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-              <span style={{ fontSize: 15.5, fontWeight: 500 }}>Season {s}</span>
-              <span className="mono" style={{ fontSize: 12.5, color: "var(--ink-dim)" }}>{started && seen ? `${seen} of ${total}` : plural(total, "episode")}</span>
+              <span style={{ fontSize: 14.5, fontWeight: 500 }}>Season {s}</span>
+              <span className="mono" style={{ fontSize: 12, color: "var(--ink-dim)" }}>{started && seen ? `${seen} of ${total}` : plural(total, "episode")}</span>
             </span>
             {started && seen > 0 && <ProgressBar value={seen / total} height={3} color={seen >= total ? "var(--ok)" : undefined} style={{ marginTop: 6, background: "var(--fill)" }} />}
           </span>
@@ -362,8 +362,8 @@ function SeasonFold({ s, first, open, onToggle, item, d, tmdbId, tmdbKey, hide, 
       </div>
       <Collapse open={open}>
         <div style={{ paddingBottom: 6 }}>
-          {error && !c && <div style={{ fontSize: 13, color: "var(--ink-dim)", padding: "2px 14px 8px" }}>{error}</div>}
-          {loading && !c && <div style={{ fontSize: 13, color: "var(--ink-dim)", padding: "2px 14px 8px" }}>Loading names and dates…</div>}
+          {error && !c && <div style={{ fontSize: 12.5, color: "var(--ink-dim)", padding: "2px 14px 8px" }}>{error}</div>}
+          {loading && !c && <div style={{ fontSize: 12.5, color: "var(--ink-dim)", padding: "2px 14px 8px" }}>Loading names and dates…</div>}
           {open && eps.map((x) => <EpisodeRow key={x.n} x={x} s={s} item={item} d={d} hide={hide} isNext={next && next.season === s && next.episode === x.n} onSee={onSee} onOpen={onOpen} />)}
         </div>
       </Collapse>
@@ -385,10 +385,10 @@ function EpisodeRow({ x, s, item, d, hide, isNext, onSee, onOpen }) {
         flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 10, padding: "8px 0", minHeight: 52, margin: 0,
         background: "none", border: "none", textAlign: "left", color: "inherit", font: "inherit", cursor: "pointer",
       }}>
-        <span className="mono" style={{ width: 24, flexShrink: 0, fontSize: 14, fontWeight: 600, color: isNext ? "var(--accent)" : "var(--ink-faint)" }}>{x.n}</span>
+        <span className="mono" style={{ width: 24, flexShrink: 0, fontSize: 13.5, fontWeight: 600, color: isNext ? "var(--accent)" : "var(--ink-faint)" }}>{x.n}</span>
         <span style={{ flex: 1, minWidth: 0 }}>
-          <span style={{ display: "block", fontSize: 14.5, fontWeight: 500, color: out ? "var(--ink)" : "var(--ink-dim)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</span>
-          <span style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 2, fontSize: 12.5, color: "var(--ink-dim)", whiteSpace: "nowrap" }}>
+          <span style={{ display: "block", fontSize: 13.5, fontWeight: 500, color: out ? "var(--ink)" : "var(--ink-dim)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</span>
+          <span style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 2, fontSize: 12, color: "var(--ink-dim)", whiteSpace: "nowrap" }}>
             {soon ? <span style={{ color: "var(--accent)", fontWeight: 500 }}>Airs {soon}</span> : x.date ? <span>{fmtDate(x.date)}</span> : isNext ? <span>Up next</span> : !x.name ? null : <span>No date yet</span>}
             {out && x.vc > 2 && <span className="mono">{x.v.toFixed(1)}</span>}
             <Stars value={mine} size={11} />
@@ -398,7 +398,7 @@ function EpisodeRow({ x, s, item, d, hide, isNext, onSee, onOpen }) {
       </button>
       {item && out && (
         <button type="button" onClick={() => (seen ? onOpen({ s, e: x.n }) : onSee(s, x.n))} aria-label={seen ? `Season ${s} episode ${x.n}, watched` : `Watched up to season ${s} episode ${x.n}`} style={{
-          ...iconBtn(44), background: "none",
+          ...iconBtn(40), background: "none",
         }}>
           <span key={seen ? "on" : "off"} className={seen ? "tvt-check-pop" : undefined} style={{
             width: 26, height: 26, borderRadius: 999, display: "inline-flex", alignItems: "center", justifyContent: "center",
@@ -430,14 +430,14 @@ function EpisodeSheet({ at, title, item, d, tmdbId, tmdbKey, hide, onSee, onUnse
     <ModalFrame sheet dismiss={{ ref, closing, close }} zIndex={76} maxWidth={560} label={`${title}, season ${s} episode ${e}`}>
       <ModalHead eyebrow={`${title} · S${s} E${e}`} title={veiled || !x.name ? `Episode ${e}` : x.name} onClose={close} />
       {x.still && (
-        <div style={{ position: "relative", aspectRatio: "16 / 9", borderRadius: 22, overflow: "hidden", marginBottom: 12 }}>
+        <div style={{ position: "relative", aspectRatio: "16 / 9", borderRadius: 14, overflow: "hidden", marginBottom: 12 }}>
           <span style={{ position: "absolute", inset: 0, filter: veiled ? "blur(26px)" : "none", transform: veiled ? "scale(1.15)" : "none", transition: "filter 0.3s ease" }}><Backdrop path={x.still} title={title} size="w780" /></span>
         </div>
       )}
-      <div style={{ fontSize: 13.5, color: "var(--ink-dim)" }}>{facts}{soon && <span style={{ color: "var(--accent)", fontWeight: 500 }}>{facts && " · "}Airs {soon}</span>}</div>
+      <div style={{ fontSize: 13, color: "var(--ink-dim)" }}>{facts}{soon && <span style={{ color: "var(--accent)", fontWeight: 500 }}>{facts && " · "}Airs {soon}</span>}</div>
       {veiled ? (
         <button type="button" onClick={() => setPeek(true)} style={{ ...ghostBtn(), marginTop: 12 }}>Show the Name and Story</button>
-      ) : text && <div style={{ fontSize: 14.5, lineHeight: 1.45, marginTop: 10 }}>{text}</div>}
+      ) : text && <div style={{ fontSize: 13.5, lineHeight: 1.45, marginTop: 10 }}>{text}</div>}
 
       {item && out && !seen && (
         <button type="button" onClick={() => onSee(s, e)} style={{ ...accentBtn(), width: "100%", marginTop: 18, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}><CheckIcon size={16} />Watched up to Here</button>
@@ -446,11 +446,11 @@ function EpisodeSheet({ at, title, item, d, tmdbId, tmdbKey, hide, onSee, onUnse
         <>
           <div className="label" style={{ margin: "20px 0 8px" }}>Your rating</div>
           <RatingInput value={epGet(mine.epStars, s, e) / 2} onChange={(v) => onStars(item.id, s, e, v)} />
-          <div style={{ background: "var(--bg-2)", borderRadius: 24, padding: 14, marginTop: 14 }}>
+          <div style={{ background: "var(--bg-2)", borderRadius: 14, padding: 14, marginTop: 14 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 15.5, fontWeight: 500 }}>{times === 1 ? "Watched once" : `Watched ${times} times`}</div>
-                <div style={{ fontSize: 13, color: "var(--ink-dim)", marginTop: 3, lineHeight: 1.4 }}><WatchDates item={mine} s={s} e={e} times={times} /></div>
+                <div style={{ fontSize: 14.5, fontWeight: 500 }}>{times === 1 ? "Watched once" : `Watched ${times} times`}</div>
+                <div style={{ fontSize: 12.5, color: "var(--ink-dim)", marginTop: 3, lineHeight: 1.4 }}><WatchDates item={mine} s={s} e={e} times={times} /></div>
               </div>
               <Stepper label="Times watched" value={times} min={1} max={36} onChange={(v) => onTimes(item.id, { s, e }, v - 1)} />
             </div>
@@ -497,11 +497,11 @@ function EpisodeRatings({ item, d, tmdbId, tmdbKey, hide, onOpen }) {
   }, [ready]);
   if (!nums.length || !tmdbId || !tmdbKey || unpremiered(d)) return null;
   if (!ready) {
-    if (asked && !loading && !error) return <DetailSection title="Episode Ratings"><div style={{ fontSize: 13.5, color: "var(--ink-dim)" }}>Not enough people have rated these episodes on TMDB yet.</div></DetailSection>;
+    if (asked && !loading && !error) return <DetailSection title="Episode Ratings"><div style={{ fontSize: 13, color: "var(--ink-dim)" }}>Not enough people have rated these episodes on TMDB yet.</div></DetailSection>;
     return (
       <DetailSection title="Episode Ratings">
         <button type="button" onClick={() => setAsked(true)} disabled={loading} style={{ ...ghostBtn(), width: "100%" }}>{loading ? "Loading…" : "Show the Chart"}</button>
-        {error && <div style={{ fontSize: 13, color: "var(--ink-dim)", marginTop: 8 }}>{error}</div>}
+        {error && <div style={{ fontSize: 12.5, color: "var(--ink-dim)", marginTop: 8 }}>{error}</div>}
       </DetailSection>
     );
   }
@@ -527,13 +527,13 @@ function EpisodeRatings({ item, d, tmdbId, tmdbKey, hide, onOpen }) {
   const gap = Math.max(1, Math.ceil(starts.length / Math.floor((w - L) / 26)));
   return (
     <DetailSection title="Episode Ratings">
-      <div style={{ background: "var(--bg-2)", borderRadius: 24, padding: 14 }}>
-        <div style={{ fontSize: 15, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sel ? `S${sel.s} E${sel.e}: ${nameOf(sel)}` : `${avg.toFixed(1)} on average`}</div>
-        <div style={{ fontSize: 12.5, color: "var(--ink-dim)", marginTop: 1 }}>
+      <div style={{ background: "var(--bg-2)", borderRadius: 14, padding: 14 }}>
+        <div style={{ fontSize: 14, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sel ? `S${sel.s} E${sel.e}: ${nameOf(sel)}` : `${avg.toFixed(1)} on average`}</div>
+        <div style={{ fontSize: 12, color: "var(--ink-dim)", marginTop: 1 }}>
           {sel ? [sel.v && `${sel.v.toFixed(1)} on TMDB`, sel.mine && `you gave it ${fmtRating(sel.mine / 2)} stars`].filter(Boolean).join(" · ") : `${plural(rated.length, "episode")} rated on TMDB. Tap the chart to read one`}
         </div>
         {anyMine && (
-          <div style={{ display: "flex", gap: 14, marginTop: 10, fontSize: 12, color: "var(--ink-dim)" }}>
+          <div style={{ display: "flex", gap: 14, marginTop: 10, fontSize: 11.5, color: "var(--ink-dim)" }}>
             <LegendKey color="var(--chart-tv)" label="TMDB" /><LegendKey color="var(--chart-star)" label="Your stars, out of 10" />
           </div>
         )}
@@ -558,9 +558,9 @@ function EpisodeRatings({ item, d, tmdbId, tmdbKey, hide, onOpen }) {
             width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "9px 0", minHeight: 44, margin: 0, border: "none", borderTop: "1px solid var(--line-soft)",
             background: "none", color: "inherit", font: "inherit", textAlign: "left", cursor: "pointer", marginTop: l === "Best" ? 10 : 0,
           }}>
-            <span style={{ width: 52, flexShrink: 0, fontSize: 12.5, color: "var(--ink-dim)" }}>{l}</span>
-            <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>S{p.s} E{p.e} · {nameOf(p)}</span>
-            <span className="mono" style={{ fontSize: 14, fontWeight: 600 }}>{p.v.toFixed(1)}</span>
+            <span style={{ width: 52, flexShrink: 0, fontSize: 12, color: "var(--ink-dim)" }}>{l}</span>
+            <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>S{p.s} E{p.e} · {nameOf(p)}</span>
+            <span className="mono" style={{ fontSize: 13.5, fontWeight: 600 }}>{p.v.toFixed(1)}</span>
           </button>
         ))}
       </div>

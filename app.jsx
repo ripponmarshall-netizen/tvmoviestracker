@@ -289,7 +289,7 @@ function App() {
       document.body.setAttribute("data-theme", resolved);
       // index.html sets it on <html> before first paint; keep them in step.
       document.documentElement.setAttribute("data-theme", resolved);
-      document.getElementById("theme-color-meta")?.setAttribute("content", resolved === "light" ? "#e9e7e0" : "#121214");
+      document.getElementById("theme-color-meta")?.setAttribute("content", resolved === "light" ? "#f7f6f4" : "#0b0b0d");
     };
     apply();
     if (theme === "auto" && mq) {
@@ -1003,9 +1003,9 @@ function Header({ onSettings }) {
   return (
     <header className={"tvt-header" + (scrolled ? " is-scrolled" : "")}>
       <div className="tvt-header-inner">
-        <img src="icon.svg" alt="" width="36" height="36" style={{ display: "block", borderRadius: 11, flexShrink: 0 }} />
+        <img src="icon.svg" alt="" width="26" height="26" style={{ display: "block", borderRadius: 7, flexShrink: 0 }} />
         <h1 className="tvt-wordmark">{APP_NAME}</h1>
-        <button type="button" onClick={onSettings} aria-label="Settings" title="Settings" style={{ ...iconBtn(), background: "var(--bg-1)" }}><GearIcon size={20} /></button>
+        <button type="button" onClick={onSettings} aria-label="Settings" title="Settings" style={{ ...iconBtn(40), background: "none", marginRight: -8, color: "var(--ink-dim)" }}><GearIcon size={20} /></button>
       </div>
     </header>
   );
@@ -1080,7 +1080,7 @@ function ListView({ status, name, items, filter, setFilter, onOpen, onQuick, onM
         <PillPicker label="Sort by" value={sort} options={SORTS} onChange={(v) => setView({ sort: v })} />
         <PillPicker label="Show only" value={cut} options={onlyOpts} on={!!cut} onChange={(v) => setView({ only: v })} />
         <span style={{ flex: 1 }} />
-        <button type="button" onClick={() => setView({ grid: !grid })} aria-label={grid ? "Show as rows" : "Show as posters"} title={grid ? "Rows" : "Posters"} style={{ ...iconBtn(44), background: "var(--bg-1)" }}>{grid ? <RowsIcon size={19} /> : <GridIcon size={19} />}</button>
+        <button type="button" onClick={() => setView({ grid: !grid })} aria-label={grid ? "Show as rows" : "Show as posters"} title={grid ? "Rows" : "Posters"} style={{ ...iconBtn(36), background: "none", boxShadow: "inset 0 0 0 1px var(--line)" }}>{grid ? <RowsIcon size={19} /> : <GridIcon size={19} />}</button>
       </div>
       {shown.length ? (
         // The rows rise in one by one, so the list itself doesn't; keyed
@@ -1090,9 +1090,9 @@ function ListView({ status, name, items, filter, setFilter, onOpen, onQuick, onM
             : <LongList items={shown} leaving={isLeaving} step={30} render={(item) => <ItemRow item={item} onOpen={onOpen} onQuick={quick} onMore={onMore} />} />}
         </div>
       ) : (q || cut) && ofKind.length ? (
-        <div style={{ fontSize: 13.5, color: "var(--ink-dim)", padding: "6px 4px 20px" }}>Nothing in {meta.l} matches{q ? ` “${query.trim()}”` : " that filter"}.</div>
+        <div style={{ fontSize: 13, color: "var(--ink-dim)", padding: "6px 4px 20px" }}>Nothing in {meta.l} matches{q ? ` “${query.trim()}”` : " that filter"}.</div>
       ) : name ? (
-        <div style={{ fontSize: 13.5, color: "var(--ink-dim)", padding: "6px 4px 20px" }}>No {filter === "tv" ? "shows" : "movies"} in {name}.</div>
+        <div style={{ fontSize: 13, color: "var(--ink-dim)", padding: "6px 4px 20px" }}>No {filter === "tv" ? "shows" : "movies"} in {name}.</div>
       ) : (
         <EmptyState meta={meta} filter={filter} onAdd={onAdd} />
       )}
@@ -1135,8 +1135,8 @@ function PillPicker({ label, value, options, onChange, on }) {
   const cur = options.find((o) => o.v === value) || options[0];
   return (
     <div className="tvt-picker" style={{
-      position: "relative", minWidth: 0, display: "inline-flex", alignItems: "center", gap: 5, minHeight: 44, padding: "0 14px 0 16px",
-      borderRadius: 999, background: on ? "var(--btn)" : "var(--bg-1)", color: on ? "var(--btn-ink)" : "var(--ink)", fontSize: 14, fontWeight: 500,
+      position: "relative", minWidth: 0, display: "inline-flex", alignItems: "center", gap: 5, minHeight: 36, padding: "0 12px 0 14px",
+      borderRadius: 999, boxShadow: on ? "none" : "inset 0 0 0 1px var(--line)", background: on ? "var(--btn)" : "transparent", color: on ? "var(--btn-ink)" : "var(--ink)", fontSize: 13.5, fontWeight: 500,
     }}>
       <span key={cur.v} className="tvt-pop" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{cur.short || cur.l}</span>
       <span aria-hidden style={{ display: "inline-flex", opacity: 0.7 }}><ChevronIcon dir="down" size={12} /></span>
@@ -1154,11 +1154,7 @@ function ItemRow({ item, onOpen, onQuick, onMore }) {
   const progress = progressLabel(item);
   const press = useLongPress(onMore ? () => onMore(item) : null);
   return (
-    <div style={{
-      display: "flex", alignItems: "center", gap: 10,
-      background: "var(--bg-1)", border: "1px solid var(--card-edge)", borderRadius: 24,
-      padding: "10px 8px 10px 10px",
-    }}>
+    <div className="tvt-flat">
       <button type="button" className="tvt-wide-btn tvt-hold" ref={press.ref} onClick={press.guard(() => onOpen(item))} style={{
         flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12,
         background: "transparent", border: "none", padding: 0, margin: 0,
@@ -1166,8 +1162,8 @@ function ItemRow({ item, onOpen, onQuick, onMore }) {
       }}>
         <Poster item={item} />
         <span style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
-          <span style={{ fontSize: 15.5, fontWeight: 500, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.title}</span>
-          <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 13, color: "var(--ink-dim)" }}>
+          <span style={{ fontSize: 14.5, fontWeight: 500, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.title}</span>
+          <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 12.5, color: "var(--ink-dim)" }}>
             <KindChip kind={item.kind} anime={item.tmdbId && cachedDetails(item.kind, item.tmdbId)?.anime} />
             {item.year && !progress && <span className="mono">{item.year}</span>}
             {/* Keyed by its text, so it pops each time an episode is ticked. */}
@@ -1180,7 +1176,7 @@ function ItemRow({ item, onOpen, onQuick, onMore }) {
       {q && (
         <button type="button" onClick={() => onQuick(item, q)} style={{
           ...(q.accent ? accentBtn() : ghostBtn()),
-          padding: "8px 14px", minHeight: 40, fontSize: 13.5, flexShrink: 0,
+          padding: "8px 14px", minHeight: 40, fontSize: 13, flexShrink: 0,
         }}>{q.label}</button>
       )}
       {onMore && <MoreButton onClick={() => onMore(item)} label={`${item.title} options`} size={34} style={{ background: "transparent", marginRight: -4 }} />}
@@ -1199,7 +1195,7 @@ function titleHue(title) {
    hue comes from the title), which is all that shows when there's no
    poster or it can't load (offline).
    `item` is anything with a title, kind and poster (an item or a tile). */
-function Poster({ item, size = 48, ratio = 1.45, radius = 14 }) {
+function Poster({ item, size = 48, ratio = 1.5, radius = 8 }) {
   const hue = useMemo(() => titleHue(item.title), [item.title]);
   const [failed, setFailed] = useState("");
   // A TMDB poster, else a cover by URL (a card from AniList).
@@ -1230,7 +1226,7 @@ function KindChip({ kind, anime }) {
   const c = anime ? "var(--anime)" : kind === "tv" ? "var(--tv)" : "var(--movie)";
   const label = anime ? (kind === "movie" ? "Anime Movie" : "Anime") : KINDS.find((k) => k.v === kind)?.l;
   return (
-    <span style={{ fontSize: 12, fontWeight: 500, padding: "2px 9px", borderRadius: 999, color: c, background: `color-mix(in oklab, ${c} 13%, transparent)`, whiteSpace: "nowrap" }}>
+    <span style={{ fontSize: 11.5, fontWeight: 500, padding: "2px 9px", borderRadius: 999, color: c, background: `color-mix(in oklab, ${c} 13%, transparent)`, whiteSpace: "nowrap" }}>
       {label}
     </span>
   );
@@ -1261,7 +1257,7 @@ function EmptyState({ meta, filter, onAdd }) {
         <Icon size={26} />
       </span>
       <div style={{ fontSize: 16, fontWeight: 500 }}>No {what} here yet</div>
-      <div style={{ fontSize: 13.5, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 16px", maxWidth: 300 }}>{meta.empty}</div>
+      <div style={{ fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 16px", maxWidth: 300 }}>{meta.empty}</div>
       <button type="button" onClick={onAdd} style={accentBtn()}>Add a title</button>
     </Card>
   );
@@ -1283,7 +1279,7 @@ function ItemSheet({ item, isNew: isNewProp, tmdbKey, onSave, onDelete, onClose 
     setSearching(false);
   };
   const unlink = () => setDraft((d) => ({ ...d, tmdbId: null, poster: "", year: "" }));
-  const hint = { fontSize: 12.5, color: "var(--ink-faint)", marginTop: 8, lineHeight: 1.4 };
+  const hint = { fontSize: 12, color: "var(--ink-faint)", marginTop: 8, lineHeight: 1.4 };
   const canSave = draft.title.trim().length > 0;
   const save = (e) => {
     e.preventDefault();
@@ -1304,7 +1300,7 @@ function ItemSheet({ item, isNew: isNewProp, tmdbKey, onSave, onDelete, onClose 
           {!searching && draft.tmdbId && (
             <div className="tvt-pop" style={{ ...hint, display: "flex", gap: 8 }}>
               <span>From TMDB{draft.year && ` · ${draft.year}`}</span>
-              <button type="button" onClick={unlink} style={{ background: "none", border: "none", padding: 0, color: "var(--ink-dim)", fontSize: 12.5, textDecoration: "underline", textUnderlineOffset: 3, cursor: "pointer" }}>Unlink</button>
+              <button type="button" onClick={unlink} style={{ background: "none", border: "none", padding: 0, color: "var(--ink-dim)", fontSize: 12, textDecoration: "underline", textUnderlineOffset: 3, cursor: "pointer" }}>Unlink</button>
             </div>
           )}
           {!tmdbKey && isNew && <div style={hint}>Add a TMDB key in Settings to search titles and get posters.</div>}
@@ -1420,7 +1416,7 @@ function RatingInput({ value, onChange }) {
             <span key={n} style={{ display: "flex", justifyContent: "center", color: on ? "var(--star)" : "var(--ink-faint)" }}>
               <span key={on ? `on${shown}` : "off"} className={on && preview == null ? "tvt-check-pop" : undefined}
                 style={{ display: "inline-flex", animationDelay: `${(n - 1) * 40}ms`, animationFillMode: "backwards", opacity: on ? 1 : 0.45 }}>
-                <StarIcon size={42} filled={lit} half={half} />
+                <StarIcon size={34} filled={lit} half={half} />
               </span>
             </span>
           );
@@ -1429,11 +1425,11 @@ function RatingInput({ value, onChange }) {
       <div style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 36, marginTop: 8 }}>
         {shown ? (
           <span style={{ flex: 1, display: "flex", alignItems: "baseline", gap: 6 }}>
-            <span key={shown} className="mono tvt-pop" style={{ fontSize: 20, fontWeight: 600 }}>{fmtRating(shown)}</span>
-            <span style={{ fontSize: 13.5, color: "var(--ink-dim)" }}>out of 5</span>
+            <span key={shown} className="mono tvt-pop" style={{ fontSize: 17, fontWeight: 600 }}>{fmtRating(shown)}</span>
+            <span style={{ fontSize: 13, color: "var(--ink-dim)" }}>out of 5</span>
           </span>
         ) : (
-          <span style={{ flex: 1, fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.4 }}>Tap or slide to rate. A star's left side gives a half.</span>
+          <span style={{ flex: 1, fontSize: 12.5, color: "var(--ink-dim)", lineHeight: 1.4 }}>Tap or slide to rate. A star's left side gives a half.</span>
         )}
         {value > 0 && <button type="button" onClick={() => onChange(0)} style={{ ...ghostBtn(), padding: "7px 14px", borderRadius: 999 }}>Clear</button>}
       </div>
@@ -1469,7 +1465,7 @@ function SettingsSheet({ theme, setTheme, tmdbKey, keyText, setKeyText, region, 
   const signedIn = !!session;
   // Fixed at open, so signing in doesn't fold the result away.
   const [accountOpen] = useState(!signedIn);
-  const note = { fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.5, marginBottom: 10 };
+  const note = { fontSize: 12.5, color: "var(--ink-dim)", lineHeight: 1.5, marginBottom: 10 };
 
   const testKey = () => {
     setTesting(true);
@@ -1550,8 +1546,8 @@ function SettingsSheet({ theme, setTheme, tmdbKey, keyText, setKeyText, region, 
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <Avatar src={avatar} name={username} email={email} size={44} />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 15, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{username || "No username yet"}</div>
-              <div style={{ fontSize: 12.5, color: "var(--ink-dim)", marginTop: 2 }}>{avatar ? "Profile picture set" : "No profile picture"}</div>
+              <div style={{ fontSize: 14, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{username || "No username yet"}</div>
+              <div style={{ fontSize: 12, color: "var(--ink-dim)", marginTop: 2 }}>{avatar ? "Profile picture set" : "No profile picture"}</div>
             </div>
             <button type="button" onClick={onEditProfile} style={ghostBtn()}>Edit</button>
           </div>
@@ -1576,7 +1572,7 @@ function SettingsSheet({ theme, setTheme, tmdbKey, keyText, setKeyText, region, 
               autoComplete="off" autoCapitalize="off" spellCheck={false} style={{ ...fieldStyle(), flex: 1, minWidth: 0 }} />
             <button type="button" onClick={testKey} disabled={!tmdbKey || testing} style={{ ...ghostBtn(), opacity: tmdbKey ? 1 : 0.4 }}>{testing ? "Testing…" : "Test"}</button>
           </div>
-          {keyText && !tmdbKey && <div style={{ fontSize: 13, color: "var(--danger)", marginTop: 8, lineHeight: 1.4 }}>That isn't a whole key yet. An API key is 32 characters, 0–9 and a–f; the longer read access token starts with eyJ.</div>}
+          {keyText && !tmdbKey && <div style={{ fontSize: 12.5, color: "var(--danger)", marginTop: 8, lineHeight: 1.4 }}>That isn't a whole key yet. An API key is 32 characters, 0–9 and a–f; the longer read access token starts with eyJ.</div>}
         </SettingsGroup>
         <SettingsGroup id="region" icon={<PlayIcon size={18} />} tint="var(--star)" title="Where to Watch" summary={regionName(region)}>
           <div style={note}>
@@ -1613,7 +1609,7 @@ function SettingsSheet({ theme, setTheme, tmdbKey, keyText, setKeyText, region, 
             <button type="button" onClick={onImportCsv} style={ghostBtn()}>Import CSV</button>
             <input ref={fileRef} type="file" accept="application/json,.json" onChange={importJson} hidden />
           </div>
-          <div style={{ ...note, fontSize: 12.5, color: "var(--ink-faint)", margin: "8px 0 0" }}>
+          <div style={{ ...note, fontSize: 12, color: "var(--ink-faint)", margin: "8px 0 0" }}>
             Import CSV merges ratings, library, watched, list and episode-history exports, such as another tracker's, into your list.
           </div>
         </SettingsGroup>
@@ -1643,8 +1639,8 @@ function SettingsSheet({ theme, setTheme, tmdbKey, keyText, setKeyText, region, 
 
       <div style={{ textAlign: "center", marginTop: 22 }}>
         <img src="icon.svg" alt="" width="36" height="36" style={{ display: "block", margin: "0 auto 8px", borderRadius: 9 }} />
-        <div className="tvt-wordmark" style={{ fontSize: 15 }}>{APP_NAME}</div>
-        <div className="mono" style={{ fontSize: 11.5, color: "var(--ink-faint)", marginTop: 3 }}>v{APP_VERSION} · {plural(items.length, "title")}</div>
+        <div className="tvt-wordmark" style={{ fontSize: 14 }}>{APP_NAME}</div>
+        <div className="mono" style={{ fontSize: 11, color: "var(--ink-faint)", marginTop: 3 }}>v{APP_VERSION} · {plural(items.length, "title")}</div>
         <div style={{ marginTop: 12 }}><MakerTag /></div>
       </div>
       {/* TMDB's terms ask apps using its API to say this where it can be seen. */}
@@ -1729,24 +1725,24 @@ function Credits() {
   );
   const rule = { borderTop: "1px solid var(--line-soft)", paddingTop: 10, marginTop: 10 };
   return (
-    <div style={{ fontSize: 13, lineHeight: 1.45 }}>
+    <div style={{ fontSize: 12.5, lineHeight: 1.45 }}>
       {CREDITS.map((c, i) => (
         <div key={c.name} style={i ? rule : undefined}>
-          <div style={{ fontSize: 15, fontWeight: 500 }}>{link(c.name, c.href, { color: "var(--ink)" })}</div>
+          <div style={{ fontSize: 14, fontWeight: 500 }}>{link(c.name, c.href, { color: "var(--ink)" })}</div>
           <div style={{ color: "var(--ink-dim)", marginTop: 2 }}>{c.what}</div>
-          {c.terms && <div style={{ color: "var(--ink-faint)", fontSize: 12.5, marginTop: 4 }}>{c.terms}</div>}
-          {c.links && <div style={{ display: "flex", gap: 14, fontSize: 12.5, marginTop: 4 }}>{c.links.map(([l, h]) => link(l, h))}</div>}
+          {c.terms && <div style={{ color: "var(--ink-faint)", fontSize: 12, marginTop: 4 }}>{c.terms}</div>}
+          {c.links && <div style={{ display: "flex", gap: 14, fontSize: 12, marginTop: 4 }}>{c.links.map(([l, h]) => link(l, h))}</div>}
         </div>
       ))}
       <div style={rule}>
-        <div style={{ fontSize: 15, fontWeight: 500 }}>Open source</div>
+        <div style={{ fontSize: 14, fontWeight: 500 }}>Open source</div>
         {OPEN_SOURCE.map(([name, licence, href]) => (
           <div key={name} style={{ display: "flex", gap: 10, alignItems: "baseline", marginTop: 4 }}>
             <span style={{ flex: 1, minWidth: 0 }}>{link(name, href, { color: "var(--ink-dim)" })}</span>
-            <span style={{ fontSize: 12, color: "var(--ink-faint)", flexShrink: 0 }}>{licence}</span>
+            <span style={{ fontSize: 11.5, color: "var(--ink-faint)", flexShrink: 0 }}>{licence}</span>
           </div>
         ))}
-        <div style={{ color: "var(--ink-faint)", fontSize: 12.5, marginTop: 6 }}>Icons are drawn for {APP_NAME}.</div>
+        <div style={{ color: "var(--ink-faint)", fontSize: 12, marginTop: 6 }}>Icons are drawn for {APP_NAME}.</div>
       </div>
     </div>
   );
@@ -1774,8 +1770,8 @@ function SettingsGroup({ id, icon, tint, title, summary, defaultOpen = false, ch
         background: "none", border: "none", textAlign: "left", color: "inherit", font: "inherit", cursor: "pointer",
       }}>
         <span aria-hidden className="tvt-settings-icon" style={{ "--tint": tint }}>{icon}</span>
-        <span style={{ flex: 1, minWidth: 0, fontSize: 15.5, fontWeight: 500, letterSpacing: "-0.01em" }}>{title}</span>
-        {summary && <span style={{ fontSize: 13.5, color: "var(--ink-faint)", maxWidth: "45%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{summary}</span>}
+        <span style={{ flex: 1, minWidth: 0, fontSize: 14.5, fontWeight: 500, letterSpacing: "-0.01em" }}>{title}</span>
+        {summary && <span style={{ fontSize: 13, color: "var(--ink-faint)", maxWidth: "45%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{summary}</span>}
         <span aria-hidden style={{ display: "inline-flex", color: "var(--ink-faint)", opacity: 0.7, transform: open ? "rotate(180deg)" : "none", transition: "transform 0.3s var(--ease-snappy)" }}>
           <ChevronIcon dir="down" size={13} />
         </span>
@@ -1795,12 +1791,13 @@ function Taskbar({ tab, onTab, counts }) {
     <nav aria-label="Main" className="tvt-tabbar">
       <div className="tvt-dock" style={{ maxWidth: 440, margin: "0 auto", padding: "0 var(--pad-r) 12px var(--pad-l)", pointerEvents: "auto" }}>
         <div role="tablist" style={{
-          height: 62, borderRadius: 999, padding: 5,
-          background: "var(--float)", boxShadow: "var(--shadow-float)",
+          height: 56, borderRadius: 18, padding: 5,
+          background: "var(--float)", border: "1px solid var(--glass-edge)", boxShadow: "var(--shadow-float)",
+          WebkitBackdropFilter: "blur(22px) saturate(180%)", backdropFilter: "blur(22px) saturate(180%)",
           display: "grid", gridTemplateColumns: `repeat(${n}, 1fr)`,
           position: "relative", isolation: "isolate",
         }}>
-          {/* One ink pill that glides to the open tab: each column is
+          {/* One soft pill that glides to the open tab: each column is
               (100% − padding) / n wide, so moving by its own width lands it
               on the next one. */}
           {activeIndex >= 0 && (
@@ -1808,7 +1805,7 @@ function Taskbar({ tab, onTab, counts }) {
               position: "absolute", top: 5, bottom: 5, left: 5, zIndex: -1,
               width: `calc((100% - 10px) / ${n})`,
               transform: `translateX(${activeIndex * 100}%)`,
-              borderRadius: 999, background: "var(--btn)",
+              borderRadius: 13, background: "color-mix(in oklab, var(--ink) 8%, transparent)",
             }} />
           )}
           {TABS.map((t) => {
@@ -1819,13 +1816,13 @@ function Taskbar({ tab, onTab, counts }) {
               <button key={t.v} type="button" role="tab" aria-selected={active} onClick={() => onTab(t.v)} style={{
                 display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2,
                 padding: 0, border: "none", borderRadius: 999, background: "transparent",
-                color: active ? "var(--btn-ink)" : "var(--ink-dim)", cursor: "pointer", position: "relative",
+                color: active ? "var(--ink)" : "var(--ink-faint)", cursor: "pointer", position: "relative",
                 transition: "color 0.18s, var(--press)",
               }}>
                 {/* Keyed by state, so the icon squashes and springs back
                     each time its tab is picked. */}
-                <span key={active ? "on" : "off"} className={active ? "tvt-tab-pop" : undefined} style={{ display: "inline-flex" }}><Icon size={21} /></span>
-                <span style={{ fontSize: 11.5, fontWeight: 500 }}>{t.l}</span>
+                <span key={active ? "on" : "off"} className={active ? "tvt-tab-pop" : undefined} style={{ display: "inline-flex" }}><Icon size={20} /></span>
+                <span style={{ fontSize: 10.5, fontWeight: active ? 600 : 500 }}>{t.l}</span>
                 {count > 0 && !active && (
                   // Keyed by the count, so it pops when a title moves here.
                   <span key={count} className="mono tvt-pop" style={{

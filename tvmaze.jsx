@@ -220,21 +220,21 @@ function AirSection({ m, mine, hide, item }) {
   return (
     <DetailSection title="Schedule">
       {rows.length > 0 && (
-        <div style={{ background: "var(--bg-2)", borderRadius: 20, padding: "2px 14px" }}>
+        <div style={{ background: "var(--bg-2)", borderRadius: 12, padding: "2px 14px" }}>
           {rows.map((r, i) => (
             <div key={r.k} className="tvt-pop" style={{ display: "block", padding: "11px 0", borderTop: i ? "1px solid var(--line-soft)" : "none" }}>
               <div className="label" style={{ color: r.accent ? "var(--accent)" : undefined }}>{r.label}</div>
               <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 3, minWidth: 0 }}>
-                <span className="mono" style={{ fontSize: 14, fontWeight: 600, flexShrink: 0 }}>{epLabel(r.ep)}</span>
-                {r.ep.name && !veiled(r.ep) && <span style={{ fontSize: 15, fontWeight: 500, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.ep.name}</span>}
+                <span className="mono" style={{ fontSize: 13.5, fontWeight: 600, flexShrink: 0 }}>{epLabel(r.ep)}</span>
+                {r.ep.name && !veiled(r.ep) && <span style={{ fontSize: 14, fontWeight: 500, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.ep.name}</span>}
               </div>
-              {r.sub && <div style={{ fontSize: 12.5, color: "var(--ink-dim)", marginTop: 2 }}>{r.sub}</div>}
-              {r.summary && !veiled(r.ep) && <div className="tvt-clamp-2" style={{ fontSize: 13.5, color: "var(--ink-dim)", lineHeight: 1.4, marginTop: 6 }}>{r.summary}</div>}
+              {r.sub && <div style={{ fontSize: 12, color: "var(--ink-dim)", marginTop: 2 }}>{r.sub}</div>}
+              {r.summary && !veiled(r.ep) && <div className="tvt-clamp-2" style={{ fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.4, marginTop: 6 }}>{r.summary}</div>}
             </div>
           ))}
         </div>
       )}
-      {line && <div style={{ fontSize: 13, color: "var(--ink-faint)", marginTop: rows.length ? 8 : 0 }}>{line}</div>}
+      {line && <div style={{ fontSize: 12.5, color: "var(--ink-faint)", marginTop: rows.length ? 8 : 0 }}>{line}</div>}
     </DetailSection>
   );
 }

@@ -612,7 +612,7 @@ function SignInForm({ count, onBackup }) {
             autoComplete={mode === "in" ? "current-password" : "new-password"} required style={fieldStyle()} />
         )}
       </div>
-      {error && <div role="alert" className="tvt-pop" style={{ fontSize: 13, color: "var(--danger)", marginTop: 8, lineHeight: 1.4 }}>{error}</div>}
+      {error && <div role="alert" className="tvt-pop" style={{ fontSize: 12.5, color: "var(--danger)", marginTop: 8, lineHeight: 1.4 }}>{error}</div>}
       <button type="submit" disabled={busy} style={{ ...accentBtn(), width: "100%", marginTop: 12, opacity: busy ? 0.6 : 1 }}>{busy ? "One moment…" : label}</button>
       <div style={{ display: "flex", justifyContent: "center", gap: 6, marginTop: 6 }}>
         {mode === "in" && <button type="button" className="tvt-link" onClick={() => go("reset")}>Forgot password?</button>}
@@ -645,15 +645,15 @@ function AccountSection({ session, sync, avatar, username, count, onBackup }) {
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
         <Avatar src={avatar} name={username} email={session.user.email} size={44} />
         <div style={{ minWidth: 0 }}>
-          <div style={{ ...line, fontSize: 15, fontWeight: 500 }}>{username || session.user.email}</div>
-          {username && <div style={{ ...line, fontSize: 13, color: "var(--ink-dim)" }}>{session.user.email}</div>}
+          <div style={{ ...line, fontSize: 14, fontWeight: 500 }}>{username || session.user.email}</div>
+          {username && <div style={{ ...line, fontSize: 12.5, color: "var(--ink-dim)" }}>{session.user.email}</div>}
         </div>
       </div>
       <div aria-live="polite" className="tvt-inset" style={{ marginTop: 12 }}>
-        <div style={{ fontSize: 15, fontWeight: 500 }}>{plural(status.count, "title")} saved online</div>
-        <div style={{ fontSize: 13, color: failed ? "var(--danger)" : "var(--ink-dim)", marginTop: 2, lineHeight: 1.4 }}>{syncLabel(status)}</div>
+        <div style={{ fontSize: 14, fontWeight: 500 }}>{plural(status.count, "title")} saved online</div>
+        <div style={{ fontSize: 12.5, color: failed ? "var(--danger)" : "var(--ink-dim)", marginTop: 2, lineHeight: 1.4 }}>{syncLabel(status)}</div>
         {status.refused > 0 && (
-          <div style={{ fontSize: 13, color: "var(--danger)", marginTop: 4, lineHeight: 1.4 }}>
+          <div style={{ fontSize: 12.5, color: "var(--danger)", marginTop: 4, lineHeight: 1.4 }}>
             {plural(status.refused, "title")} couldn't be saved online. {status.refused === 1 ? "It's" : "They're"} still on this device.
           </div>
         )}

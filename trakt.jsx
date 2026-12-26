@@ -214,11 +214,11 @@ function TraktSection({ s }) {
   ].filter(Boolean);
   return (
     <DetailSection title="On Trakt">
-      <div style={{ background: "var(--bg-2)", borderRadius: 20, overflow: "hidden" }}>
+      <div style={{ background: "var(--bg-2)", borderRadius: 12, overflow: "hidden" }}>
         <InfoStrip cells={cells} flat />
       </div>
       <a href={`https://trakt.tv/${s.type}s/${encodeURIComponent(s.slug)}`} target="_blank" rel="noopener noreferrer"
-        style={{ display: "inline-block", marginTop: 10, color: "var(--accent)", textDecoration: "none", fontSize: 13.5, fontWeight: 500 }}>Open on Trakt</a>
+        style={{ display: "inline-block", marginTop: 10, color: "var(--accent)", textDecoration: "none", fontSize: 13, fontWeight: 500 }}>Open on Trakt</a>
     </DetailSection>
   );
 }
@@ -293,8 +293,8 @@ function TraktSettings({ getItems, onImport }) {
   const [busy, setBusy] = useStateK("");
   const liveRef = useRefK(true);
   useEffectK(() => () => { liveRef.current = false; }, []);
-  const note = { fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.5, marginBottom: 10 };
-  const small = { ...note, fontSize: 12.5, color: "var(--ink-faint)" };
+  const note = { fontSize: 12.5, color: "var(--ink-dim)", lineHeight: 1.5, marginBottom: 10 };
+  const small = { ...note, fontSize: 12, color: "var(--ink-faint)" };
   const connected = !!conf.token?.access;
 
   // Cancel (or closing Settings) stops the wait for this code.
@@ -359,15 +359,15 @@ function TraktSettings({ getItems, onImport }) {
       </div>
 
       {code ? (
-        <div className="tvt-pop" style={{ background: "var(--bg-3)", borderRadius: 18, padding: "12px 14px", textAlign: "center", marginTop: 4 }}>
-          <div style={{ fontSize: 13, color: "var(--ink-dim)" }}>Go to Trakt and enter</div>
-          <div className="mono" style={{ fontSize: 22, fontWeight: 600, letterSpacing: "0.12em", margin: "6px 0 10px" }}>{code.user_code}</div>
+        <div className="tvt-pop" style={{ background: "var(--bg-3)", borderRadius: 12, padding: "12px 14px", textAlign: "center", marginTop: 4 }}>
+          <div style={{ fontSize: 12.5, color: "var(--ink-dim)" }}>Go to Trakt and enter</div>
+          <div className="mono" style={{ fontSize: 18, fontWeight: 600, letterSpacing: "0.12em", margin: "6px 0 10px" }}>{code.user_code}</div>
           <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
             <a href={code.verification_url || "https://trakt.tv/activate"} target="_blank" rel="noopener noreferrer" style={{ ...accentBtn(), textDecoration: "none" }}>Open Trakt</a>
             <button type="button" onClick={copyCode} style={ghostBtn()}>Copy Code</button>
             <button type="button" onClick={() => setCode(null)} style={ghostBtn()}>Cancel</button>
           </div>
-          <div style={{ fontSize: 12, color: "var(--ink-faint)", marginTop: 8 }}>Waiting for you to approve it…</div>
+          <div style={{ fontSize: 11.5, color: "var(--ink-faint)", marginTop: 8 }}>Waiting for you to approve it…</div>
         </div>
       ) : connected ? (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 4 }}>

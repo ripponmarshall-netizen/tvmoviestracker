@@ -11,26 +11,28 @@
   font-display: swap;
 }
 
-/* The design in one paragraph: the Night Shift Calculator's system (white
-   cards on warm paper, big light titles, round-ended buttons, a floating
-   tab bar with the open tab in ink) in Nostalgiaa's own light, a sunset.
-   Buttons and selections are ink. The sunset (--accent for text, --sunset
-   for fills) is only for where you are: the next episode, how far along.
-   Shows are blue, movies plum, anime rose, stars amber, everywhere. The
-   dark theme is the same design with the lights down, not an inversion.
-   Text colours are 4.5:1 or better on every surface they're used on. */
+/* The design in one paragraph: quiet, so the artwork is the colour on the
+   screen. One neutral page, cards a shade off it with a hairline edge,
+   lists as plain rows split by hairlines, small type with weight (not size)
+   to rank it, and tight corners. Buttons and selections are ink. The
+   sunset (--accent for text, --sunset for fills) is only for where you are:
+   the next episode, how far along. Shows are blue, movies plum, anime rose,
+   stars amber, everywhere. The dark theme is the same design with the lights
+   down, not an inversion. Text colours are 4.5:1 or better on every surface
+   they're used on, and only chart ticks and
+   tab names are under 11px. */
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #121214;
-  --bg-1: #1d1d20;
-  --bg-2: #262629;
-  --bg-3: #333338;
-  --line: #3d3d43;
-  --line-soft: #2c2c30;
-  --ink: #f5f3f0;
-  --ink-dim: #bbb9be;
-  --ink-faint: #a09ea5;
+  --bg: #0b0b0d;
+  --bg-1: #151518;
+  --bg-2: #1e1e22;
+  --bg-3: #2a2a2f;
+  --line: #35353b;
+  --line-soft: #232327;
+  --ink: #f4f3f1;
+  --ink-dim: #b3b1b7;
+  --ink-faint: #98969d;
   /* The sunset: text and small icons, what sits on a solid patch of it,
      and the gradient that fills progress bars. */
   --accent: #ffb08a;
@@ -52,27 +54,25 @@
   --star: #f3c061;
   --ok: #a0d494;
   /* Pastel surfaces, for a card that means something. */
-  --tone-sun: #3d2a20;
-  --tone-sky: #24314a;
-  --tone-plum: #382a47;
-  --tone-sage: #2d3725;
-  --tone-cream: #3a3121;
-  --tone-rose: #43272f;
-  --fill: #2a2a2e;
-  /* A segmented control's track, and its field on a page. */
-  --seg: #1d1d20;
-  --field: #1d1d20;
-  --card-edge: transparent;
+  --tone-sun: #221913;
+  --tone-sky: #171d28;
+  --tone-plum: #1f1927;
+  --tone-sage: #1a1f17;
+  --tone-cream: #211c13;
+  --tone-rose: #25181c;
+  --fill: #232327;
+  /* A segmented control's track and pill, and a text field on a page. */
+  --seg: #1a1a1d;
+  --field: #1a1a1d;
+  --seg-pill: #303035;
+  --seg-shadow: none;
+  --card-edge: rgba(255, 255, 255, 0.055);
   --glass-edge: rgba(255, 255, 255, 0.08);
   --shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.8);
   --shadow-float: 0 12px 32px -12px rgba(0, 0, 0, 0.7);
   /* Floating over the page: the tab bar, toasts. */
-  --float: #2f2f34;
-  --surface-translucent: rgba(29, 29, 32, 0.86);
-  /* The colour that washes the page behind the cards. */
-  --wash-1: rgba(236, 122, 78, 0.24);
-  --wash-2: rgba(214, 88, 140, 0.2);
-  --wash-3: rgba(128, 104, 214, 0.26);
+  --float: rgba(26, 26, 29, 0.82);
+  --surface-translucent: rgba(21, 21, 24, 0.86);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   /* Motion: damped springs. Each curve is a mass on a spring released from
@@ -266,15 +266,15 @@
 
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #e9e7e0;
+  --bg: #f7f6f4;
   --bg-1: #ffffff;
-  --bg-2: #f4f3f1;
-  --bg-3: #e6e3de;
-  --line: #d8d4ce;
-  --line-soft: #ece9e4;
-  --ink: #1b1b1d;
-  --ink-dim: #525157;
-  --ink-faint: #5f5e64;
+  --bg-2: #f3f2ef;
+  --bg-3: #e8e6e2;
+  --line: #dcd9d4;
+  --line-soft: #ebe9e5;
+  --ink: #161618;
+  --ink-dim: #56555b;
+  --ink-faint: #66656b;
   --accent: #a83c14;
   --accent-ink: #ffffff;
   --sunset: linear-gradient(90deg, #ff9f45, #f8643f 55%, #dd4279);
@@ -290,23 +290,23 @@
   --danger-ink: #ffffff;
   --star: #b06a00;
   --ok: #2f6a3b;
-  --tone-sun: #fbe6d8;
-  --tone-sky: #d9e4f7;
-  --tone-plum: #ecdff5;
-  --tone-sage: #e2ebd0;
-  --tone-cream: #f7eed8;
-  --tone-rose: #f9e0e4;
-  --fill: #f1efeb;
-  --seg: #ffffff;
+  --tone-sun: #fdf4ed;
+  --tone-sky: #eef3fb;
+  --tone-plum: #f5effa;
+  --tone-sage: #f0f4e8;
+  --tone-cream: #faf5e8;
+  --tone-rose: #fbeff1;
+  --fill: #efedea;
+  --seg: #eceae6;
   --field: #ffffff;
+  --seg-pill: #ffffff;
+  --seg-shadow: 0 1px 3px rgba(22, 22, 24, 0.12), 0 0 0 0.5px rgba(22, 22, 24, 0.05);
   --glass-edge: rgba(27, 27, 29, 0.06);
   --shadow: 0 24px 60px -28px rgba(60, 40, 30, 0.4);
   --shadow-float: 0 12px 32px -14px rgba(60, 40, 30, 0.35);
-  --float: #ffffff;
+  --float: rgba(255, 255, 255, 0.84);
   --surface-translucent: rgba(255, 255, 255, 0.88);
-  --wash-1: rgba(246, 158, 104, 0.4);
-  --wash-2: rgba(224, 128, 150, 0.22);
-  --wash-3: rgba(168, 146, 240, 0.32);
+  --card-edge: rgba(22, 22, 24, 0.065);
 }
 /* On a sheet the controls sit on white (or its dark), so they're filled. */
 .tvt-modal {
@@ -346,21 +346,6 @@ body {
     background 0.18s ease,
     color 0.18s ease;
 }
-/* The sunset behind the page: soft washes in from the right edge above the
-   middle and the left edge below it. The top stays plain, so the header can
-   be solid. Its own fixed layer, so scrolling never repaints it. */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(230px 200px at calc(100% + 20px) 30%, var(--wash-2), transparent),
-    radial-gradient(320px 340px at calc(100% + 30px) 46%, var(--wash-1), transparent),
-    radial-gradient(300px 310px at -40px 80%, var(--wash-3), transparent),
-    radial-gradient(240px 220px at -30px 95%, var(--wash-2), transparent);
-}
 input,
 select,
 textarea,
@@ -377,21 +362,21 @@ button {
   letter-spacing: -0.01em;
 }
 .label {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   color: var(--ink-dim);
 }
-/* A screen's title: big and light. */
+/* A screen's title. */
 .tvt-title {
   margin: 0;
-  font-size: clamp(28px, 8.7vw, 36px);
-  font-weight: 450;
-  line-height: 1.1;
-  letter-spacing: -0.035em;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.028em;
 }
 /* A line of help over a control. */
 .tvt-note {
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 1.5;
   color: var(--ink-dim);
   margin-bottom: 12px;
@@ -400,12 +385,12 @@ button {
 .tvt-tone {
   --fill: color-mix(in oklab, var(--ink) 9%, transparent);
   padding: 16px;
-  border-radius: 26px;
+  border-radius: 16px;
 }
 /* A quiet box inside a card or sheet. */
 .tvt-inset {
   padding: 12px 14px;
-  border-radius: 18px;
+  border-radius: 12px;
   background: var(--bg-3);
 }
 /* A button that reads as a link. */
@@ -413,7 +398,7 @@ button {
   border: none;
   background: none;
   padding: 12px 10px;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 500;
   color: var(--accent);
   cursor: pointer;
@@ -460,7 +445,7 @@ button:focus-visible {
 }
 .tvt-brand svg {
   display: block;
-  border-radius: 20px;
+  border-radius: 12px;
 }
 /* The name: held back until Figtree has loaded, so it never shows in a
    fallback face first. */
@@ -478,7 +463,7 @@ button:focus-visible {
 }
 .tvt-splash-sub {
   min-height: 18px;
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--ink-dim);
   text-align: center;
 }
@@ -643,7 +628,7 @@ button:focus-visible {
   width: 100%;
   background: var(--bg-1);
   border: 1px solid var(--card-edge);
-  border-radius: 28px;
+  border-radius: 20px;
   padding: 20px;
   outline: none;
   box-shadow: var(--shadow);
@@ -659,7 +644,7 @@ button:focus-visible {
 }
 /* Rounder than a dialog, like an iOS sheet. */
 .tvt-modal.tvt-sheet {
-  border-radius: 34px;
+  border-radius: 24px;
   animation:
     tvtSheetIn 0.62s var(--ease-soft),
     tvtSheetFade 0.2s ease-out;
@@ -834,12 +819,6 @@ button:focus-visible {
   align-items: center;
   gap: 10px;
 }
-/* Grids of stat tiles: two across on a phone, four on an iPad. */
-.tvt-tiles {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
 /* Awards: four across on a phone, eight on an iPad (one row of the eight
    on show). */
 .tvt-awards {
@@ -853,9 +832,6 @@ button:focus-visible {
   aspect-ratio: 16 / 10;
 }
 @media (min-width: 700px) {
-  .tvt-tiles {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
   .tvt-awards {
     grid-template-columns: repeat(8, minmax(0, 1fr));
   }
@@ -1100,8 +1076,8 @@ button[role="tab"]:active {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   align-items: center;
-  height: 68px;
-  border-radius: 24px;
+  height: 58px;
+  border-radius: 14px;
   background: var(--bg-2);
   cursor: pointer;
   touch-action: pan-y;
@@ -1148,7 +1124,7 @@ button[role="tab"]:active {
   max-width: 100%;
   padding: 6px 12px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
   letter-spacing: -0.005em;
   color: var(--ink-dim);
@@ -1168,7 +1144,7 @@ button[role="tab"]:active {
    that start after the icon, as in iOS. */
 .tvt-settings-label {
   margin: 0 6px 8px;
-  font-size: 14.5px;
+  font-size: 13.5px;
   font-weight: 500;
   color: var(--ink-dim);
 }
@@ -1177,7 +1153,7 @@ button[role="tab"]:active {
   --seg: var(--bg-3);
   --fill: var(--bg-3);
   background: var(--bg-2);
-  border-radius: 24px;
+  border-radius: 14px;
   overflow: hidden;
 }
 .tvt-settings-row {
@@ -1187,7 +1163,7 @@ button[role="tab"]:active {
   content: "";
   position: absolute;
   top: 0;
-  left: 64px;
+  left: 56px;
   right: 0;
   height: 1px;
   background: var(--line);
@@ -1195,9 +1171,9 @@ button[role="tab"]:active {
   transform-origin: top;
 }
 .tvt-settings-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 999px;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
@@ -1286,5 +1262,85 @@ button[role="tab"]:active {
   }
   button:not(:disabled):active {
     scale: none;
+  }
+}
+
+/* ----- Rows -----
+   Lists sit straight on the page: a row, a hairline, a row. The hairline
+   starts after the picture (--inset), as in iOS. */
+.tvt-flat {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+}
+.tvt-flat::after {
+  content: "";
+  position: absolute;
+  left: var(--inset, 60px);
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--line);
+  transform: scaleY(0.5);
+  transform-origin: bottom;
+}
+.tvt-row:last-child .tvt-flat::after {
+  display: none;
+}
+/* A line in a card (Recent Activity): the picture, the title and a note. */
+.tvt-line {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 7px 0;
+  min-height: 48px;
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tvt-line-title,
+.tvt-line-sub {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tvt-line-title {
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+.tvt-line-sub {
+  margin-top: 1px;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.tvt-day {
+  padding: 12px 0 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-faint);
+}
+/* Numbers in one card, split by hairlines: two across on a phone, four on
+   an iPad. */
+.tvt-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--line-soft);
+  border: 1px solid var(--card-edge);
+  border-radius: 14px;
+  overflow: hidden;
+}
+@media (min-width: 700px) {
+  .tvt-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
