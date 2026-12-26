@@ -648,21 +648,23 @@ function DateSheet({ title, sub, onPick, onClose }) {
 }
 /* The new history for a season's episodes seen, `eps` as [{ n, date, rt }]:
    "aired" (each on the day it came out), "clear", or a Date (all that day,
-   an episode apart). Only the first viewing's date changes, or goes; later
-   ones stay. Returns [key, minutes] pairs for setWatchTimes. */
+   an episode apart). Only the first viewing's date changes; rewatches keep
+   theirs. A first viewing can't come after a rewatch, so an episode whose
+   rewatch is before the new date is left out, with all its dates as they are.
+   Clearing takes them all. Returns [key, minutes] pairs for setWatchTimes. */
 function seasonDates(item, s, eps, how, rt = 45) {
   const gap = how instanceof Date ? Math.max(4, Math.min(rt || 45, Math.floor(660 / Math.max(1, eps.length)))) : 0;
-  return eps.map((x, i) => {
+  return eps.flatMap((x, i) => {
     const key = watchKey(item, s, x.n);
     const rest = watchTimes(key).slice(1);
-    if (how === "clear") return [key, []];
+    if (how === "clear") return [[key, []]];
     let at = 0;
     if (how === "aired") {
-      if (!x.date) return [key, watchTimes(key)];
+      if (!x.date) return [];
       const [y, m, d] = x.date.split("-").map(Number);
       at = new Date(y, m - 1, d, 20, 0).getTime() / 60000 + i * 4; // never three within minutes: they'd read as a bulk mark
     } else at = how.getTime() / 60000 + i * gap;
-    return [key, [Math.floor(at), ...rest.filter((r) => r > at)]];
+    return rest.length && rest[0] <= at ? [] : [[key, [Math.floor(at), ...rest]]];
   });
 }
 

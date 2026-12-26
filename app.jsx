@@ -3,7 +3,7 @@
 const { useState, useEffect, useMemo, useRef } = React;
 
 const APP_NAME = "Nostalgiaa";
-const APP_VERSION = "2.3.0";
+const APP_VERSION = "2.3.1";
 // The maker's tag, in the footer of Profile and in Settings → About.
 const MAKER_TAG = "Workflow Coaching and Optimization";
 
@@ -527,7 +527,10 @@ function App() {
     if (!before) return;
     // Back to the episode before it; the first of a season is its episode 0.
     replace(normaliseItem(touch({ ...before, season: s, episode: e - 1, status: before.status === "watched" ? "watching" : before.status })));
-    showToast(`Back to before S${s} · E${e}`, { action: { label: "Undo", onClick: () => replace(touch(before)) } });
+    // Not watched, so the day it was ticked goes from Activity. An episode
+    // with rewatches keeps its dates: that's only moving your place.
+    const log = episodeAgain(before, s, e) ? null : setWatchTimes([[watchKey(before, s, e), []]]);
+    showToast(`Back to before S${s} · E${e}`, { action: { label: "Undo", onClick: () => { if (log) setWatchTimes(log); replace(touch(before)); } } });
   };
   // The "…" on a season: `eps` its episodes, `seen` how many you've watched.
   const seasonMenu = (id, s, eps, seen) => {
@@ -542,9 +545,11 @@ function App() {
       // The counts first, so losing a date never loses a viewing.
       let after = before;
       for (const x of mine) { const n = episodeAgain(before, s, x.n); if (n > epGet(after.epAgain, s, x.n)) after = { ...after, epAgain: epSet(after.epAgain, s, x.n, n) }; }
-      const log = setWatchTimes(seasonDates(before, s, mine, how, d?.rt));
+      const dates = seasonDates(before, s, mine, how, d?.rt);
+      const kept = how instanceof Date ? mine.length - dates.length : 0;
+      const log = setWatchTimes(dates);
       replace(touch(normaliseItem(after)));
-      undoable(before, log, how === "clear" ? `Cleared Season ${s}'s dates` : `Set the dates for Season ${s}`);
+      undoable(before, log, how === "clear" ? `Cleared Season ${s}'s dates` : kept ? `${plural(kept, "episode")} kept ${kept === 1 ? "its" : "their"} dates: rewatched before that day` : `Set the dates for Season ${s}`);
     };
     showMenu({
       title: `Season ${s}`,
