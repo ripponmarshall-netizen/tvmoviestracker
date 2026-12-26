@@ -62,7 +62,7 @@ The import goes through the same merge as a CSV import (below): each show moves 
 
 ### Sign-in and sync (Neon)
 
-Already set up: `cloud.jsx` points at the Neon project *Nostalgiaa (TV Tracker)*, with [`neon/schema.sql`](neon/schema.sql) applied. In the app, **Settings → Account & Sync → New Account**, then an email and a password. The list on the phone is uploaded, and the section says how many titles are saved online. On another device, sign in with the same email and password.
+Already set up: `cloud.jsx` points at the Neon project *Nostalgiaa (TV Tracker)*, with [`neon/schema.sql`](neon/schema.sql) applied. In the app, **Settings → Account & Sync → New Account**, then an email and a password. The list on the phone is uploaded, with every date you've watched something, and the section says how many titles and watch dates are saved online. On another device, sign in with the same email and password.
 
 - **Sign-in** is Neon Auth (email and password; *Forgot password* emails a code). Its session is a cookie from another site, which Safari keeps from **iOS 26.2**; on an older version the app says so and carries on without an account. Sign-in uses a password rather than an emailed link because on iPhone a link opens in Safari, which doesn't share sign-in with the Home Screen app.
 - **The data** goes through Neon's Data API. The two URLs at the top of `cloud.jsx` are public endpoints, not secrets; row-level security lets a signed-in person reach only their own rows, and nobody reaches any without signing in.
@@ -81,7 +81,7 @@ Already set up: `cloud.jsx` points at the Neon project *Nostalgiaa (TV Tracker)*
 | `anilist.jsx` | AniList: the request queue (`anilistQuery`, two at a time, waits out a 429), title facts (`useAnilist`, `AnilistSection`), matching both ways (`findAnilistId`, `tmdbAnimeMatch`, `resolveAnilistToTmdb`), Explore's Anime shelves and search (`useAnimeExplore`, `useAnilistSearch`), and the list import (`fetchAnilistLibrary`, `absToSeasonEp`, `AnilistSettings`). |
 | `trakt.jsx` | Trakt: settings and device sign-in (`traktDeviceCode`, `traktWaitForSignIn`, token refresh), community stats (`useTraktStats`, `TraktSection`), your history as import records (`fetchTraktLibrary`), and the Settings panel (`TraktSettings`). |
 | `tvmaze.jsx` | TVmaze: finding a show (`findTvmazeId`), its next and latest episodes and schedule (cached on the device), episode names (`useTvmaze`), and the title sheet's Schedule section (`AirSection`). |
-| `cloud.jsx` | Neon: sign-in (`cloudAuth`), the Data API (`cloudData`), the merge (`mergeRemote`, `pendingRows`, `needsFullPull`), `useCloudSync`, the profile (`useProfileSync`: TMDB key, username, picture) and the account panel. |
+| `cloud.jsx` | Neon: sign-in (`cloudAuth`), the Data API (`cloudData`), the merge (`mergeRemote`, `pendingRows`, `needsFullPull`), `useCloudSync`, the profile (`useProfileSync`: TMDB key, username, picture, settings), the watch history (`syncWatches`), the dated copies (`CopiesSheet`) and the account panel. |
 | `detail.jsx` | The title sheet (`TitleSheet`): artwork, the facts strip, status tiles, progress (with `EpisodePicker`, the season and episode dropdowns), rating, the poster full screen, more like this. |
 | `episodes.jsx` | A show's episodes: the packed per-episode maps (`epGet`, `epSet`, `cleanEpMap`), how many times things were watched (`episodeAgain`, `movieAgain`, `showAgain`), TMDB's seasons (`loadSeasons`, `useSeasons`), and on the title sheet the times watched, the seasons, one episode's sheet and the ratings chart. |
 | `lists.jsx` | Your own lists (`allLists`, `withList`), the sheets to pick and edit them, and how each list screen is laid out (`useListView`). |
@@ -89,7 +89,7 @@ Already set up: `cloud.jsx` points at the Neon project *Nostalgiaa (TV Tracker)*
 | `profile.jsx` | The Profile screen: the username (`cleanUsername`, `ProfileSheet`), the profile picture (`avatarFromFile`, `AvatarPicker`), `watchStats`, the `BADGES` list, the library rows. |
 | `activity.jsx` | Profile's Activity section: the calendar heatmap and streaks (`activityStats`, which sets aside watches marked in bulk), When You Watch, Coming Up, Your Eras and Your Ratings, and the shared `ColumnChart`. |
 | `recent.jsx` | Profile's Recent Activity (`recentActivity`): the watch history by day, titles logged on another device, and books. |
-| `watchlog.jsx` | The watch history behind Activity: one dated entry per episode or movie, in IndexedDB on the device (`logWatches`, `logWatchStep`, `useWatchLog`). |
+| `watchlog.jsx` | The watch history behind Activity: one dated entry per episode or movie, in IndexedDB on the device (`logWatches`, `logWatchStep`, `useWatchLog`), and how two histories merge (`mergeDates`). |
 | `books.jsx` | Books: Open Library search and lookups (`olSearch`, `useOlWork`, `useBookBackfill`), the Books tab (`BooksView`), the book sheet (`BookSheet`, with `PageSection`), book fields (`bookFields`, `bookStatusPatch`), matching (`findBook`) and the Goodreads and StoryGraph import (`bookRecords`, `planBookImport`, `BookImportSheet`). |
 | `importcsv.jsx` | CSV import: the parser, column matching (`CSV_HEADS`), merging into the library (`planImport`), matching titles on TMDB afterwards, and the import sheet. |
 | `bingers.jsx` | The Bingers import: opening the .zip (`unzipCsv`), its four files as records (`bingersRecords`), and shows TMDB numbers differently (`placeOnTmdb`). |
@@ -98,7 +98,7 @@ Already set up: `cloud.jsx` points at the Neon project *Nostalgiaa (TV Tracker)*
 | `vendor/` | React, ReactDOM, Babel and the Figtree font, at pinned versions. |
 | `sw.js` | Offline support. The app's own files are network-first, so a deploy shows up on the next reload; offline, or on a signal too slow to answer in 4 seconds, the saved copy opens. TMDB posters are cache-first (the latest 600). |
 | `check.js` | CI check: every `.jsx` file compiles, is precached and declares no name another file does. Runs on each push. |
-| `sync.test.js` | CI test of the sync rules: signing in, or either side losing its copy, never empties a list. |
+| `sync.test.js` | CI test of the sync rules: signing in, or either side losing its copy, never empties a list or loses a watch date. |
 | `import.test.js` | CI test of the imports and counts: nothing you have is removed or overwritten, the same file twice changes nothing, rewatches aren't counted twice, and what comes first on Watching. |
 | `screens.test.js` | CI test in Safari's engine at an iPhone 15 Pro's size, over a made-up library: opens each screen, runs a Bingers import, and saves pictures of the branch and of `main` to compare (the run's *screens-after* and *screens-before* artifacts). |
 
@@ -132,7 +132,17 @@ Imports merge: titles already in your library (matched by TMDB id, else by name 
 
 **Recent Files**: each file you import is kept on the device (IndexedDB `tvt-csv`, the last 8, one per file name, never synced) and listed in the import sheet under *Recent Files*. *Read Again* runs it through the current importer without picking it from Files again, as the role you last imported it as. That brings in anything a newer version of the app reads that an older one didn't (TV Time's episode history, say). Titles the file matches that still have no TMDB link or poster are matched on TMDB again, even when nothing else changes: the button then reads *Update N titles*.
 
-Signed in, each title is also a row in `tvt_items`, with the whole item in a `data` column. Devices sync when you sign in, when the app comes back to the foreground or back online, and a moment after each change, and only what changed is sent either way. They merge title by title, and the newer edit wins (the database checks too, so two devices saving at once can't undo each other). A delete is recorded when you make it (`tvt:graves:v1:…`) and leaves a tombstone row (`deleted = true`) so the other devices drop the title too. A title that's missing from a device *without* a recorded delete (its storage was cleared, say) comes back from the account; it's never taken as a delete. Undo and Restore count as fresh edits, so they win over what they replace. The Activity history isn't synced; the backup file carries it.
+Signed in, each title is also a row in `tvt_items`, with the whole item in a `data` column. Devices sync when you sign in, when the app comes back to the foreground or back online, and a moment after each change, and only what changed is sent either way. They merge title by title, and the newer edit wins (the database checks too, so two devices saving at once can't undo each other). A delete is recorded when you make it (`tvt:graves:v1:…`) and leaves a tombstone row (`deleted = true`) so the other devices drop the title too. A title that's missing from a device *without* a recorded delete (its storage was cleared, say) comes back from the account; it's never taken as a delete. Undo and Restore count as fresh edits, so they win over what they replace. 
+
+**Watch dates** are rows in `tvt_watches`, one per episode or movie, and sync by adding: every date on any device is kept, on all of them. A date goes only when you take it off yourself (or clear *Watch dates*), which is remembered with when, so an old copy on another device can't bring it back. The database does the merging as well (`tvt_merge_dates`, in a trigger), so saving a shorter history can't shrink the one online, and an empty device sends nothing and is filled.
+
+**Dated copies.** A sync also copies mistakes, so once a day while you use the app the database copies the whole account into `tvt_copies` (titles, watch dates, settings): every copy for a week, then one a week for five weeks and one a month for a year, about 25 at most. **Settings → Account & Sync → Online Copies** lists them, makes one on demand, and goes back to one: *Add Back What's Missing* only adds, *Go Back to This Copy* makes everything as it was then, after saving how it is now. The database refuses to change a copy, or delete one in its first week.
+
+| Saved in Neon | On the device only |
+| --- | --- |
+| Shows, movies and books: status, progress, star ratings (episodes too), rewatch counts, notes, your lists, dates added and last watched | Sign-ins for Trakt, and the AniList name |
+| Every date you watched an episode or movie | Light or dark, and how you left lists sorted or folded |
+| Username, picture, TMDB key, where you watch, spoilers | The last 8 files you imported, and anything that can be fetched again |
 
 ```js
 {
@@ -174,7 +184,7 @@ It merges like a CSV: matched by TMDB id, else name and year; progress and statu
 
 ### Activity (Profile)
 
-A title only keeps when you last watched it, so Activity has its own history (`watchlog.jsx`): one entry per episode or movie with when you watched it, kept on this device (IndexedDB `tvt-log`) and not synced. It fills from a CSV whose date column says when you watched (`watched_at`, `last_watched_at`, *Watched Date* and the like; an *added* or *rated* date doesn't count), such as TV Time's `watches.csv` or a Letterboxd diary, and from episodes you tick and movies you mark watched in the app. A date already logged isn't added again, so reading a file twice doesn't double it. Bulk moves from a section's ••• menu and *I'm Caught Up* aren't logged.
+A title only keeps when you last watched it, so Activity has its own history (`watchlog.jsx`): one entry per episode or movie with when you watched it, kept on the device (IndexedDB `tvt-log`) and, signed in, in your account (above). It fills from a CSV whose date column says when you watched (`watched_at`, `last_watched_at`, *Watched Date* and the like; an *added* or *rated* date doesn't count), such as TV Time's `watches.csv` or a Letterboxd diary, and from episodes you tick and movies you mark watched in the app. A date already logged isn't added again, so reading a file twice doesn't double it. Bulk moves from a section's ••• menu and *I'm Caught Up* aren't logged.
 
 - **Calendar**: a heatmap of the last 26 weeks (‹ › for earlier), one cell a day, shaded by quartile of your busy days; tap a day for what you watched. Under it your busiest day, and above it your current and longest streaks.
 - **When You Watch**: by day of the week or hour of the day.
@@ -199,7 +209,7 @@ A show in Watching still at S1 · E0 goes in *Not Started*: no episode is ticked
 
 *I'm Caught Up* (a row's ••• menu, the title sheet, or a section's ••• for all of it) sets a show to its latest episode out, per TMDB; a show that has ended goes to Watched. It needs the show linked to TMDB and a TMDB key. A CSV status of "Up to date" or "Caught up" does the same once the import's titles are linked. `lastWatched` is set when an edit moves a title on: an episode ticked or stepped forward, or the title moved into Watching. Ratings, notes, imports of a backup and sync leave it alone. Titles saved before v1.5 count their last edit. A CSV watch history sets it from the latest date in the file.
 
-The profile picture is cropped square and shrunk to 256px on the device, then kept as a small JPEG (about 30 KB) in `tvt:v1` and, signed in, in the `avatar` column of `tvt_profiles`. Profile settings sync by a three-way merge against what each device last agreed with the server, so clearing one (the picture or the TMDB key) on one device clears it on the others.
+The profile picture is cropped square and shrunk to 256px on the device, then kept as a small JPEG (about 30 KB) in `tvt:v1` and, signed in, in the `avatar` column of `tvt_profiles`. Profile settings sync by a three-way merge against what each device last agreed with the server, so clearing one (the picture or the TMDB key) on one device clears it on the others. Where you watch and the spoilers choice go the same way, in `tvt_settings`.
 
 ### How watch time is counted
 
