@@ -1,59 +1,258 @@
-/* cloud.jsx — sign-in and sync with Supabase.
-   The list still lives on the device first, so the app works offline and
-   signed out. Signed in, each title is also a row in Supabase, and every
-   device you sign in on merges its list with it, title by title: the
-   newer edit wins. Deletes travel too. Your TMDB key, username and profile
-   picture ride along in your profile. Clear SUPABASE_URL and the app goes back to device-only. */
+/* cloud.jsx — sign-in and sync with Neon.
+   The list lives on the device first, so the app works offline and signed
+   out. Signed in, each title is also a row in the account's online copy,
+   and every device you sign in on merges its list with it, title by title:
+   the newer edit wins. Deletes travel too. Your TMDB key, username and
+   profile picture ride along in your profile. Clear CLOUD_AUTH_URL and the
+   app goes back to device-only.
+
+   Neon Auth (Managed Better Auth) signs people in with an email and
+   password; Neon's Data API (PostgREST) holds the rows. The tables,
+   functions and row-level security are in neon/schema.sql.
+
+   Sessions. Neon Auth keeps its session in its own cookie (HttpOnly,
+   Secure, SameSite=None, Partitioned), so every auth call sends
+   credentials. The app (github.io) and Neon (neon.tech) are different
+   sites, which makes it a third-party cookie: Safari keeps partitioned ones
+   from iOS 26.2. A browser that drops it lets sign-in succeed but then has
+   no session; that's reported as "blocked" so the app can say so. The Data
+   API takes a short-lived token (15 minutes), read from get-session's
+   set-auth-jwt header and kept in memory only.
+
+   Both URLs are public endpoints, not secrets: what protects the data is
+   the sign-in and the row-level security. */
 const { useState: useStateS, useEffect: useEffectS, useRef: useRefS } = React;
 
-const SUPABASE_URL = "https://mjynccgncbgyfqntodrj.supabase.co";
-// The publishable (anon) key is meant to be public: row-level security in
-// the database (supabase/schema.sql) keeps every row to its owner.
-const SUPABASE_KEY = "sb_publishable_uj0Uj8LWeVUIyRytyh_G7Q_M5yTK4gb";
-const ITEMS_TABLE = "tvt_items";
-const PROFILES_TABLE = "tvt_profiles";
-
-const cloud = SUPABASE_URL && SUPABASE_KEY && window.supabase
-  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-      // Its own storage key: other apps on the same github.io address
-      // (same origin, same localStorage) might use this project too.
-      auth: { storageKey: "tvt-auth", persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
-    })
-  : null;
+const CLOUD_AUTH_URL = "https://ep-mute-wave-booys42n.neonauth.c-11.us-east-2.aws.neon.tech/neondb/auth";
+const CLOUD_DATA_URL = "https://ep-mute-wave-booys42n.apirest.c-11.us-east-2.aws.neon.tech/neondb/rest/v1";
+const cloudOn = !!(CLOUD_AUTH_URL && CLOUD_DATA_URL);
+const CLOUD_MIN_PASSWORD = 8;
 
 const isoTime = (iso) => Date.parse(iso) || 0;
 
-/* useSession — the signed-in session, null when signed out, undefined
-   while it's still being read from storage. */
+class CloudError extends Error {
+  constructor(code, message, status) {
+    super(message || code);
+    this.code = code;
+    this.status = status;
+  }
+}
+
+const CLOUD_OFFLINE = "No connection. Try again when you're online.";
+const CLOUD_BLOCKED = "Your account is fine, but this browser blocked the sign-in, so the app can't stay signed in. On an iPhone, update to iOS 26.2 or later (Settings → General → Software Update) and try again. Your list is still on this device.";
+const CLOUD_ENDED = "Your sign-in has ended. Sign in again to carry on syncing.";
+
+/* Neon Auth's error codes, in the app's words. Anything else shows the
+   server's own message. */
+const CLOUD_AUTH_MESSAGES = {
+  INVALID_EMAIL_OR_PASSWORD: "That email and password don't match. Check them, or tap Forgot password.",
+  USER_ALREADY_EXISTS: "There's already an account for that email. Sign in instead.",
+  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "There's already an account for that email. Sign in instead.",
+  EMAIL_PASSWORD_SIGN_UP_DISABLED: "New accounts are closed. Sign in with the one you have.",
+  PASSWORD_TOO_SHORT: `Use at least ${CLOUD_MIN_PASSWORD} characters.`,
+  PASSWORD_TOO_LONG: "That password is too long.",
+  INVALID_EMAIL: "That doesn't look like an email address.",
+  INVALID_OTP: "That code isn't right. Check the email and try again.",
+  OTP_EXPIRED: "That code has expired. Send a new one.",
+  TOO_MANY_ATTEMPTS: "Too many tries. Send a new code.",
+};
+
+/* ============ This device's account ============
+   Kept on the device, so an offline launch stays signed in.
+   user: who is signed in, or null. ended: the server ended the session (or
+   its cookie went), rather than you signing out. uid / email: the last
+   account used here, kept after signing out. */
+const ACCOUNT_KEY = "tvt:cloud:v1";
+let account = (() => {
+  const str = (v) => (typeof v === "string" ? v : "");
+  try {
+    const m = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || "null") || {};
+    const user = m.user && str(m.user.id) ? { id: m.user.id, email: str(m.user.email) } : null;
+    return { user, ended: !user && !!m.ended, uid: str(m.uid), email: str(m.email) };
+  } catch { return { user: null, ended: false, uid: "", email: "" }; }
+})();
+const accountListeners = new Set();
+function setAccount(patch) {
+  account = { ...account, ...patch };
+  try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); } catch {}
+  accountListeners.forEach((fn) => fn());
+}
+const setSignedIn = (user) => setAccount({ user, ended: false, uid: user.id, email: user.email });
+
+/* useSession — { user: { id, email } } when signed in, else null. */
 function useSession() {
-  const [session, setSession] = useStateS(cloud ? undefined : null);
+  const [, bump] = useStateS(0);
   useEffectS(() => {
-    if (!cloud) return;
-    cloud.auth.getSession().then(({ data }) => setSession(data.session ?? null));
-    const { data } = cloud.auth.onAuthStateChange((_event, s) => setSession(s ?? null));
-    return () => data.subscription.unsubscribe();
+    const fn = () => bump((n) => n + 1);
+    accountListeners.add(fn);
+    return () => accountListeners.delete(fn);
   }, []);
-  return session;
+  return cloudOn && account.user ? { user: account.user } : null;
+}
+
+/* ============ Neon Auth ============ */
+let cloudJwt = null; // { token, exp } for the Data API
+
+async function readJson(res) {
+  const text = await res.text();
+  try { return text ? JSON.parse(text) : null; } catch { return null; }
+}
+
+async function cloudAuth(path, body) {
+  const get = body === undefined;
+  let res;
+  try {
+    res = await fetch(CLOUD_AUTH_URL + path, {
+      method: get ? "GET" : "POST",
+      credentials: "include",
+      headers: get ? undefined : { "Content-Type": "application/json" },
+      body: get ? undefined : JSON.stringify(body),
+    });
+  } catch { throw new CloudError("offline", CLOUD_OFFLINE); }
+  const json = await readJson(res);
+  if (!res.ok) {
+    const code = json?.code || `HTTP_${res.status}`;
+    throw new CloudError(code, CLOUD_AUTH_MESSAGES[code]
+      || (res.status === 429 ? "Too many tries. Wait a minute and try again." : json?.message)
+      || `The sign-in service had a problem (${res.status}). Try again.`, res.status);
+  }
+  return { json, res };
+}
+
+function jwtExpiry(token) {
+  try {
+    const part = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const { exp } = JSON.parse(atob(part + "===".slice((part.length + 3) % 4)));
+    return Number.isFinite(exp) ? exp * 1000 : 0;
+  } catch { return 0; }
+}
+
+/* The signed-in person, or null; refreshes the Data API token on the way. */
+async function fetchSession() {
+  const { json, res } = await cloudAuth("/get-session");
+  if (!json?.user?.id) { cloudJwt = null; return null; }
+  const token = res.headers.get("set-auth-jwt");
+  if (token) cloudJwt = { token, exp: jwtExpiry(token) };
+  return { id: String(json.user.id), email: String(json.user.email || "") };
+}
+async function finishSignIn() {
+  cloudJwt = null;
+  const user = await fetchSession();
+  // The sign-in worked but the browser didn't keep its cookie.
+  if (!user) throw new CloudError("blocked", CLOUD_BLOCKED);
+  setSignedIn(user);
+}
+async function cloudSignIn(email, password) {
+  await cloudAuth("/sign-in/email", { email: email.trim(), password, rememberMe: true });
+  await finishSignIn();
+}
+async function cloudSignUp(email, password) {
+  const e = email.trim();
+  // Neon Auth asks for a name; the app has its own username.
+  await cloudAuth("/sign-up/email", { name: e.split("@")[0].slice(0, 60) || "Nostalgiaa", email: e, password, rememberMe: true });
+  await finishSignIn();
+}
+async function cloudSignOut() {
+  cloudJwt = null;
+  setAccount({ user: null, ended: false });
+  try { await cloudAuth("/sign-out", {}); } catch {}
+}
+/* Forgot password: a code by email, then a new password. */
+const cloudRequestReset = (email) => cloudAuth("/email-otp/request-password-reset", { email: email.trim() });
+const cloudResetPassword = (email, otp, password) => cloudAuth("/email-otp/reset-password", { email: email.trim(), otp: otp.trim(), password });
+
+/* ============ Data API ============ */
+let tokenPending = null;
+async function cloudToken(userId) {
+  if (cloudJwt && cloudJwt.exp - 60000 > Date.now()) return cloudJwt.token;
+  tokenPending = tokenPending || fetchSession().finally(() => { tokenPending = null; });
+  const user = await tokenPending;
+  // Another account's cookie counts as no session: never mix two lists.
+  if (!user || user.id !== userId) throw new CloudError("signed-out", CLOUD_ENDED);
+  if (!cloudJwt) throw new CloudError("http", "The sign-in service didn't send a token. Try again.");
+  return cloudJwt.token;
+}
+async function cloudData(userId, path, body, retried) {
+  const token = await cloudToken(userId);
+  let res;
+  try {
+    res = await fetch(CLOUD_DATA_URL + path, {
+      method: body === undefined ? "GET" : "POST",
+      headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch { throw new CloudError("offline", CLOUD_OFFLINE); }
+  // A token that expired in flight: fetch a fresh one, once.
+  if (res.status === 401) {
+    cloudJwt = null;
+    if (!retried) return cloudData(userId, path, body, true);
+    throw new CloudError("http", "The online copy didn't accept the sign-in. Try again in a moment.", 401);
+  }
+  const json = await readJson(res);
+  if (!res.ok) throw new CloudError("http", json?.message || `The online copy had a problem (${res.status}).`, res.status);
+  return json;
 }
 
 /* ============ Sync ============
-   `synced` maps each id the server has to the version (`updated`) both
-   sides last agreed on. A title whose version differs has changed here
-   and is pushed; an id in `synced` that's gone from the list was deleted
-   here, and the server gets a tombstone row so other devices delete it. */
-const syncedKey = (userId) => `tvt:synced:${userId}`;
-function loadSynced(userId) {
-  try { return JSON.parse(localStorage.getItem(syncedKey(userId)) || "{}") || {}; } catch { return {}; }
+   What this device remembers per account (tvt:sync:v1:<user id>):
+   synced  each id the server has → the version (`updated`) both sides last
+           agreed on. A title whose version differs changed here and is
+           pushed.
+   since   the server's clock at the last look, so the next one only asks
+           for what changed.
+   Deletes are recorded as they're made, in `graves` (id → when). Only a
+   recorded delete is ever sent on: a title that's simply missing here (the
+   phone cleared its storage, or a save failed) comes back from the account
+   instead of being deleted from it. */
+const syncKey = (userId) => `tvt:sync:v1:${userId}`;
+const gravesKey = (userId) => `tvt:graves:v1:${userId}`;
+const readMap = (key) => {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) || "{}");
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  } catch { return {}; }
+};
+const writeMap = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} };
+function loadSync(userId) {
+  const s = readMap(syncKey(userId));
+  return { synced: s.synced && typeof s.synced === "object" ? s.synced : {}, since: typeof s.since === "string" ? s.since : null };
 }
-function saveSynced(userId, synced) {
-  try { localStorage.setItem(syncedKey(userId), JSON.stringify(synced)); } catch {}
+
+/* noteEdits — called with the list before and after each edit made here
+   (never a merge): titles that went get a grave, ones that came back lose
+   theirs. While signed out only single deletes count, so clearing or
+   replacing the list on a signed-out device can't empty the account when
+   you next sign in. */
+function noteEdits(before, after, { whole = false } = {}) {
+  const uid = account.uid;
+  if (!cloudOn || !uid || before === after) return;
+  const had = new Set(before.map((i) => i.id)), has = new Set(after.map((i) => i.id));
+  const gone = before.filter((i) => !has.has(i.id));
+  const back = after.filter((i) => !had.has(i.id));
+  if (!gone.length && !back.length) return;
+  const graves = readMap(gravesKey(uid));
+  if (account.user || account.ended || !whole) for (const i of gone) graves[i.id] = nowIso();
+  for (const i of back) delete graves[i.id];
+  writeMap(gravesKey(uid), graves);
+}
+
+/* needsFullPull — the list here isn't the one last synced: titles the
+   account has are missing without having been deleted, or are older than
+   the version agreed on. Then the next look asks for everything. */
+function needsFullPull(local, synced, graves) {
+  const byId = new Map(local.map((i) => [i.id, i]));
+  return Object.keys(synced).some((id) => {
+    const mine = byId.get(id);
+    return mine ? isoTime(mine.updated) < isoTime(synced[id]) : !(id in graves);
+  });
 }
 
 /* mergeRemote — fold the server's rows into the local list, newer edit
-   winning. Pure, so it's easy to reason about. */
-function mergeRemote(local, rows, synced) {
+   winning. `full`: the rows are everything the server has. Pure. */
+function mergeRemote(local, rows, synced, graves, full) {
   const byId = new Map(local.map((i) => [i.id, i]));
-  const next = { ...synced };
+  const next = full ? {} : { ...synced };
+  const left = { ...graves };
   let changed = false;
   for (const row of rows) {
     const theirs = isoTime(row.data?.updated);
@@ -63,104 +262,166 @@ function mergeRemote(local, rows, synced) {
       // restored) here since.
       if (mine && isoTime(mine.updated) <= theirs) { byId.delete(row.id); changed = true; }
       delete next[row.id];
+      delete left[row.id];
       continue;
     }
     const remote = normaliseItem({ ...row.data, id: row.id });
     if (!remote) continue;
+    next[row.id] = remote.updated;
     if (mine) {
-      const ours = isoTime(mine.updated);
-      if (ours < theirs) { byId.set(row.id, remote); next[row.id] = remote.updated; changed = true; }
-      else if (ours === theirs) next[row.id] = mine.updated;
-      // Ours is newer: it's pushed next.
-    } else if (!(row.id in synced) || theirs > isoTime(synced[row.id])) {
-      // New from another device, or edited there after it was deleted here.
+      if (isoTime(mine.updated) < theirs) { byId.set(row.id, remote); changed = true; }
+      // Ours is newer: its version differs from `next`, so it's pushed.
+    } else if (!left[row.id] || isoTime(left[row.id]) < theirs) {
+      // New from another device, edited there since it was deleted here,
+      // or missing here without having been deleted.
       byId.set(row.id, remote);
-      next[row.id] = remote.updated;
+      delete left[row.id];
       changed = true;
     }
-    // Otherwise it was deleted here and the push sends the tombstone.
   }
-  return { items: [...byId.values()], synced: next, changed };
+  // A grave for a title the server hasn't got has nothing left to say.
+  for (const id of Object.keys(left)) if (!(id in next)) delete left[id];
+  return { items: [...byId.values()], synced: next, graves: left, changed };
 }
 
-/* pendingRows — what the server needs to hear: changed titles and
-   tombstones for deleted ones. */
-function pendingRows(local, synced, userId) {
+/* pendingRows — what the server needs to hear: titles new or changed here,
+   and tombstones for the ones deleted here. */
+function pendingRows(local, synced, graves, skip = {}) {
   const ids = new Set(local.map((i) => i.id));
-  const now = nowIso();
   const rows = local
-    .filter((i) => synced[i.id] !== i.updated)
-    .map((i) => ({ user_id: userId, id: i.id, data: i, deleted: false, updated_at: i.updated }));
-  for (const id of Object.keys(synced)) {
-    if (!ids.has(id)) rows.push({ user_id: userId, id, data: { id, updated: now }, deleted: true, updated_at: now });
+    .filter((i) => synced[i.id] !== i.updated && isoTime(i.updated) >= isoTime(synced[i.id]) && skip[i.id] !== i.updated)
+    .map((i) => ({ id: i.id, data: i, deleted: false }));
+  for (const [id, at] of Object.entries(graves)) {
+    if (!ids.has(id) && id in synced) rows.push({ id, data: { id, updated: at }, deleted: true });
   }
   return rows;
 }
 
-async function fetchAllRows() {
+const PULL_PAGE = 1000;
+const PUSH_CHUNK = 200;
+async function pullRows(userId, since) {
   const rows = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await cloud.from(ITEMS_TABLE).select("id,data,deleted").order("id").range(from, from + 999);
-    if (error) throw error;
-    rows.push(...data);
-    if (data.length < 1000) return rows;
+  let at = null;
+  for (let after = ""; ;) {
+    const page = await cloudData(userId, "/rpc/tvt_pull", { p_since: since, p_after: after, p_limit: PULL_PAGE });
+    if (!page || !Array.isArray(page.rows)) throw new CloudError("http", "The online copy sent something unexpected. Try again.");
+    // The first page's clock: anything saved while paging is seen next time.
+    at = at || page.at;
+    rows.push(...page.rows);
+    if (page.rows.length < PULL_PAGE) return { rows, at };
+    after = page.rows[page.rows.length - 1].id;
+  }
+}
+/* Send rows, calling onSaved with each batch that landed. If the server
+   refuses a batch's contents, halve it until the odd one out is alone, so
+   one title it can't take doesn't hold up the rest. Returns those. */
+async function pushRows(userId, rows, onSaved) {
+  try {
+    await cloudData(userId, "/rpc/tvt_push", { p_rows: rows });
+    onSaved(rows);
+    return [];
+  } catch (e) {
+    const contents = e.status >= 400 && e.status < 500 && ![401, 403, 404, 408, 429].includes(e.status);
+    if (!contents) throw e;
+    if (rows.length === 1) return rows;
+    const mid = Math.ceil(rows.length / 2);
+    return [...await pushRows(userId, rows.slice(0, mid), onSaved), ...await pushRows(userId, rows.slice(mid), onSaved)];
   }
 }
 
-/* useCloudSync — keeps the list in step with Supabase while signed in.
+/* useCloudSync — keeps the list in step with the account while signed in.
    Syncs on sign-in, when the app comes back to the foreground or back
    online, and a moment after each change. `itemsRef` must always hold the
-   latest list and `updateItems` must update it straight away, so a merge
-   never works from a stale copy. Returns { status, syncNow }. */
-function useCloudSync(userId, items, itemsRef, updateItems) {
-  const [status, setStatus] = useStateS({ state: "idle", at: 0, error: "" });
-  const syncedRef = useRefS({});
-  const busy = useRefS(false);
+   latest list and `mergeItems` must update it straight away, so a merge
+   never works from a stale copy. Returns { status, syncNow }; the status's
+   `count` is how many of your titles the account holds. */
+const SYNC_IDLE = { state: "idle", at: 0, error: "", count: 0, refused: 0 };
+function useCloudSync(userId, items, itemsRef, mergeItems) {
+  const [status, setStatus] = useStateS(SYNC_IDLE);
+  const memo = useRefS(null); // { userId, synced, since, skip }
+  const busy = useRefS(null); // the sync under way, as a promise
   const again = useRefS(false);
-  const run = useRefS(null);
+  const retry = useRefS({ timer: 0, wait: 0 });
 
-  run.current = async () => {
-    if (!cloud || !userId) return;
-    if (busy.current) { again.current = true; return; }
-    busy.current = true;
-    setStatus((s) => ({ ...s, state: "syncing" }));
-    try {
-      do {
-        again.current = false;
-        const rows = await fetchAllRows();
-        const merged = mergeRemote(itemsRef.current, rows, syncedRef.current);
-        if (merged.changed) updateItems(() => merged.items);
-        syncedRef.current = merged.synced;
-        const out = pendingRows(itemsRef.current, syncedRef.current, userId);
-        if (out.length) {
-          const { error } = await cloud.from(ITEMS_TABLE).upsert(out, { onConflict: "user_id,id" });
-          if (error) throw error;
-          const next = { ...syncedRef.current };
-          for (const r of out) {
-            if (r.deleted) delete next[r.id];
-            else next[r.id] = r.data.updated;
-          }
-          syncedRef.current = next;
+  const once = async (uid) => {
+    const m = memo.current;
+    const live = () => memo.current === m && account.user?.id === uid;
+    const keep = () => writeMap(syncKey(uid), { synced: m.synced, since: m.since });
+    const full = !m.since || needsFullPull(itemsRef.current, m.synced, readMap(gravesKey(uid)));
+    const { rows, at } = await pullRows(uid, full ? null : m.since);
+    if (!live()) return;
+    // Read afresh: titles may have been edited or deleted during the pull.
+    const merged = mergeRemote(itemsRef.current, rows, m.synced, readMap(gravesKey(uid)), full);
+    if (merged.changed) mergeItems(merged.items);
+    m.synced = merged.synced;
+    m.since = at;
+    writeMap(gravesKey(uid), merged.graves);
+    keep();
+    const out = pendingRows(itemsRef.current, m.synced, merged.graves, m.skip);
+    let sent = 0;
+    for (let i = 0; i < out.length; i += PUSH_CHUNK) {
+      const refused = await pushRows(uid, out.slice(i, i + PUSH_CHUNK), (saved) => {
+        if (!live()) return;
+        sent += saved.length;
+        const graves = readMap(gravesKey(uid));
+        for (const r of saved) {
+          if (!r.deleted) { m.synced[r.id] = r.data.updated; continue; }
+          delete m.synced[r.id];
+          // Not if it was brought back and deleted again meanwhile.
+          if (graves[r.id] === r.data.updated) delete graves[r.id];
         }
-        saveSynced(userId, syncedRef.current);
-      } while (again.current);
-      setStatus({ state: "ok", at: Date.now(), error: "" });
-    } catch (e) {
-      setStatus((s) => ({ ...s, state: navigator.onLine === false ? "offline" : "error", error: e?.message || String(e) }));
-    } finally {
-      busy.current = false;
+        writeMap(gravesKey(uid), graves);
+        keep();
+        if (out.length > PUSH_CHUNK) setStatus((s) => ({ ...s, progress: `${sent} of ${out.length}` }));
+      });
+      for (const r of refused) m.skip[r.id] = r.data.updated;
+      if (!live()) return;
     }
   };
 
+  const run = useRefS(null);
+  run.current = () => {
+    if (!cloudOn || !userId) return Promise.resolve();
+    if (busy.current) { again.current = true; return busy.current; }
+    const m = memo.current;
+    clearTimeout(retry.current.timer);
+    setStatus((s) => ({ ...s, state: "syncing", progress: "" }));
+    busy.current = (async () => {
+      try {
+        do { again.current = false; await once(userId); } while (again.current && memo.current === m);
+        retry.current.wait = 0;
+        if (memo.current === m) {
+          setStatus({ state: "ok", at: Date.now(), error: "", count: Object.keys(m.synced).length, refused: Object.keys(m.skip).length });
+        }
+      } catch (e) {
+        if (memo.current !== m) return;
+        if (e.code === "signed-out") { setAccount({ user: null, ended: true }); return; }
+        const offline = e.code === "offline";
+        setStatus((s) => ({ ...s, state: offline ? "offline" : "error", error: e?.message || String(e) }));
+        // Try again by itself, waiting longer each time (up to 5 minutes).
+        retry.current.wait = Math.min(300000, (retry.current.wait || 7500) * 2);
+        retry.current.timer = setTimeout(() => run.current(), retry.current.wait);
+      } finally {
+        busy.current = null;
+        // Signed in to another account while this one was finishing.
+        if (memo.current && memo.current !== m) run.current();
+      }
+    })();
+    return busy.current;
+  };
+
   useEffectS(() => {
-    if (!userId) { setStatus({ state: "idle", at: 0, error: "" }); return; }
-    syncedRef.current = loadSynced(userId);
+    if (!userId) { memo.current = null; setStatus(SYNC_IDLE); return; }
+    const saved = loadSync(userId);
+    memo.current = { userId, ...saved, skip: {} };
+    setStatus({ ...SYNC_IDLE, count: Object.keys(saved.synced).length });
     run.current();
     const onVisible = () => { if (document.visibilityState === "visible") run.current(); };
     const onOnline = () => run.current();
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("online", onOnline);
     return () => {
+      clearTimeout(retry.current.timer);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", onOnline);
     };
@@ -168,7 +429,8 @@ function useCloudSync(userId, items, itemsRef, updateItems) {
 
   // A moment after a change made here (not one a merge just brought in).
   useEffectS(() => {
-    if (!userId || !pendingRows(itemsRef.current, syncedRef.current, userId).length) return;
+    const m = memo.current;
+    if (!userId || !m || !pendingRows(itemsRef.current, m.synced, readMap(gravesKey(userId)), m.skip).length) return;
     const t = setTimeout(() => run.current(), 800);
     return () => clearTimeout(t);
   }, [items, userId]);
@@ -177,70 +439,97 @@ function useCloudSync(userId, items, itemsRef, updateItems) {
 }
 
 /* ============ Profile ============
-   One row per user, a column per setting that follows you between devices
-   (the TMDB key, the profile picture). useProfileField keeps one column in
-   step with `value`, saving each change once the typing stops.
-   On sign-in (and each launch) it's a three-way merge against the value
-   this device last agreed with the server (kept as a hash): whichever side
-   changed since wins, so clearing a setting on one device clears it
-   everywhere rather than being pushed back by the others. If both changed,
-   or this device has never synced, the server's wins (or gets this
-   device's, if it has none).
-   Each column loads and saves on its own, so one the database doesn't have
-   yet (schema.sql not re-run) can't stop the others syncing. */
+   The settings that follow you between devices, a column each: the TMDB
+   key, the profile picture and the username. `fields` maps a column to
+   { value, set, clean }. On sign-in (and each launch) each is a three-way
+   merge against the value this device last agreed with the server (kept as
+   a hash): whichever side changed since wins, so clearing one on a device
+   clears it everywhere. If both changed, or this device has never synced,
+   the server's wins (or gets this device's, if it has none). Later changes
+   are saved once the typing stops; what couldn't be saved is tried again
+   when the app is next opened, brought forward or back online. */
 const hashStr = (str) => {
   let h = 5381;
   for (let i = 0; i < str.length; i++) h = (h * 33 + str.charCodeAt(i)) | 0;
   return `${h >>> 0}:${str.length}`;
 };
-function useProfileField(userId, column, value, setValue, clean = (v) => v) {
-  const loaded = useRefS(false);
-  const saved = useRefS(null);
-  const valueRef = useRefS(value);
-  valueRef.current = value;
-  const agreedKey = `tvt:profile:${userId}:${column}`;
-  const agree = (v) => {
-    saved.current = v;
-    try { localStorage.setItem(agreedKey, hashStr(v || "")); } catch {}
+function useProfileSync(userId, fields) {
+  const latest = useRefS(fields);
+  latest.current = fields;
+  const st = useRefS({ loaded: false, busy: false, saved: {} });
+  const agreedKey = (col) => `tvt:profile:${userId}:${col}`;
+  const agree = (s, col, v) => {
+    s.saved[col] = v;
+    try { localStorage.setItem(agreedKey(col), hashStr(v)); } catch {}
   };
 
-  const save = (v) => {
-    if (!loaded.current || v === saved.current) return;
-    cloud.from(PROFILES_TABLE).upsert({ user_id: userId, [column]: v || null, updated_at: nowIso() })
-      .then(({ error }) => { if (!error) agree(v); });
+  const step = async () => {
+    const s = st.current;
+    if (!cloudOn || !userId) return;
+    if (s.busy) { s.again = true; return; }
+    s.busy = true;
+    s.again = false;
+    try {
+      if (!s.loaded) {
+        const rows = await cloudData(userId, "/tvt_profiles?select=tmdb_key,avatar,username");
+        if (st.current !== s) return;
+        const row = rows?.[0] || {};
+        for (const [col, f] of Object.entries(latest.current)) {
+          const theirs = (f.clean || String)(row[col] || ""), mine = f.value || "";
+          let agreed = null;
+          try { agreed = localStorage.getItem(agreedKey(col)); } catch {}
+          if (theirs === mine) agree(s, col, theirs);
+          // Only this device changed it since (or the server has none yet).
+          else if (agreed === hashStr(theirs) || (!theirs && agreed == null)) s.saved[col] = theirs;
+          else { agree(s, col, theirs); f.set(theirs); s.incoming = { ...s.incoming, [col]: theirs }; }
+        }
+        s.loaded = true;
+      }
+      const patch = {};
+      for (const [col, f] of Object.entries(latest.current)) {
+        const v = f.value || "";
+        // A value just taken from the server may not have rendered yet.
+        if (s.incoming && col in s.incoming) { if (v === s.incoming[col]) delete s.incoming[col]; else continue; }
+        if (v !== s.saved[col]) patch[col] = v;
+      }
+      if (Object.keys(patch).length) {
+        await cloudData(userId, "/rpc/tvt_save_profile", { p: Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v || null])) });
+        if (st.current === s) for (const [col, v] of Object.entries(patch)) agree(s, col, v);
+      }
+    } catch { s.again = false; } finally {
+      s.busy = false;
+      if (s.again && st.current === s) stepRef.current();
+    }
   };
+  const stepRef = useRefS(step);
+  stepRef.current = step;
 
   useEffectS(() => {
-    loaded.current = false;
-    saved.current = null;
-    if (!cloud || !userId) return;
-    let live = true;
-    cloud.from(PROFILES_TABLE).select(column).maybeSingle().then(({ data, error }) => {
-      if (!live || error) return;
-      loaded.current = true;
-      const theirs = clean(data?.[column] || "");
-      const mine = valueRef.current || "";
-      let agreed = null;
-      try { agreed = localStorage.getItem(agreedKey); } catch {}
-      if (hashStr(theirs) === hashStr(mine)) agree(theirs);
-      // Only this device changed it since (or the server has none yet).
-      else if (agreed === hashStr(theirs) || (!theirs && agreed == null)) { saved.current = theirs; save(mine); }
-      else { agree(theirs); setValue(theirs); }
-    });
-    return () => { live = false; };
+    st.current = { loaded: false, busy: false, saved: {} };
+    if (!cloudOn || !userId) return;
+    stepRef.current();
+    const again = () => { if (document.visibilityState === "visible") stepRef.current(); };
+    document.addEventListener("visibilitychange", again);
+    window.addEventListener("online", again);
+    return () => {
+      document.removeEventListener("visibilitychange", again);
+      window.removeEventListener("online", again);
+    };
   }, [userId]);
 
   useEffectS(() => {
-    if (!cloud || !userId) return;
-    const t = setTimeout(() => save(valueRef.current), 800);
+    if (!cloudOn || !userId) return;
+    // The server's values, once they've rendered here, are the agreed ones.
+    st.current.incoming = undefined;
+    const t = setTimeout(() => stepRef.current(), 900);
     return () => clearTimeout(t);
-  }, [value, userId]);
+  }, [userId, ...Object.values(fields).map((f) => f.value)]);
 }
 
 /* ============ Account (in Settings) ============ */
 function syncLabel(status) {
-  if (status.state === "syncing") return "Syncing…";
-  if (status.state === "offline") return "Offline. Changes will sync when you're back online.";
+  if (status.state === "syncing") return status.progress ? `Saving ${status.progress}…` : "Syncing…";
+  if (status.state === "offline") return "Offline. Changes sync when you're back online.";
   if (status.state === "error") return `Sync failed: ${status.error}`;
   if (status.state === "ok") {
     const mins = Math.round((Date.now() - status.at) / 60000);
@@ -248,68 +537,128 @@ function syncLabel(status) {
   }
   return "Not synced yet";
 }
+/* The same in a word or two, for a badge or a row's summary. */
+const syncShort = (status) => ({ syncing: "Syncing…", offline: "Offline", error: "Sync failed", ok: "Synced" }[status.state] || "Signed in");
 
-function AccountSection({ session, sync, avatar, username }) {
-  const [email, setEmail] = useStateS("");
+/* Create an account, sign in, or reset a password. Email and password, not
+   a magic link: a link opens in Safari, which on iPhone doesn't share its
+   sign-in with the Home Screen app. */
+function SignInForm({ count, onBackup }) {
+  const [mode, setMode] = useStateS(account.uid ? "in" : "up"); // up | in | reset | code
+  const [email, setEmail] = useStateS(account.email);
   const [password, setPassword] = useStateS("");
+  const [code, setCode] = useStateS("");
   const [busy, setBusy] = useStateS(false);
   const [error, setError] = useStateS("");
+  const go = (m) => { setMode(m); setError(""); setPassword(""); setCode(""); };
 
-  if (!cloud) return null;
-  if (session === undefined) return <div className="label">Checking sign-in…</div>;
-
-  // Email and password, not a magic link: a link opens in Safari, which
-  // on iPhone doesn't share sign-in with the Home Screen app.
-  const signIn = async (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     if (busy) return;
+    if ((mode === "up" || mode === "code") && password.length < CLOUD_MIN_PASSWORD) { setError(CLOUD_AUTH_MESSAGES.PASSWORD_TOO_SHORT); return; }
     setBusy(true);
     setError("");
-    const { error: err } = await cloud.auth.signInWithPassword({ email: email.trim(), password });
-    setBusy(false);
-    if (err) setError(err.message);
-    else { setPassword(""); showToast("Signed in. Syncing your list"); }
+    try {
+      if (mode === "reset") { await cloudRequestReset(email); setMode("code"); return; }
+      if (mode === "code") await cloudResetPassword(email, code, password);
+      if (mode === "up") await cloudSignUp(email, password);
+      else await cloudSignIn(email, password);
+      showToast(mode === "up" ? "Account created. Saving your list online" : "Signed in. Syncing your list");
+    } catch (err) {
+      setError(err?.message || "That didn't work. Try again.");
+    } finally { setBusy(false); }
   };
+
+  const titles = count ? plural(count, "title") : "";
+  const lead = {
+    up: titles
+      ? `Create an account to save the ${titles} on this device online and sync them to your other devices. Nothing here is removed.`
+      : "Create an account to save your list online and sync it to your other devices.",
+    in: account.ended ? CLOUD_ENDED : titles
+      ? `Sign in to sync. The ${titles} on this device ${count === 1 ? "is" : "are"} added to your account, and nothing here is removed.`
+      : "Sign in to bring your list to this device.",
+    reset: "Enter your email and we'll send you a code to set a new password.",
+    code: `If there's an account for ${email.trim()}, a code is on its way. Check your junk folder too.`,
+  }[mode];
+  const label = { up: "Create Account", in: "Sign In", reset: "Send Code", code: "Set Password and Sign In" }[mode];
+  return (
+    <form onSubmit={submit}>
+      {(mode === "up" || mode === "in") && (
+        <div style={{ marginBottom: 12 }}>
+          <SegToggle full label="Account" value={mode} onChange={go} options={[{ v: "up", l: "New Account" }, { v: "in", l: "Sign In" }]} />
+        </div>
+      )}
+      <div className="tvt-note" role="status">{lead}</div>
+      <div style={{ display: "grid", gap: 8 }}>
+        {mode !== "code" && (
+          <input type="email" name="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" aria-label="Email"
+            autoComplete="username" autoCapitalize="off" autoCorrect="off" spellCheck={false} required style={fieldStyle()} />
+        )}
+        {mode === "code" && (
+          <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Code from the email" aria-label="Code from the email"
+            inputMode="numeric" autoComplete="one-time-code" required style={fieldStyle()} />
+        )}
+        {mode !== "reset" && (
+          <input type="password" name="password" value={password} onChange={(e) => setPassword(e.target.value)}
+            placeholder={mode === "in" ? "Password" : `New password (${CLOUD_MIN_PASSWORD}+ characters)`} aria-label={mode === "in" ? "Password" : "New password"}
+            autoComplete={mode === "in" ? "current-password" : "new-password"} required style={fieldStyle()} />
+        )}
+      </div>
+      {error && <div role="alert" className="tvt-pop" style={{ fontSize: 13, color: "var(--danger)", marginTop: 8, lineHeight: 1.4 }}>{error}</div>}
+      <button type="submit" disabled={busy} style={{ ...accentBtn(), width: "100%", marginTop: 12, opacity: busy ? 0.6 : 1 }}>{busy ? "One moment…" : label}</button>
+      <div style={{ display: "flex", justifyContent: "center", gap: 6, marginTop: 6 }}>
+        {mode === "in" && <button type="button" className="tvt-link" onClick={() => go("reset")}>Forgot password?</button>}
+        {(mode === "reset" || mode === "code") && <button type="button" className="tvt-link" onClick={() => go("in")}>Back to Sign In</button>}
+        {mode === "up" && count > 0 && <button type="button" className="tvt-link" onClick={onBackup}>Save a backup file first</button>}
+      </div>
+    </form>
+  );
+}
+
+function AccountSection({ session, sync, avatar, username, count, onBackup }) {
+  if (!cloudOn) return null;
+  if (!session) return <SignInForm count={count} onBackup={onBackup} />;
+  const { status } = sync;
+  const failed = status.state === "error";
   const signOut = async () => {
-    await cloud.auth.signOut();
+    const waiting = status.state !== "ok";
+    const ok = await askConfirm({
+      title: "Sign out?",
+      body: `Your list stays on this device.${waiting ? " Some changes may not be online yet; they'll sync when you sign in again." : ""}`,
+      confirmLabel: "Sign Out",
+    });
+    if (!ok) return;
+    cloudSignOut();
     showToast("Signed out. Your list stays on this device");
   };
-
-  if (!session) {
-    return (
-      <form onSubmit={signIn}>
-        <div style={{ fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.5, marginBottom: 10 }}>
-          Sign in to keep your list, username and TMDB key in sync across your devices.
-        </div>
-        <div style={{ display: "grid", gap: 8 }}>
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" aria-label="Email"
-            autoComplete="username" autoCapitalize="off" spellCheck={false} required style={fieldStyle()} />
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" aria-label="Password"
-            autoComplete="current-password" required style={fieldStyle()} />
-        </div>
-        {error && <div role="alert" className="tvt-pop" style={{ fontSize: 12.5, color: "var(--danger)", marginTop: 8 }}>{error}</div>}
-        <button type="submit" disabled={busy} style={{ ...accentBtn(), marginTop: 10, opacity: busy ? 0.6 : 1 }}>{busy ? "Signing in…" : "Sign in"}</button>
-      </form>
-    );
-  }
-
-  const failed = sync.status.state === "error";
+  const line = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
   return (
     <div>
-      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <Avatar src={avatar} name={username} email={session.user.email} size={36} />
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <Avatar src={avatar} name={username} email={session.user.email} size={44} />
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 14.5, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{username || session.user.email}</div>
-          {username && <div style={{ fontSize: 12.5, color: "var(--ink-dim)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{session.user.email}</div>}
-          <div aria-live="polite" style={{ fontSize: 12.5, color: failed ? "var(--danger)" : "var(--ink-dim)", marginTop: 2 }}>{syncLabel(sync.status)}</div>
+          <div style={{ ...line, fontSize: 15, fontWeight: 500 }}>{username || session.user.email}</div>
+          {username && <div style={{ ...line, fontSize: 13, color: "var(--ink-dim)" }}>{session.user.email}</div>}
         </div>
       </div>
+      <div aria-live="polite" className="tvt-inset" style={{ marginTop: 12 }}>
+        <div style={{ fontSize: 15, fontWeight: 500 }}>{plural(status.count, "title")} saved online</div>
+        <div style={{ fontSize: 13, color: failed ? "var(--danger)" : "var(--ink-dim)", marginTop: 2, lineHeight: 1.4 }}>{syncLabel(status)}</div>
+        {status.refused > 0 && (
+          <div style={{ fontSize: 13, color: "var(--danger)", marginTop: 4, lineHeight: 1.4 }}>
+            {plural(status.refused, "title")} couldn't be saved online. {status.refused === 1 ? "It's" : "They're"} still on this device.
+          </div>
+        )}
+      </div>
       <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-        <button type="button" onClick={sync.syncNow} disabled={sync.status.state === "syncing"} style={ghostBtn()}>Sync now</button>
-        <button type="button" onClick={signOut} style={ghostBtn()}>Sign out</button>
+        <button type="button" onClick={sync.syncNow} disabled={status.state === "syncing"} style={{ ...ghostBtn(), flex: 1 }}>Sync Now</button>
+        <button type="button" onClick={signOut} style={{ ...ghostBtn(), flex: 1 }}>Sign Out</button>
       </div>
     </div>
   );
 }
 
-Object.assign(window, { cloud, useSession, useCloudSync, useProfileField, AccountSection, mergeRemote, pendingRows });
+Object.assign(window, {
+  cloudOn, useSession, useCloudSync, useProfileSync, noteEdits, AccountSection, syncLabel, syncShort,
+  mergeRemote, pendingRows, needsFullPull,
+});

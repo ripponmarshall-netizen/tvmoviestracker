@@ -41,9 +41,9 @@ function StatusBadge({ status }) {
   const Icon = meta.icon;
   return (
     <span title={meta.l} style={{
-      position: "absolute", top: 6, right: 6, width: 26, height: 26, borderRadius: 999,
+      position: "absolute", top: 7, right: 7, width: 28, height: 28, borderRadius: 999,
       display: "inline-flex", alignItems: "center", justifyContent: "center",
-      background: "var(--accent)", color: "var(--accent-ink)", boxShadow: "0 2px 8px rgba(0,0,0,0.35)",
+      background: "rgba(20,20,22,0.62)", color: "#fff", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)",
     }}><Icon size={16} /></span>
   );
 }
@@ -68,11 +68,11 @@ function PosterCard({ tile, sub, status, onOpen, width = 116 }) {
       background: "none", border: "none", padding: 0, margin: 0,
       textAlign: "left", color: "inherit", font: "inherit", cursor: "pointer",
     }}>
-      <span style={{ position: "relative", display: "block", borderRadius: 12, boxShadow: "0 10px 22px -14px rgba(0,0,0,0.6)" }}>
-        <Poster item={tile} size={width} ratio={1.5} radius={12} stripe={false} />
+      <span style={{ position: "relative", display: "block", borderRadius: 18, boxShadow: "0 14px 26px -18px rgba(0,0,0,0.6)" }}>
+        <Poster item={tile} size={width} ratio={1.5} radius={18} />
         {status && <StatusBadge status={status} />}
       </span>
-      <span className="tvt-clamp-2" style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.25, marginTop: 8, letterSpacing: "-0.005em" }}>{tile.title}</span>
+      <span className="tvt-clamp-2" style={{ fontSize: 13, fontWeight: 500, lineHeight: 1.25, marginTop: 8, letterSpacing: "-0.005em" }}>{tile.title}</span>
       <span style={{ display: "block", fontSize: 12, color: "var(--ink-dim)", marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
         {sub ?? tileMeta(tile)}
       </span>
@@ -83,7 +83,7 @@ function PosterCard({ tile, sub, status, onOpen, width = 116 }) {
 function SkeletonCards({ n = 4, width = 116 }) {
   return Array.from({ length: n }, (_, i) => (
     <span key={i} style={{ width, flexShrink: 0 }}>
-      <span className="tvt-skel" style={{ display: "block", width, height: Math.round(width * 1.5), borderRadius: 12 }} />
+      <span className="tvt-skel" style={{ display: "block", width, height: Math.round(width * 1.5), borderRadius: 18 }} />
       <span className="tvt-skel" style={{ display: "block", width: width * 0.8, height: 12, borderRadius: 6, marginTop: 10 }} />
     </span>
   ));
@@ -98,6 +98,11 @@ function Shelf({ title, eyebrow, action, children }) {
     </section>
   );
 }
+
+/* A show you're rewatching, as if the rewatch's place were its progress
+   (`rewatching`); any other title as it is. For showing only: edits go to
+   the title as saved. */
+const atRewatch = (i) => (i.rewatch ? { ...i, season: i.rewatch.season, episode: i.rewatch.episode, rewatching: true } : i);
 
 /* What's next for a title you're watching: the line to show (S2 · E6),
    a note under it, progress through what's aired, and whether the tick
@@ -168,7 +173,7 @@ function LongList({ items, render, leaving, step = 20 }) {
         <AnimatedRow key={item.id} index={i % step} leaving={leaving?.(item.id)}>{render(item)}</AnimatedRow>
       ))}
       {more > 0 && (
-        <button type="button" onClick={() => setShown((n) => n + step * 2)} style={{ ...ghostBtn(), width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, marginBottom: 8 }}>
+        <button type="button" onClick={() => setShown((n) => n + step * 2)} style={{ ...ghostBtn(), width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, marginBottom: 8, background: "var(--bg-1)" }}>
           Show {more} More <span className="mono" style={{ color: "var(--ink-faint)" }}>· {items.length - shown} left</span>
           <ChevronIcon dir="down" size={13} />
         </button>
@@ -187,7 +192,7 @@ function WatchingView({ items, tmdbKey, onOpenItem, onOpenTile, onAdvance, onSee
   // A show you're rewatching shows where the rewatch is (`rewatching`), in
   // place of your progress, whichever list it's in.
   const watching = items.filter((i) => i.status === "watching" || i.rewatch)
-    .map((i) => (i.rewatch ? { ...i, season: i.rewatch.season, episode: i.rewatch.episode, rewatching: true } : i));
+    .map(atRewatch);
   const pending = usePrefetchDetails(watching, tmdbKey, true);
   // Most recently watched first, the order fixed while you're here (as on
   // the list screens), so a card you tick doesn't jump under your finger.
@@ -241,7 +246,7 @@ function WatchingView({ items, tmdbKey, onOpenItem, onOpenTile, onAdvance, onSee
           <span className="tvt-pop" style={{ width: 52, height: 52, borderRadius: 999, background: "var(--fill)", color: "var(--accent)", display: "inline-flex", alignItems: "center", justifyContent: "center", marginBottom: 10, animationDelay: "0.2s" }}>
             <TvIcon size={24} />
           </span>
-          <div style={{ fontSize: 16, fontWeight: 600 }}>Nothing up next</div>
+          <div style={{ fontSize: 16, fontWeight: 500 }}>Nothing up next</div>
           <div style={{ fontSize: 13.5, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 0", maxWidth: 320 }}>
             {unstarted.length
               ? `Your ${plural(unstarted.length, "show")} without an episode ticked ${unstarted.length === 1 ? "is" : "are"} under Not Started. Tick the first episode, or use ••• to pick where you are or mark one caught up.`
@@ -258,7 +263,7 @@ function WatchingView({ items, tmdbKey, onOpenItem, onOpenTile, onAdvance, onSee
           <span className="tvt-pop" style={{ width: 56, height: 56, borderRadius: 999, background: "var(--fill)", color: "var(--ink-dim)", display: "inline-flex", alignItems: "center", justifyContent: "center", marginBottom: 12, animationDelay: "0.2s" }}>
             <PlayIcon size={26} />
           </span>
-          <div style={{ fontSize: 16, fontWeight: 600 }}>Nothing on the go</div>
+          <div style={{ fontSize: 16, fontWeight: 500 }}>Nothing on the go</div>
           <div style={{ fontSize: 13.5, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 16px", maxWidth: 300 }}>
             {watchlist.length ? "Start something from your watchlist, or find something new." : "Find a show or movie to start, and your next episode will be waiting here."}
           </div>
@@ -317,31 +322,31 @@ function UpNextHero({ item, d, onOpen, onTick, onMore }) {
   return (
     <div style={{ position: "relative", marginBottom: 10 }}>
       <button type="button" className="tvt-wide-btn tvt-hold tvt-hero" ref={press.ref} onClick={press.guard(() => onOpen(item))} style={{
-        position: "relative", display: "block", width: "100%", borderRadius: 22, overflow: "hidden",
+        position: "relative", display: "block", width: "100%", borderRadius: 28, overflow: "hidden",
         border: "none", padding: 0, margin: 0, background: "var(--bg-2)", color: "#fff", textAlign: "left", font: "inherit", cursor: "pointer",
-        boxShadow: "var(--shadow)",
+        boxShadow: "0 24px 40px -30px rgba(0,0,0,0.7)",
       }}>
         <Backdrop path={d?.backdrop} poster={item.poster} title={item.title} size="w1280" />
         <span aria-hidden style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,0,0,0) 30%, rgba(0,0,0,0.85) 100%)" }} />
-        <span style={{ position: "absolute", left: 16, right: info.canTick ? 132 : 16, bottom: 14 }}>
-          <span style={{ display: "block", fontSize: 11.5, fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase", color: "rgba(255,255,255,0.72)" }}>{item.rewatching ? "Rewatching" : item.kind === "tv" ? "Next episode" : "Movie"}</span>
-          <span style={{ display: "block", fontSize: 20, fontWeight: 700, letterSpacing: "-0.02em", marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.title}</span>
+        <span style={{ position: "absolute", left: 18, right: info.canTick ? 136 : 18, bottom: 17 }}>
+          <span style={{ display: "block", fontSize: 13, fontWeight: 500, color: "rgba(255,255,255,0.8)" }}>{item.rewatching ? "Rewatching" : item.kind === "tv" ? "Next episode" : "Movie"}</span>
+          <span style={{ display: "block", fontSize: 24, fontWeight: 500, letterSpacing: "-0.03em", marginTop: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.title}</span>
           <span key={info.line} className="tvt-pop" style={{ fontSize: 13.5, color: "rgba(255,255,255,0.86)", marginTop: 3 }}>
-            <span className="mono" style={{ fontWeight: 600 }}>{info.line}</span>{info.sub && ` · ${info.sub}`}
+            <span className="mono" style={{ fontWeight: 500 }}>{info.line}</span>{info.sub && ` · ${info.sub}`}
           </span>
-          {info.progress != null && <ProgressBar value={info.progress} color="#fff" height={3} style={{ marginTop: 10, background: "rgba(255,255,255,0.25)" }} />}
+          {info.progress != null && <ProgressBar value={info.progress} height={4} style={{ marginTop: 10, background: "rgba(255,255,255,0.25)" }} />}
         </span>
       </button>
       <button type="button" onClick={onMore} aria-label={`${item.title} options`} style={{
-        position: "absolute", top: 12, right: 12, width: 36, height: 36, borderRadius: 999, border: "none", padding: 0,
+        position: "absolute", top: 12, right: 12, width: 40, height: 40, borderRadius: 999, border: "none", padding: 0,
         display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#fff",
         background: "rgba(0,0,0,0.38)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)",
       }}><MoreIcon size={18} /></button>
       {info.canTick && (
         <button type="button" onClick={onTick} className="tvt-tick" aria-label={info.tick !== "Watched" ? `Finish ${item.title}` : item.kind === "tv" ? `Mark ${item.title} ${info.line} watched` : `Mark ${item.title} watched`} style={{
           position: "absolute", right: 14, bottom: 14, display: "inline-flex", alignItems: "center", gap: 6,
-          padding: "10px 15px", minHeight: 40, borderRadius: 999, border: "none",
-          background: "#fff", color: "#000", fontWeight: 600, fontSize: 14, cursor: "pointer",
+          padding: "10px 17px", minHeight: 44, borderRadius: 999, border: "none",
+          background: "#fff", color: "#1b1b1d", fontWeight: 500, fontSize: 14.5, cursor: "pointer",
           boxShadow: "0 6px 18px -8px rgba(0,0,0,0.6)",
         }}><CheckIcon size={16} />{info.tick}</button>
       )}
@@ -357,18 +362,18 @@ function UpNextRow({ item, d, onOpen, onTick, onMore, lastWatched }) {
   const info = upNextInfo(item, d);
   const press = useLongPress(onMore);
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--bg-1)", border: "1px solid var(--card-edge)", borderRadius: 18, padding: "10px 8px 10px 10px" }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--bg-1)", borderRadius: 24, padding: "9px 6px 9px 9px" }}>
       <button type="button" className="tvt-wide-btn tvt-hold" ref={press.ref} onClick={press.guard(() => onOpen(item))} style={{
         flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12,
         background: "transparent", border: "none", padding: 0, margin: 0,
         textAlign: "left", cursor: "pointer", color: "inherit", font: "inherit",
       }}>
-        <span style={{ position: "relative", display: "block", width: 104, aspectRatio: "16 / 9", borderRadius: 10, overflow: "hidden", flexShrink: 0 }}>
+        <span style={{ position: "relative", display: "block", width: 92, aspectRatio: "4 / 3", borderRadius: 16, overflow: "hidden", flexShrink: 0 }}>
           <Backdrop path={d?.backdrop} poster={item.poster} title={item.title} size="w300" />
         </span>
         <span style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: 3 }}>
-          <span style={{ fontSize: 14.5, fontWeight: 600, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.title}</span>
-          <span key={info.line} className="mono tvt-pop" style={{ fontSize: 13, fontWeight: 600, color: "var(--accent)" }}>{info.line}</span>
+          <span style={{ fontSize: 15.5, fontWeight: 500, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.title}</span>
+          <span key={info.line} className="mono tvt-pop" style={{ fontSize: 13, fontWeight: 500, color: "var(--accent)" }}>{info.line}</span>
           <span style={{ fontSize: 12.5, color: "var(--ink-dim)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {lastWatched ? `Last watched ${fmtAgo(lastWatched)}` : info.sub}
           </span>
@@ -377,7 +382,7 @@ function UpNextRow({ item, d, onOpen, onTick, onMore, lastWatched }) {
       </button>
       {info.canTick && (
         <button type="button" onClick={onTick} className="tvt-tick" aria-label={info.tick !== "Watched" ? `Finish ${item.title}` : item.kind === "tv" ? `Mark ${item.title} ${info.line} watched` : `Mark ${item.title} watched`} style={{
-          ...iconBtn(40), background: "color-mix(in oklab, var(--accent) 18%, transparent)", color: "var(--accent)",
+          ...iconBtn(44), background: "var(--tone-sun)", color: "var(--accent)",
         }}><CheckIcon size={18} /></button>
       )}
       {onMore && <MoreButton onClick={onMore} label={`${item.title} options`} size={34} style={{ background: "transparent" }} />}
@@ -457,7 +462,7 @@ function ExploreView({ items, tmdbKey, kind, setKind, query, setQuery, onOpen, o
   const aniSearch = useAnilistSearch(query, searching && anime);
   const search = anime ? aniSearch : tmdbSearch;
   const plan = EXPLORE[kind] || EXPLORE.all;
-  const statusOf = (t) => (t.tmdbId ? lib.get(titleKey(t.kind, t.tmdbId))?.status : undefined);
+  const statusOf = (t) => (t.tmdbId ? lib.get(titleKey(t.kind, t.tmdbId)) : findInLibrary(items, t))?.status;
   const toggle = (
     <div style={{ marginBottom: 20 }}>
       <SegToggle full options={EXPLORE_KINDS} value={kind} onChange={setKind} label="Show" />
@@ -475,7 +480,7 @@ function ExploreView({ items, tmdbKey, kind, setKind, query, setQuery, onOpen, o
         tile = { ...t, ...r, title: d?.title || t.title, poster: d?.poster || "", year: (d?.date || "").slice(0, 4) || t.year };
       }
     }
-    const have = tile.tmdbId && lib.get(titleKey(tile.kind, tile.tmdbId));
+    const have = findInLibrary(items, tile);
     if (have) { showToast(`“${have.title}” is already in ${statusLabel(have.status)}`); return; }
     onAdd(tile);
   };
@@ -489,7 +494,7 @@ function ExploreView({ items, tmdbKey, kind, setKind, query, setQuery, onOpen, o
           <span className="tvt-pop" style={{ width: 56, height: 56, borderRadius: 999, background: "var(--fill)", color: "var(--ink-dim)", display: "inline-flex", alignItems: "center", justifyContent: "center", marginBottom: 12, animationDelay: "0.2s" }}>
             <CompassIcon size={28} />
           </span>
-          <div style={{ fontSize: 16, fontWeight: 600 }}>Explore needs a TMDB key</div>
+          <div style={{ fontSize: 16, fontWeight: 500 }}>Explore needs a TMDB key</div>
           <div style={{ fontSize: 13.5, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 16px", maxWidth: 300 }}>
             It's free: make an account at themoviedb.org, then paste your API key in Settings to see what's trending. Anime works without one.
           </div>
@@ -533,7 +538,7 @@ function AnimeShelves({ statusOf, onOpen }) {
   if (error && !lists) {
     return (
       <Card style={{ textAlign: "center", padding: "26px 20px" }}>
-        <div style={{ fontSize: 15, fontWeight: 600 }}>Couldn't load anime</div>
+        <div style={{ fontSize: 15, fontWeight: 500 }}>Couldn't load anime</div>
         <div style={{ fontSize: 13.5, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 14px", maxWidth: 300 }}>{error}</div>
         <button type="button" onClick={retry} style={ghostBtn()}>Try Again</button>
       </Card>
@@ -547,7 +552,7 @@ function AnimeShelves({ statusOf, onOpen }) {
         <div className="tvt-shelf">
           {lists
             ? (lists[hero.k] || []).slice(0, 10).map((t, i) => <HeroCard key={tileKey(t)} tile={t} rank={i + 1} status={statusOf(t)} onOpen={onOpen} />)
-            : [0, 1].map((i) => <span key={i} className="tvt-skel" style={{ flex: "0 0 86%", maxWidth: 460, aspectRatio: "16 / 10", borderRadius: 20 }} />)}
+            : [0, 1].map((i) => <span key={i} className="tvt-skel" style={{ flex: "0 0 86%", maxWidth: 460, aspectRatio: "16 / 10", borderRadius: 28 }} />)}
         </div>
       </section>
       {rows.map((r) => {
@@ -570,7 +575,7 @@ function ExploreShelves({ plan, tmdbKey, statusOf, onOpen, onRetry }) {
   if (hero.error && !hero.results) {
     return (
       <Card style={{ textAlign: "center", padding: "26px 20px" }}>
-        <div style={{ fontSize: 15, fontWeight: 600 }}>Couldn't load Explore</div>
+        <div style={{ fontSize: 15, fontWeight: 500 }}>Couldn't load Explore</div>
         <div style={{ fontSize: 13.5, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 14px", maxWidth: 300 }}>{hero.error}</div>
         <button type="button" onClick={onRetry} style={ghostBtn()}>Try Again</button>
       </Card>
@@ -583,7 +588,7 @@ function ExploreShelves({ plan, tmdbKey, statusOf, onOpen, onRetry }) {
         <div className="tvt-shelf">
           {hero.results
             ? hero.results.slice(0, 10).map((t, i) => <HeroCard key={titleKey(t.kind, t.tmdbId)} tile={t} rank={i + 1} status={statusOf(t)} onOpen={onOpen} />)
-            : [0, 1].map((i) => <span key={i} className="tvt-skel" style={{ flex: "0 0 86%", maxWidth: 460, aspectRatio: "16 / 10", borderRadius: 20 }} />)}
+            : [0, 1].map((i) => <span key={i} className="tvt-skel" style={{ flex: "0 0 86%", maxWidth: 460, aspectRatio: "16 / 10", borderRadius: 28 }} />)}
         </div>
       </section>
       {plan.rows.map((row) => <TmdbShelf key={row.path} row={row} tmdbKey={tmdbKey} statusOf={statusOf} onOpen={onOpen} />)}
@@ -596,16 +601,16 @@ function HeroCard({ tile, rank, status, onOpen }) {
   return (
     <button type="button" className="tvt-wide-btn tvt-hero-card" onClick={() => onOpen(tile)} style={{
       position: "relative", flex: "0 0 86%", maxWidth: 460, aspectRatio: "16 / 10", scrollSnapAlign: "start",
-      borderRadius: 20, overflow: "hidden", border: "none", padding: 0, margin: 0,
+      borderRadius: 28, overflow: "hidden", border: "none", padding: 0, margin: 0,
       background: "var(--bg-2)", color: "#fff", textAlign: "left", font: "inherit", cursor: "pointer",
     }}>
       <Backdrop path={tile.backdrop} url={tile.banner} poster={tile.poster} img={tile.img} title={tile.title} />
       <span aria-hidden style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,0.82) 100%)" }} />
       <span style={{ position: "absolute", left: 16, right: 16, bottom: 14 }}>
-        <span style={{ display: "block", fontSize: 11.5, fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase", color: "rgba(255,255,255,0.75)" }}>
+        <span style={{ display: "block", fontSize: 13, fontWeight: 500, color: "rgba(255,255,255,0.8)" }}>
           #{rank} · {tile.anime ? (tile.kind === "tv" ? "Anime" : "Anime Movie") : tile.kind === "tv" ? "Show" : "Movie"}
         </span>
-        <span style={{ display: "block", fontSize: 19, fontWeight: 700, letterSpacing: "-0.02em", marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{tile.title}</span>
+        <span style={{ display: "block", fontSize: 22, fontWeight: 500, letterSpacing: "-0.03em", marginTop: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{tile.title}</span>
         <span style={{ display: "block", fontSize: 13, color: "rgba(255,255,255,0.85)", marginTop: 2 }}>{animeMeta(tile)}</span>
       </span>
       {status && <StatusBadge status={status} />}
@@ -630,16 +635,16 @@ function TmdbShelf({ row, tmdbKey, statusOf, onOpen }) {
 function SearchField({ value, onChange, placeholder = "Shows, Movies and More" }) {
   return (
     <form role="search" onSubmit={(e) => { e.preventDefault(); e.currentTarget.querySelector("input")?.blur(); }} style={{ position: "relative", marginBottom: 12 }}>
-      <span aria-hidden style={{ position: "absolute", left: 10, top: 0, bottom: 0, display: "flex", alignItems: "center", color: "var(--ink-faint)", pointerEvents: "none" }}>
+      <span aria-hidden style={{ position: "absolute", left: 16, top: 0, bottom: 0, display: "flex", alignItems: "center", color: "var(--ink-faint)", pointerEvents: "none" }}>
         <SearchIcon />
       </span>
       <input type="search" className="tvt-search" value={value} onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder} aria-label={placeholder} enterKeyHint="search"
         autoComplete="off" autoCorrect="off" spellCheck={false}
-        style={{ width: "100%", background: "var(--fill)", border: "none", borderRadius: 12, padding: "10px 38px 10px 35px", fontSize: 16, color: "var(--ink)" }} />
+        style={{ width: "100%", background: "var(--field)", border: "none", borderRadius: 999, padding: "13px 42px 13px 44px", fontSize: 16, color: "var(--ink)" }} />
       {value && (
         <button type="button" onClick={() => onChange("")} aria-label="Clear search" style={{
-          position: "absolute", right: 4, top: 0, bottom: 0, width: 34, display: "flex", alignItems: "center", justifyContent: "center",
+          position: "absolute", right: 6, top: 0, bottom: 0, width: 40, display: "flex", alignItems: "center", justifyContent: "center",
           background: "none", border: "none", padding: 0, cursor: "pointer", color: "var(--bg)",
         }}>
           <span style={{ width: 18, height: 18, borderRadius: 999, background: "var(--ink-faint)", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><XIcon size={8} /></span>
@@ -670,24 +675,24 @@ function SearchList({ state, kind, source = "TMDB", statusOf, onOpen, onAdd }) {
         const busy = adding.has(tileKey(t));
         return (
           <AnimatedRow key={tileKey(t)} index={i}>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--bg-1)", border: "1px solid var(--card-edge)", borderRadius: 18, padding: "10px 8px 10px 10px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--bg-1)", border: "1px solid var(--card-edge)", borderRadius: 24, padding: "10px 8px 10px 10px" }}>
               <button type="button" className="tvt-wide-btn" onClick={() => onOpen(t)} style={{
                 flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12, padding: 0, margin: 0,
                 background: "transparent", border: "none", textAlign: "left", color: "inherit", font: "inherit", cursor: "pointer",
               }}>
                 <Poster item={t} />
                 <span style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
-                  <span style={{ fontSize: 14.5, fontWeight: 600, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.title}</span>
+                  <span style={{ fontSize: 15.5, fontWeight: 500, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.title}</span>
                   <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 13, color: "var(--ink-dim)" }}>
                     <KindChip kind={t.kind} anime={t.anime} />
                     {animeMeta(t) && <span className="mono">{animeMeta(t)}</span>}
-                    {status && <span key={status} className="tvt-pop" style={{ color: "var(--accent)", fontWeight: 600 }}>{statusLabel(status)}</span>}
+                    {status && <span key={status} className="tvt-pop" style={{ color: "var(--accent)", fontWeight: 500 }}>{statusLabel(status)}</span>}
                   </span>
                 </span>
               </button>
               {onAdd && !status ? (
                 <button type="button" onClick={() => add(t)} disabled={busy} aria-label={`Add ${t.title} to your Watchlist`} title="Add to Watchlist" style={{
-                  ...iconBtn(38), background: "color-mix(in oklab, var(--accent) 16%, transparent)", color: "var(--accent)", opacity: busy ? 0.5 : 1,
+                  ...iconBtn(44), background: "var(--tone-sun)", color: "var(--accent)", opacity: busy ? 0.5 : 1,
                 }}>{busy ? <span className="tvt-ptr-spin" style={{ display: "inline-flex" }}><ActivityIcon size={18} /></span> : <PlusIcon size={18} />}</button>
               ) : (
                 <span aria-hidden style={{ color: "var(--ink-faint)", display: "inline-flex", padding: "0 6px" }}>{status ? <span className="tvt-check-pop" style={{ display: "inline-flex", color: "var(--accent)" }}><CheckIcon size={16} /></span> : <ChevronIcon />}</span>
@@ -700,4 +705,4 @@ function SearchList({ state, kind, source = "TMDB", statusOf, onOpen, onAdd }) {
   );
 }
 
-Object.assign(window, { titleKey, tileKey, animeMeta, useLibraryIndex, Backdrop, PosterCard, Shelf, upNextInfo, watchingGroup, GROUP_NAMES, LongList, WatchingView, ExploreView, SearchField });
+Object.assign(window, { atRewatch, titleKey, tileKey, animeMeta, useLibraryIndex, Backdrop, PosterCard, Shelf, upNextInfo, watchingGroup, GROUP_NAMES, LongList, WatchingView, ExploreView, SearchField });

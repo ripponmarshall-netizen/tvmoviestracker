@@ -106,18 +106,32 @@ function ProfileView({ items, tmdbKey, session, sync, avatar, setAvatar, usernam
 
   return (
     <main className="tvt-view tvt-page" style={{ padding: "8px var(--pad-r) calc(120px + var(--safe-bottom)) var(--pad-l)" }}>
-      <ScreenTitle title="Profile" action={{ icon: <GearIcon size={19} />, label: "Settings", onClick: onSettings }} />
+      <ScreenTitle title="Profile" />
       <ProfileHeader items={items} session={session} sync={sync} avatar={avatar} setAvatar={setAvatar} username={username} onEdit={onEditProfile} />
+      {/* Nothing online yet: the list is only as safe as this device. */}
+      {cloudOn && !session && items.length > 0 && (
+        <button type="button" className="tvt-wide-btn" onClick={onSettings} style={{
+          width: "100%", display: "flex", alignItems: "center", gap: 12, margin: "-12px 0 26px", padding: "14px 16px 14px 14px",
+          background: "var(--tone-sky)", border: "none", borderRadius: 26, textAlign: "left", color: "inherit", font: "inherit", cursor: "pointer",
+        }}>
+          <span aria-hidden className="tvt-settings-icon" style={{ "--tint": "var(--tv)" }}><CloudIcon size={19} /></span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: "block", fontSize: 15.5, fontWeight: 500 }}>Save your list online</span>
+            <span style={{ display: "block", fontSize: 13, color: "var(--ink-dim)", marginTop: 1, lineHeight: 1.35 }}>It's only on this device. Sign in to back it up and sync.</span>
+          </span>
+          <ChevronIcon size={13} />
+        </button>
+      )}
 
       <SectionHeader title="Watch Time" detail={pending ? "Updating…" : null} />
       <WatchTimeCard s={s} />
       <div className="tvt-tiles" style={{ marginBottom: 26 }}>
-        <StatTile label="Episodes" value={s.episodes.toLocaleString("en-GB")} color="var(--tv)" icon={<PlayIcon size={16} />} />
-        <StatTile label="Movies" value={s.movies.toLocaleString("en-GB")} color="var(--movie)" icon={<CheckCircleIcon size={16} />} />
-        <StatTile label="Shows finished" value={s.showsDone} color="var(--ok)" icon={<CheckIcon size={15} />} />
-        <StatTile label="Your average" value={s.rated ? (s.ratingSum / s.rated).toFixed(1) : "–"} color="var(--star)" icon={<StarIcon size={15} filled />} />
-        {s.anime > 0 && <StatTile label="Anime" value={s.anime.toLocaleString("en-GB")} color="var(--anime)" icon={<AnimeIcon size={15} />} />}
-        {s.anime > 0 && <StatTile label="Anime time" value={fmtRuntime(s.animeMin)} color="var(--anime)" icon={<AnimeIcon size={15} />} />}
+        <StatTile tone="var(--tone-sky)" label="Episodes" value={s.episodes.toLocaleString("en-GB")} color="var(--tv)" icon={<PlayIcon size={16} />} />
+        <StatTile tone="var(--tone-plum)" label="Movies" value={s.movies.toLocaleString("en-GB")} color="var(--movie)" icon={<CheckCircleIcon size={16} />} />
+        <StatTile tone="var(--tone-sage)" label="Shows finished" value={s.showsDone} color="var(--ok)" icon={<CheckIcon size={15} />} />
+        <StatTile tone="var(--tone-cream)" label="Your average" value={s.rated ? (s.ratingSum / s.rated).toFixed(1) : "–"} color="var(--star)" icon={<StarIcon size={15} filled />} />
+        {s.anime > 0 && <StatTile tone="var(--tone-rose)" label="Anime" value={s.anime.toLocaleString("en-GB")} color="var(--anime)" icon={<AnimeIcon size={15} />} />}
+        {s.anime > 0 && <StatTile tone="var(--tone-rose)" label="Anime time" value={fmtRuntime(s.animeMin)} color="var(--anime)" icon={<AnimeIcon size={15} />} />}
       </div>
 
       <ActivitySection items={items} tmdbKey={tmdbKey} onOpenItem={onOpenItem} onImportCsv={onImportCsv} />
@@ -130,7 +144,7 @@ function ProfileView({ items, tmdbKey, session, sync, avatar, setAvatar, usernam
             {genres.map(([name, min], i) => (
               <div key={name} style={{ marginTop: i ? 14 : 0 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 14.5, marginBottom: 6 }}>
-                  <span style={{ fontWeight: 600 }}>{name}</span>
+                  <span style={{ fontWeight: 500 }}>{name}</span>
                   <span className="mono" style={{ color: "var(--ink-dim)" }}>{fmtRuntime(min)}</span>
                 </div>
                 <ProgressBar value={min / genres[0][1]} height={6} />
@@ -177,10 +191,10 @@ function ProfileHeader({ items, session, sync, avatar, setAvatar, username, onEd
   return (
     <section style={{
       position: "relative", overflow: "hidden", textAlign: "center", marginBottom: 26, padding: "24px 18px 18px",
-      background: "var(--bg-1)", border: "1px solid var(--card-edge)", borderRadius: 24,
+      background: "var(--bg-1)", borderRadius: 30,
     }}>
-      {/* A wash of the accent behind the picture. */}
-      <span aria-hidden style={{ position: "absolute", left: 0, right: 0, top: 0, height: 120, background: "linear-gradient(180deg, color-mix(in oklab, var(--accent) 22%, transparent), transparent)", pointerEvents: "none" }} />
+      {/* The sun going down behind the picture. */}
+      <span aria-hidden style={{ position: "absolute", left: 0, right: 0, top: 0, height: 170, background: "radial-gradient(75% 100% at 50% 0%, var(--wash-1), transparent), radial-gradient(60% 90% at 100% 0%, var(--wash-3), transparent), radial-gradient(60% 90% at 0% 0%, var(--wash-2), transparent)", pointerEvents: "none" }} />
       <button type="button" onClick={choose} aria-label={avatar ? "Change profile picture" : "Add a profile picture"} style={{
         position: "relative", display: "inline-flex", padding: 3, margin: 0, borderRadius: 999, cursor: "pointer",
         background: "var(--bg-1)", border: "none", boxShadow: "0 12px 30px -14px rgba(0,0,0,0.7)",
@@ -189,16 +203,16 @@ function ProfileHeader({ items, session, sync, avatar, setAvatar, username, onEd
         <span aria-hidden style={{
           position: "absolute", right: 0, bottom: 0, width: 30, height: 30, borderRadius: 999,
           display: "inline-flex", alignItems: "center", justifyContent: "center",
-          background: "var(--accent)", color: "var(--accent-ink)", border: "3px solid var(--bg-1)",
+          background: "var(--btn)", color: "var(--btn-ink)", border: "3px solid var(--bg-1)",
         }}><CameraIcon size={14} /></span>
       </button>
       {input}
       <div style={{ position: "relative", marginTop: 12 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
           {username ? (
-            <div key={username} className="tvt-pop" style={{ fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em", overflowWrap: "anywhere", minWidth: 0 }}>{username}</div>
+            <div key={username} className="tvt-pop" style={{ fontSize: 27, fontWeight: 500, letterSpacing: "-0.03em", overflowWrap: "anywhere", minWidth: 0 }}>{username}</div>
           ) : (
-            <button type="button" onClick={onEdit} style={{ background: "none", border: "none", padding: "2px 6px", color: "var(--accent)", fontSize: 17, fontWeight: 600, cursor: "pointer" }}>
+            <button type="button" onClick={onEdit} style={{ background: "none", border: "none", padding: "2px 6px", color: "var(--accent)", fontSize: 17, fontWeight: 500, cursor: "pointer" }}>
               Set a username
             </button>
           )}
@@ -210,12 +224,12 @@ function ProfileHeader({ items, session, sync, avatar, setAvatar, username, onEd
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", margin: "16px 0 14px", padding: "12px 0", borderTop: "1px solid var(--line-soft)", borderBottom: "1px solid var(--line-soft)" }}>
         {tally.map((t, i) => (
           <div key={t.l} style={{ borderLeft: i ? "1px solid var(--line-soft)" : "none" }}>
-            <div key={t.n} className="mono tvt-pop" style={{ fontSize: 19, fontWeight: 700 }}>{t.n.toLocaleString("en-GB")}</div>
-            <div style={{ fontSize: 12, color: "var(--ink-dim)", marginTop: 1 }}>{t.l}</div>
+            <div key={t.n} className="mono tvt-pop" style={{ fontSize: 24, fontWeight: 450, letterSpacing: "-0.03em" }}>{t.n.toLocaleString("en-GB")}</div>
+            <div style={{ fontSize: 13, color: "var(--ink-dim)", marginTop: 1 }}>{t.l}</div>
           </div>
         ))}
       </div>
-      <button type="button" onClick={onEdit} style={{ ...ghostBtn(), borderRadius: 999, padding: "9px 20px", display: "inline-flex", alignItems: "center", gap: 6 }}>
+      <button type="button" onClick={onEdit} style={{ ...ghostBtn(), display: "inline-flex", alignItems: "center", gap: 6 }}>
         <PencilIcon size={15} />Edit Profile
       </button>
     </section>
@@ -249,7 +263,7 @@ function SyncBadge({ sync }) {
         color: look.c, opacity: look.o, background: `color-mix(in oklab, ${look.c} 20%, transparent)`,
         boxShadow: `inset 0 0 0 1.5px color-mix(in oklab, ${look.c} 55%, transparent)`,
       }}>
-        {look.alert ? <span aria-hidden style={{ fontSize: 13, fontWeight: 800, lineHeight: 1 }}>!</span> : <CheckIcon size={12} />}
+        {look.alert ? <span aria-hidden style={{ fontSize: 13, fontWeight: 700, lineHeight: 1 }}>!</span> : <CheckIcon size={12} />}
       </span>
     </button>
   );
@@ -374,8 +388,8 @@ function Avatar({ src, name, email, size = 56 }) {
     <span aria-hidden style={{
       width: size, height: size, borderRadius: 999, flexShrink: 0, overflow: "hidden",
       display: "inline-flex", alignItems: "center", justifyContent: "center",
-      background: "linear-gradient(145deg, color-mix(in oklab, var(--accent) 85%, #fff), color-mix(in oklab, var(--accent) 60%, #000))",
-      color: "#fff", fontSize: Math.round(size * 0.43), fontWeight: 700,
+      background: "linear-gradient(160deg, #ffb35c, #f8643f 48%, #a5386f)",
+      color: "#fff", fontSize: Math.round(size * 0.43), fontWeight: 500,
     }}>
       {src ? <img key={src} src={src} alt="" className="tvt-pop" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
         : initial || <PersonIcon size={Math.round(size / 2)} />}
@@ -414,20 +428,20 @@ function WatchTimeCard({ s }) {
     { l: "Movies", c: "var(--chart-movie)", min: s.movieMin, n: plural(s.movies, "movie") },
   ];
   return (
-    <Card style={{ marginBottom: 10 }}>
+    <Card style={{ marginBottom: 10, background: "var(--tone-sun)" }}>
       <div className="label">Total watched</div>
       <div aria-label={`${fmtRuntime(s.minutes) || "0m"} watched`} style={{ display: "flex", alignItems: "baseline", gap: 10, marginTop: 2 }}>
         {parts.map(([n, u]) => (
           <span key={u} aria-hidden>
-            <span key={n} className="mono tvt-pop" style={{ fontSize: 34, fontWeight: 700, letterSpacing: "-0.03em" }}>{n}</span>
-            <span style={{ fontSize: 15, fontWeight: 600, color: "var(--ink-dim)", marginLeft: 2 }}>{u}</span>
+            <span key={n} className="mono tvt-pop" style={{ fontSize: 52, fontWeight: 400, lineHeight: 1.1, letterSpacing: "-0.045em" }}>{n}</span>
+            <span style={{ fontSize: 20, color: "var(--ink-dim)", marginLeft: 2 }}>{u}</span>
           </span>
         ))}
       </div>
       <div style={{ fontSize: 13, color: "var(--ink-dim)", marginTop: 2 }}>
         {Math.round(s.minutes / 60).toLocaleString("en-GB")} hours across {plural(s.titles, "title")}
       </div>
-      <div aria-hidden style={{ display: "flex", height: 10, borderRadius: 5, overflow: "hidden", background: "var(--fill)", margin: "16px 0 12px" }}>
+      <div aria-hidden style={{ display: "flex", height: 10, borderRadius: 5, overflow: "hidden", background: "color-mix(in oklab, var(--ink) 10%, transparent)", margin: "18px 0 14px", gap: 2 }}>
         <span style={{ width: `${share * 100}%`, background: "var(--chart-tv)", transition: "width 0.6s var(--ease-snappy)" }} />
         <span style={{ width: `${s.minutes ? (1 - share) * 100 : 0}%`, background: "var(--chart-movie)", transition: "width 0.6s var(--ease-snappy)" }} />
       </div>
@@ -437,8 +451,8 @@ function WatchTimeCard({ s }) {
             <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, color: "var(--ink-dim)" }}>
               <span style={{ width: 8, height: 8, borderRadius: 999, background: x.c }} />{x.l}
             </div>
-            <div className="mono" style={{ fontSize: 16, fontWeight: 700, marginTop: 2 }}>{fmtRuntime(x.min) || "0m"}</div>
-            <div style={{ fontSize: 12, color: "var(--ink-faint)" }}>{x.n}</div>
+            <div className="mono" style={{ fontSize: 16, fontWeight: 600, marginTop: 2 }}>{fmtRuntime(x.min) || "0m"}</div>
+            <div style={{ fontSize: 13, color: "var(--ink-dim)" }}>{x.n}</div>
           </div>
         ))}
       </div>
@@ -446,13 +460,13 @@ function WatchTimeCard({ s }) {
   );
 }
 
-function StatTile({ label, value, color, icon }) {
+function StatTile({ label, value, color, icon, tone }) {
   return (
-    <div style={{ background: "var(--bg-1)", border: "1px solid var(--card-edge)", borderRadius: 18, padding: "12px 14px" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, color: "var(--ink-dim)" }}>
+    <div style={{ background: tone || "var(--bg-1)", borderRadius: 24, padding: "14px 16px" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13.5, color: "var(--ink-dim)" }}>
         <span style={{ color, display: "inline-flex" }}>{icon}</span>{label}
       </div>
-      <div key={value} className="mono tvt-pop" style={{ fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em", marginTop: 4 }}>{value}</div>
+      <div key={value} className="mono tvt-pop" style={{ fontSize: 28, fontWeight: 450, letterSpacing: "-0.035em", marginTop: 4 }}>{value}</div>
     </div>
   );
 }
@@ -488,7 +502,7 @@ function BadgeMedal({ badge, value }) {
           filter: got ? "none" : "grayscale(1)", opacity: got ? 1 : 0.45,
         }}>{badge.icon}</span>
       </span>
-      <span className="tvt-clamp-2" style={{ fontSize: 11.5, fontWeight: 600, lineHeight: 1.2, marginTop: 6, color: got ? "var(--ink)" : "var(--ink-dim)" }}>{badge.name}</span>
+      <span className="tvt-clamp-2" style={{ fontSize: 11.5, fontWeight: 500, lineHeight: 1.2, marginTop: 6, color: got ? "var(--ink)" : "var(--ink-dim)" }}>{badge.name}</span>
       {!got && <span className="mono" style={{ display: "block", fontSize: 10.5, color: "var(--ink-faint)", marginTop: 2 }}>{progress}</span>}
     </button>
   );
@@ -499,19 +513,19 @@ function BadgeMedal({ badge, value }) {
    tint, label, sub, detail, onClick }. */
 function ListRows({ rows }) {
   return (
-    <div style={{ background: "var(--bg-1)", border: "1px solid var(--card-edge)", borderRadius: 20, overflow: "hidden", marginBottom: 26 }}>
+    <div style={{ background: "var(--bg-1)", borderRadius: 26, overflow: "hidden", marginBottom: 26 }}>
       {rows.map((r, i) => (
         <button key={r.key} type="button" className="tvt-wide-btn" onClick={r.onClick} style={{
           width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "0 14px", margin: 0,
           background: "transparent", border: "none", textAlign: "left", color: "inherit", font: "inherit", cursor: "pointer",
         }}>
-          <span aria-hidden style={{ width: 30, height: 30, borderRadius: 8, flexShrink: 0, background: r.tint || "var(--accent)", color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+          <span aria-hidden className="tvt-settings-icon" style={{ "--tint": r.tint || "var(--accent)" }}>
             {r.icon}
           </span>
           {/* The divider starts after the icon, as in iOS lists. */}
-          <span style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 8, padding: r.sub ? "11px 0" : "14px 0", borderTop: i ? "1px solid var(--line-soft)" : "none" }}>
+          <span style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 8, minHeight: 62, padding: "10px 0", borderTop: i ? "1px solid var(--line-soft)" : "none" }}>
             <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: "block", fontSize: 15 }}>{r.label}</span>
+              <span style={{ display: "block", fontSize: 15.5, fontWeight: 500 }}>{r.label}</span>
               {r.sub && <span style={{ display: "block", fontSize: 12.5, color: "var(--ink-dim)", marginTop: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.sub}</span>}
             </span>
             {r.detail != null && <span className="mono" style={{ fontSize: 14, color: "var(--ink-dim)" }}>{r.detail}</span>}

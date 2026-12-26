@@ -10,7 +10,8 @@
    rewatch ticked through, a movie watched again. A date already there
    isn't added twice, so reading a file again doesn't double it. It's kept
    on this device only (IndexedDB `tvt-log`; a big history runs to a few
-   hundred KB, more than localStorage should carry), not synced.
+   hundred KB, more than localStorage should carry), not synced, but a
+   backup file carries it.
 
    Keys: "t:<item id>:<season>:<episode>" for an episode, "m:<item id>"
    for a movie. Values: the times watched, oldest first, as minutes since
@@ -110,6 +111,19 @@ function unlogWatch(key, at) {
   saveWatchLog();
   watchLogNotify();
 }
+/* The whole history, for a backup file, and a backup's folded back in
+   (dates already here aren't added twice). */
+const watchLogData = () => watchLog;
+function mergeWatchLog(entries) {
+  if (!entries || typeof entries !== "object" || Array.isArray(entries)) return;
+  for (const [key, mins] of Object.entries(entries)) {
+    if (!/^(t:[^:]+:\d+:\d+|m:[^:]+)$/.test(key) || !Array.isArray(mins)) continue;
+    const good = mins.filter((m) => Number.isInteger(m) && m > 0);
+    if (good.length) watchLog[key] = unionMins(watchLog[key], good);
+  }
+  saveWatchLog();
+  watchLogNotify();
+}
 /* How many of `entries` the history doesn't already have. */
 const newWatches = (entries) => entries.filter(({ key, at }) => !(watchLog[key] || []).includes(toLogMin(at))).length;
 
@@ -151,4 +165,4 @@ function useWatchLog() {
   return { ...watchLogEvents, version: watchLogVersion, ready: watchLogReady };
 }
 
-Object.assign(window, { logWatches, unlogWatch, newWatches, logWatchStep, watchKey, useWatchLog });
+Object.assign(window, { watchLogData, mergeWatchLog, logWatches, unlogWatch, newWatches, logWatchStep, watchKey, useWatchLog });

@@ -135,9 +135,14 @@ function csvStatus(v) {
    date"). With no episode in the file, the show is caught up to its
    latest episode once it's linked to TMDB. */
 const csvCaughtUp = (v) => /^(uptodate|caughtup|allcaughtup|uptodatewatching)$/.test(normHead(v));
-/* A date as ISO, or "" (Safari won't read "2024-01-31 20:15:00"). */
+/* A date as ISO, or "" (Safari won't read "2024-01-31 20:15:00", nor with
+   " UTC" or a zone like " +0000" after it). */
 function csvDate(v) {
-  const t = Date.parse(String(v || "").trim().replace(/^(\d{4}-\d\d-\d\d) (\d)/, "$1T$2"));
+  let s = String(v || "").trim();
+  if (/^\d{4}-\d\d-\d\d/.test(s)) s = s.replace(/^(.{10}) (\d)/, "$1T$2").replace(/\s*(?:UTC|GMT|Z)$/i, "Z")
+    .replace(/\s*([+-]\d\d):?(\d\d)$/, (m, h, min, at, all) => (/T\d/.test(all) ? `${h}:${min}` : m));
+  // A bare day (or "UTC" after one) is that day.
+  const t = Date.parse(/^\d{4}-\d\d-\d\dZ$/.test(s) ? s.slice(0, 10) : s);
   return t ? new Date(t).toISOString() : "";
 }
 
@@ -653,10 +658,10 @@ function CsvImportSheet({ items, tmdbKey, onImport, onClose }) {
       </div>
       {files.map((f, i) => (
         <AnimatedRow key={f.id} index={i} gap={10}>
-          <div style={{ background: "var(--bg-2)", borderRadius: 16, padding: 12 }}>
+          <div style={{ background: "var(--bg-2)", borderRadius: 20, padding: 12 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 14.5, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</div>
+                <div style={{ fontSize: 14.5, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</div>
                 <div style={{ fontSize: 12.5, color: f.error ? "var(--danger)" : "var(--ink-dim)", marginTop: 2 }}>
                   {f.error || [
                     plural(f.recs.length, "title"),
@@ -690,15 +695,15 @@ function CsvImportSheet({ items, tmdbKey, onImport, onClose }) {
       <input ref={fileRef} type="file" accept=".csv,text/csv,text/comma-separated-values,text/plain" multiple onChange={pick} hidden />
       {shelf.length > 0 && (
         <div style={{ marginTop: 16 }}>
-          <div style={{ fontSize: 13, fontWeight: 600, color: "var(--ink-dim)", margin: "0 4px 6px" }}>Recent Files</div>
+          <div style={{ fontSize: 13, fontWeight: 500, color: "var(--ink-dim)", margin: "0 4px 6px" }}>Recent Files</div>
           <div style={{ ...note, fontSize: 12.5, margin: "0 4px 8px" }}>
             Read one again to bring in anything this version of the app understands that it didn't before, and to retry
             matching titles without a poster. Kept on this device only.
           </div>
           {shelf.map((r) => (
-            <div key={r.name} style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--bg-2)", borderRadius: 14, padding: "8px 8px 8px 12px", marginBottom: 6 }}>
+            <div key={r.name} style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--bg-2)", borderRadius: 18, padding: "8px 8px 8px 12px", marginBottom: 6 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 14, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.name}</div>
+                <div style={{ fontSize: 14, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.name}</div>
                 <div style={{ fontSize: 12, color: "var(--ink-faint)", marginTop: 1 }}>
                   {[CSV_ROLES.find((x) => x.v === r.role)?.l, fmtSize(r.size), `imported ${fmtAgo(Date.parse(r.saved))}`].filter(Boolean).join(" · ")}
                 </div>
@@ -711,8 +716,8 @@ function CsvImportSheet({ items, tmdbKey, onImport, onClose }) {
       )}
       {plan && (
         <div className="tvt-pop" style={{ ...note, marginTop: 14 }}>
-          <span className="mono" style={{ color: "var(--ink)", fontWeight: 600 }}>{plan.added}</span> new ·{" "}
-          <span className="mono" style={{ color: "var(--ink)", fontWeight: 600 }}>{plan.updated}</span> updated ·{" "}
+          <span className="mono" style={{ color: "var(--ink)", fontWeight: 500 }}>{plan.added}</span> new ·{" "}
+          <span className="mono" style={{ color: "var(--ink)", fontWeight: 500 }}>{plan.updated}</span> updated ·{" "}
           <span className="mono">{plan.same}</span> already up to date.
           {into && <> Into {into}.</>}
           {fresh > 0 && ` ${fmtWatches(fresh)} with dates go to your Activity charts on Profile.`}

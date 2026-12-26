@@ -2,10 +2,9 @@
 
 // Offline support. The app's own files are network-first: a deploy shows
 // up on the next reload, with no cache version to remember to bump, and
-// the cached copy is the fallback when offline. Change CACHE only to throw
-// the whole cache away.
-const CACHE = "tvt-v1";
-const FONT_CACHE = "tvt-fonts-v1";
+// the cached copy is the fallback when offline or on a crawling signal.
+// Change CACHE only to throw the whole cache away.
+const CACHE = "tvt-v2";
 // TMDB posters and stills you've seen, so they show offline and at once on
 // the next launch. Past IMG_MAX the oldest are dropped.
 const IMG_CACHE = "tvt-img-v1";
@@ -42,23 +41,29 @@ const ASSETS = [
   "./apple-touch-icon.png",
 ];
 
-// React, Supabase and Babel load from a CDN at pinned versions
-// (index.html). Those files never change, so they are cache-first. Calls
-// to Supabase, TMDB, TVmaze, Wikidata, Trakt, AniList and Open Library pass straight through.
-const CDN_ASSETS = [
-  "https://unpkg.com/react@18.3.1/umd/react.production.min.js",
-  "https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js",
-  "https://unpkg.com/@supabase/supabase-js@2.117.3/dist/umd/supabase.js",
-  "https://unpkg.com/@babel/standalone@7.29.0/babel.min.js",
+// React, Babel and the font, at pinned versions. They never change under
+// the same name, so they are cache-first. Calls to Neon, TMDB, TVmaze,
+// Wikidata, Trakt, AniList and Open Library pass straight through.
+const VENDOR = [
+  "./vendor/react.production.min.js",
+  "./vendor/react-dom.production.min.js",
+  "./vendor/babel.min.js",
+  "./vendor/figtree.woff2",
 ];
-const CDN_HOSTS = new Set(["unpkg.com"]);
+
+// Files are cached by address alone: index.html adds ?v= to its scripts so
+// a new release never meets an old file in the browser's own cache.
+const keyOf = (u) => {
+  const url = new URL(u, self.location.href);
+  return url.origin + url.pathname;
+};
 
 // Cache each file on its own: cache.addAll() is all-or-nothing.
-const precache = (cache, urls, init) =>
+const precache = (cache, urls) =>
   Promise.all(
     urls.map((u) =>
-      fetch(new Request(u, init))
-        .then((res) => (res.ok ? cache.put(u, res) : null))
+      fetch(new Request(u, { cache: "reload" }))
+        .then((res) => (res.ok ? cache.put(keyOf(u), res) : null))
         .catch(() => null),
     ),
   );
@@ -80,16 +85,13 @@ self.addEventListener("install", (e) => {
   e.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) =>
-        Promise.all([
-          precache(cache, ASSETS, { cache: "reload" }),
-          precache(cache, CDN_ASSETS, { mode: "cors", credentials: "omit" }),
-        ]),
-      )
+      .then((cache) => precache(cache, [...ASSETS, ...VENDOR]))
       .then(() => self.skipWaiting()),
   );
 });
 
+// Only this app's own old caches go: other apps on the same address
+// (github.io) keep theirs here too.
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches
@@ -97,7 +99,7 @@ self.addEventListener("activate", (e) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((k) => k !== CACHE && k !== FONT_CACHE && k !== IMG_CACHE)
+            .filter((k) => k.startsWith("tvt-") && k !== CACHE && k !== IMG_CACHE)
             .map((k) => caches.delete(k)),
         ),
       )
@@ -105,30 +107,43 @@ self.addEventListener("activate", (e) => {
   );
 });
 
+// On a crawling signal, waiting on the network for every file would leave
+// the loading screen up for minutes: after SLOW_MS the cached copy is
+// used, and for the next half minute it's used at once, so one launch
+// doesn't mix a new file with old ones more than it must.
+const SLOW_MS = 4000;
+let slowUntil = 0;
+
+function appFile(request) {
+  const key = keyOf(request.url);
+  // Ask GitHub Pages whether the file changed, rather than trust the
+  // browser's own copy (good for 10 minutes), which could mix versions.
+  const network = fetch(new Request(request, { cache: "no-cache" })).then((res) => {
+    // Only a good response replaces the cached copy.
+    if (res.ok) {
+      const copy = res.clone();
+      caches.open(CACHE).then((c) => c.put(key, copy)).catch(() => {});
+    }
+    return res;
+  });
+  const cached = caches.open(CACHE).then((c) => c.match(key)).then((hit) =>
+    hit || (request.mode === "navigate" ? caches.open(CACHE).then((c) => c.match(keyOf("./index.html"))) : undefined));
+  const slow = new Promise((resolve) => {
+    setTimeout(resolve, Date.now() < slowUntil ? 0 : SLOW_MS);
+  }).then(() => cached).then((hit) => {
+    if (!hit) return network;
+    slowUntil = Date.now() + 30000;
+    return hit;
+  });
+  return Promise.race([
+    network.then((res) => (res.ok ? res : cached.then((hit) => hit || res)), () => cached.then((hit) => hit || Response.error())),
+    slow.catch(() => cached.then((hit) => hit || Response.error())),
+  ]);
+}
+
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
   const url = new URL(e.request.url);
-
-  // Google Fonts: stale-while-revalidate.
-  if (
-    url.hostname === "fonts.googleapis.com" ||
-    url.hostname === "fonts.gstatic.com"
-  ) {
-    e.respondWith(
-      caches.open(FONT_CACHE).then((cache) =>
-        cache.match(e.request).then((cached) => {
-          const fresh = fetch(e.request)
-            .then((res) => {
-              cache.put(e.request, res.clone());
-              return res;
-            })
-            .catch(() => cached);
-          return cached || fresh;
-        }),
-      ),
-    );
-    return;
-  }
 
   // TMDB and AniList images: cache-first. Fetched with CORS (TMDB's image server
   // allows it), so the cache holds real responses rather than opaque ones,
@@ -142,7 +157,7 @@ self.addEventListener("fetch", (e) => {
             cached ||
             fetch(e.request.url, { mode: "cors", credentials: "omit" })
               .then((res) => {
-                if (res.ok) cache.put(e.request.url, res.clone()).then(trimImagesSoon);
+                if (res.ok) cache.put(e.request.url, res.clone()).then(trimImagesSoon).catch(() => {});
                 return res;
               })
               .catch(() => fetch(e.request)),
@@ -152,47 +167,24 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // Pinned CDN scripts: cache-first.
-  if (CDN_HOSTS.has(url.hostname)) {
+  if (url.origin !== self.location.origin || !url.pathname.startsWith(new URL("./", self.location.href).pathname)) return;
+
+  // Pinned scripts and the font: cache-first.
+  if (url.pathname.includes("/vendor/")) {
     e.respondWith(
-      caches.match(e.request, { ignoreVary: true }).then(
-        (cached) =>
-          cached ||
-          fetch(e.request).then((res) => {
-            if (res.ok) {
-              const copy = res.clone();
-              caches.open(CACHE).then((c) => c.put(e.request, copy));
-            }
-            return res;
-          }),
+      caches.open(CACHE).then((cache) =>
+        cache.match(keyOf(url)).then(
+          (cached) =>
+            cached ||
+            fetch(e.request).then((res) => {
+              if (res.ok) cache.put(keyOf(url), res.clone()).catch(() => {});
+              return res;
+            }),
+        ),
       ),
     );
     return;
   }
 
-  // The app's own files: network-first, falling back to the cache (and,
-  // for a page, to the cached shell).
-  if (url.origin !== self.location.origin) return;
-  e.respondWith(
-    fetch(e.request)
-      .then((res) => {
-        // Only a good response replaces the cached copy.
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy));
-        }
-        return res;
-      })
-      .catch(() =>
-        caches
-          .match(e.request, { ignoreSearch: true })
-          .then(
-            (cached) =>
-              cached ||
-              (e.request.mode === "navigate"
-                ? caches.match("./index.html")
-                : undefined),
-          ),
-      ),
-  );
+  e.respondWith(appFile(e.request));
 });

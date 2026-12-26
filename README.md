@@ -5,11 +5,11 @@ A small installable web app (PWA) for keeping track of the shows and movies you'
 - **Watching**: *Up Next*, the next episode of what you've watched in the last 30 days (rolling on to the next season); *Not Started*, shows with no episode ticked yet; *Caught Up*, shows you've seen everything out of; your watchlist, titles like your recent ones, what you've finished lately and *On Hold*, what you haven't watched in a while. Each list folds away under its header, and its **•••** menu acts on all its shows (mark all caught up, move all to Watched or the Watchlist). Every row has a **•••** menu too: tick the next episode, *I'm Caught Up* (jump to the latest episode out), choose the episode you're on, move or remove it.
 - **Explore**: what's trending and popular on TMDB, for shows, movies or both, with search. **Anime** swaps in AniList's shelves (trending, airing this season with each show's next-episode countdown, next season, all-time popular, top rated, films) and searches AniList, in English or Japanese names. A **+** on any search result puts it on your Watchlist without opening it.
 - **Books**: what you're *Reading* (the page you're on, out of how many, with a progress bar), *Want to Read* and *Read*, with how many books and pages you've read this year. Search [Open Library](https://openlibrary.org) by title, author or ISBN; **+** puts a book on Want to Read, and one it hasn't got can be added by hand. Tap a book for its sheet: status, your page (with −10/+10/+25/+50 and *I've Finished It*), rating, note, its description and its details to edit. **Import from Goodreads or StoryGraph** brings in either's CSV export.
-- **Profile**: your username and picture (Edit Profile), with a small green tick beside the name once synced (tap it for details), library counts, total watch time split by shows and movies, top genres, awards for milestones, your library's lists (each with search and a sort dropdown) and CSV import. Settings is the gear beside the Profile title, the only button at the top of any screen; the header is just the logo and name.
+- **Profile**: your username and picture (Edit Profile), with a small green tick beside the name once synced (tap it for details), library counts, total watch time split by shows and movies, top genres, awards for milestones, your library's lists (each with search and a sort dropdown) and CSV import. Settings is the gear at the top of every screen.
 
-Tap any title for its sheet: big artwork, rating, dates and runtime, your status, progress and rating, *Where to Watch* (the services with it in your country, from JustWatch), a show's schedule from TVmaze (your next episode by name, the next to air in your time zone, the latest out, and its days and channel), *Did You Know* from Wikidata (awards, box office against budget, what it's based on, who made it, where it was filmed and set, its series), *On Trakt* (Trakt's rating, watchers and plays), *On AniList* for anime (score, rank, studio, source, season, the next episode to the minute, tags, and its prequels, sequels and spin-offs, each a tap away) and more like it. Sign in to sync your list across devices. Pull down on any screen to refresh: it syncs and fetches what's on screen afresh from TMDB. It uses the same look and motion as the Night Shift Calculator: iOS system colours, light and dark themes, spring animations and sheets you can pull down to close. The loading screen is a strip of film (its frames your own posters) rolling up the screen behind the logo, an old television with a sunset on its screen; once the app is ready the film whooshes off the top and the splash cross-fades into the app as it rises in.
+Tap any title for its sheet: big artwork, rating, dates and runtime, your status, progress and rating, *Where to Watch* (the services with it in your country, from JustWatch), a show's schedule from TVmaze (your next episode by name, the next to air in your time zone, the latest out, and its days and channel), *Did You Know* from Wikidata (awards, box office against budget, what it's based on, who made it, where it was filmed and set, its series), *On Trakt* (Trakt's rating, watchers and plays), *On AniList* for anime (score, rank, studio, source, season, the next episode to the minute, tags, and its prequels, sequels and spin-offs, each a tap away) and more like it. Sign in to sync your list across devices. Pull down on any screen to refresh: it syncs and fetches what's on screen afresh from TMDB. It shares the Night Shift Calculator's look (white cards on warm paper, big light titles, a floating tab bar with the open tab in ink) in a sunset of its own, light and dark, with spring animations and sheets you can pull down to close. The loading screen is a strip of film (its frames your own posters) rolling up the screen behind the logo, an old television with a sunset on its screen; once the app is ready the film whooshes off the top and the splash cross-fades into the app as it rises in.
 
-There's no build step. React and Babel load from a CDN, and the `.jsx` files are compiled in the browser, so you can edit any file on GitHub (even from a phone) and the change is live once Pages redeploys.
+There's no build step and nothing loads from a CDN: React, Babel and the font are in `vendor/`, and the `.jsx` files are compiled in the browser, so you can edit any file on GitHub (even from a phone) and the change is live once Pages redeploys. The `?v=` on each address in `index.html` is `APP_VERSION` in `app.jsx`; change both together (`check.js` checks) so a release never mixes with the last one's files.
 
 ## Run it
 
@@ -26,7 +26,7 @@ Explore, the title sheet's facts, Up Next's season roll-over and the watch-time 
 
 ### Schedules (TVmaze)
 
-Nothing to set up: [TVmaze](https://www.tvmaze.com/api) is free and needs no key. A show is found by its IMDb or TVDB id (from TMDB's details), else by name and year. Its data is licensed CC BY-SA 4.0, so the title sheet links to TVmaze and **Settings → About → Credits** lists it, with TMDB, Supabase and the open-source code the app uses.
+Nothing to set up: [TVmaze](https://www.tvmaze.com/api) is free and needs no key. A show is found by its IMDb or TVDB id (from TMDB's details), else by name and year. Its data is licensed CC BY-SA 4.0, so the title sheet links to TVmaze and **Settings → About → Credits** lists it, with TMDB, Neon and the open-source code the app uses.
 
 The key is stored on the device and, once you're signed in, in your profile, so other devices pick it up. It never goes in the repo.
 
@@ -60,30 +60,28 @@ Books are items like any other (`kind: "book"`), so they sync, back up and undo 
 
 The import goes through the same merge as a CSV import (below): each show moves to the last episode you watched on Trakt (episodes before a progress reset don't count), with when you watched it, so Up Next and On Hold are right; watched movies go to Watched, your watchlist to the Watchlist, and ratings out of 10 become stars. Nothing goes back a step and Undo puts it all back. The Client ID, secret and sign-in stay on the device (`tvt:trakt:v1`); Trakt's sign-in now lasts a day and renews itself.
 
-### Sign-in and sync (Supabase)
+### Sign-in and sync (Neon)
 
-This repo already points at its Supabase project, with the schema applied, so only steps 2 and 3 are left to do. For a fresh project, do all four.
+Already set up: `cloud.jsx` points at the Neon project *Nostalgiaa (TV Tracker)*, with [`neon/schema.sql`](neon/schema.sql) applied. In the app, **Settings → Account & Sync → New Account**, then an email and a password. The list on the phone is uploaded, and the section says how many titles are saved online. On another device, sign in with the same email and password.
 
-1. Run [`supabase/schema.sql`](supabase/schema.sql) in your project's **SQL Editor**. It only adds two `tvt_`-prefixed tables with row-level security, so it can share a project with other apps. It's safe to run again, and running it again is how an existing project picks up new columns (v1.5 added `avatar`, for the profile picture, and v1.6 `username`; until a column is there that setting stays on each device and everything else syncs as usual).
-2. **Authentication → Users → Add user → Create new user**: your email and a password, with *Auto Confirm User* ticked.
-3. **Authentication → Sign In / Providers**: turn off *Allow new users to sign up*, so nobody else can make an account in your project.
-4. Put the project URL and its **publishable** key (Project Settings → API Keys) at the top of `cloud.jsx`. Both are meant to be public; row-level security is what protects the data.
-
-Then **Settings → Account → Sign in**. Sign-in uses a password rather than an emailed link: on iPhone a link opens in Safari, which doesn't share sign-in with the Home Screen app. iCloud Keychain can fill the password in.
+- **Sign-in** is Neon Auth (email and password; *Forgot password* emails a code). Its session is a cookie from another site, which Safari keeps from **iOS 26.2**; on an older version the app says so and carries on without an account. Sign-in uses a password rather than an emailed link because on iPhone a link opens in Safari, which doesn't share sign-in with the Home Screen app.
+- **The data** goes through Neon's Data API. The two URLs at the top of `cloud.jsx` are public endpoints, not secrets; row-level security lets a signed-in person reach only their own rows, and nobody reaches any without signing in.
+- **To close sign-ups** once you have your account: Neon Console → the project → Auth → turn off sign-up with email.
+- **For a fresh project**: turn on Neon Auth and the Data API, add the site's address to Auth's trusted domains, run `neon/schema.sql` in the SQL Editor, refresh the Data API's schema cache, and put the two URLs in `cloud.jsx`.
 
 ## What's in it
 
 | File | What it holds |
 | --- | --- |
 | `index.html` | Theme applied before first paint, the film-strip loading screen and its cross-fade into the app, script tags. If a script fails, the error appears on the loading screen. |
-| `styles.css` | Colour tokens (dark and light), layout tokens (`--page-max`, the side gutters `--pad-l`/`--pad-r`, which clear the notch in landscape and widen on iPad), the responsive grids (`.tvt-tiles`, `.tvt-awards`, `.tvt-hero`), the font (Geist), spring easings, and every animation. |
+| `styles.css` | Colour tokens (dark and light), layout tokens (`--page-max`, the side gutters `--pad-l`/`--pad-r`, which clear the notch in landscape and widen on iPad), the responsive grids (`.tvt-tiles`, `.tvt-awards`, `.tvt-hero`), the font (Figtree), spring easings, and every animation. |
 | `components.jsx` | Shared building blocks: `Card`, `SegToggle`, button styles, `ScreenTitle`, `SectionHeader`, `ProgressBar`, `ModalFrame` (sheets and dialogs), `showMenu` (action sheets), `FoldSection` and `useFold` (fold-away sections), `Picker` (a dropdown), `PullToRefresh`, `showToast`, `askConfirm`, `AnimatedRow`, `Collapse`, icons. |
 | `tmdb.jsx` | TMDB search, image URLs, title details (cached on the device) with where to watch them (`providersFor`, `setWatchRegion`), the Explore lists, and the episode maths (`nextEpisode`, `episodesWatched`, `airedEpisodes`, `latestAired`). |
 | `wikidata.jsx` | Wikidata: the SPARQL query (`wikidataQuery`), the facts it keeps (`compactWikidata`, cached on the device), `useWikidata`, and the title sheet's Did You Know section (`WikidataSection`). |
 | `anilist.jsx` | AniList: the request queue (`anilistQuery`, two at a time, waits out a 429), title facts (`useAnilist`, `AnilistSection`), matching both ways (`findAnilistId`, `tmdbAnimeMatch`, `resolveAnilistToTmdb`), Explore's Anime shelves and search (`useAnimeExplore`, `useAnilistSearch`), and the list import (`fetchAnilistLibrary`, `absToSeasonEp`, `AnilistSettings`). |
 | `trakt.jsx` | Trakt: settings and device sign-in (`traktDeviceCode`, `traktWaitForSignIn`, token refresh), community stats (`useTraktStats`, `TraktSection`), your history as import records (`fetchTraktLibrary`), and the Settings panel (`TraktSettings`). |
 | `tvmaze.jsx` | TVmaze: finding a show (`findTvmazeId`), its next and latest episodes and schedule (cached on the device), episode names (`useTvmaze`), and the title sheet's Schedule section (`AirSection`). |
-| `cloud.jsx` | Supabase config, sign-in, the profile (TMDB key, username, profile picture) and sync. |
+| `cloud.jsx` | Neon: sign-in (`cloudAuth`), the Data API (`cloudData`), the merge (`mergeRemote`, `pendingRows`, `needsFullPull`), `useCloudSync`, the profile (`useProfileSync`: TMDB key, username, picture) and the account panel. |
 | `detail.jsx` | The title sheet (`TitleSheet`): artwork, the facts strip, status tiles, progress (with `EpisodePicker`, the season and episode dropdowns), rating, more like this. |
 | `browse.jsx` | The Watching and Explore screens (`watchingGroup` decides Up Next, Not Started, Caught Up or On Hold), and the poster cards and shelves they're built from. |
 | `profile.jsx` | The Profile screen: the username (`cleanUsername`, `ProfileSheet`), the profile picture (`avatarFromFile`, `AvatarPicker`), `watchStats`, the `BADGES` list, the library rows. |
@@ -92,9 +90,11 @@ Then **Settings → Account → Sign in**. Sign-in uses a password rather than a
 | `books.jsx` | Books: Open Library search and lookups (`olSearch`, `useOlWork`, `useBookBackfill`), the Books tab (`BooksView`), the book sheet (`BookSheet`, with `PageSection`), book fields (`bookFields`, `bookStatusPatch`), matching (`findBook`) and the Goodreads and StoryGraph import (`bookRecords`, `planBookImport`, `BookImportSheet`). |
 | `importcsv.jsx` | CSV import: the parser, column matching (`CSV_HEADS`), merging into the library (`planImport`), matching titles on TMDB afterwards, and the import sheet. |
 | `app.jsx` | The data model, routing between tabs, the "•••" menus (`itemMenu`, `bulkMenu`), catching up (`catchUp`), the list screens, add/edit sheet, settings (with `CREDITS`, the attributions) and tab bar. |
-| `supabase/schema.sql` | The tables and row-level security for sync. |
-| `sw.js` | Offline support. The app's own files are network-first, so a deploy shows up on the next reload. TMDB posters are cache-first (the latest 600). |
+| `neon/schema.sql` | The tables, functions and row-level security for sync. |
+| `vendor/` | React, ReactDOM, Babel and the Figtree font, at pinned versions. |
+| `sw.js` | Offline support. The app's own files are network-first, so a deploy shows up on the next reload; offline, or on a signal too slow to answer in 4 seconds, the saved copy opens. TMDB posters are cache-first (the latest 600). |
 | `check.js` | CI check: every `.jsx` file compiles, is precached and declares no name another file does. Runs on each push. |
+| `sync.test.js` | CI test of the sync rules: signing in, or either side losing its copy, never empties a list. |
 
 ## Data
 
@@ -113,7 +113,7 @@ Everything is saved on the device first, in `localStorage` under `tvt:v1`, so th
 
 They're only caches: each is dropped first if storage runs short. Pulling down to refresh fetches the lists and titles on screen, and the shows you're watching, straight away.
 
-**Settings → Export** saves a JSON backup (on iPhone it opens the share sheet, so you can use *Save to Files*), and **Import** restores one.
+**Settings → Backup & Import** saves a JSON backup of your titles and Activity history (on iPhone it opens the share sheet, so you can use *Save to Files*), and restores one.
 
 ### Importing CSV files
 
@@ -125,7 +125,7 @@ Imports merge: titles already in your library (matched by TMDB id, else by name 
 
 **Recent Files**: each file you import is kept on the device (IndexedDB `tvt-csv`, the last 8, one per file name, never synced) and listed in the import sheet under *Recent Files*. *Read Again* runs it through the current importer without picking it from Files again, as the role you last imported it as. That brings in anything a newer version of the app reads that an older one didn't (TV Time's episode history, say). Titles the file matches that still have no TMDB link or poster are matched on TMDB again, even when nothing else changes: the button then reads *Update N titles*.
 
-Signed in, each title is also a row in `tvt_items`, with the whole item in a `data` column. Devices sync when you sign in, when the app comes back to the foreground or back online, and a moment after each change. They merge title by title, and the newer edit wins. A delete leaves a tombstone row (`deleted = true`) so the other devices drop the title too. Undo and Import count as fresh edits, so they win over what they replace.
+Signed in, each title is also a row in `tvt_items`, with the whole item in a `data` column. Devices sync when you sign in, when the app comes back to the foreground or back online, and a moment after each change, and only what changed is sent either way. They merge title by title, and the newer edit wins (the database checks too, so two devices saving at once can't undo each other). A delete is recorded when you make it (`tvt:graves:v1:…`) and leaves a tombstone row (`deleted = true`) so the other devices drop the title too. A title that's missing from a device *without* a recorded delete (its storage was cleared, say) comes back from the account; it's never taken as a delete. Undo and Restore count as fresh edits, so they win over what they replace. The Activity history isn't synced; the backup file carries it.
 
 ```js
 {

@@ -47,7 +47,11 @@ const boundNames = (node) => {
 };
 const declaredIn = new Map(); // top-level name -> first file to declare it
 
-const scripts = [...html.matchAll(/<script type="text\/babel" src="([^"]+)"/g)].map((m) => m[1]);
+const versions = new Set(); // the ?v= on each script and the stylesheet
+const scripts = [...html.matchAll(/<script type="text\/babel" src="([^"?]+)(?:\?v=([^"]+))?"/g)].map((m) => {
+  versions.add(m[2]);
+  return m[1];
+});
 if (!scripts.length) fail("index.html loads no .jsx files");
 for (const file of scripts) {
   if (!fs.existsSync(file)) {
@@ -73,6 +77,18 @@ for (const file of scripts) {
 
 for (const file of fs.readdirSync(".").filter((f) => f.endsWith(".jsx"))) {
   if (!scripts.includes(file)) fail(`${file} exists but index.html doesn't load it`);
+}
+
+// A release's files must never mix with the last one's in the browser's
+// cache, so every address carries the version.
+versions.add((html.match(/href="styles\.css(?:\?v=([^"]+))?"/) || [])[1]);
+const version = (fs.readFileSync("app.jsx", "utf8").match(/APP_VERSION = "([^"]+)"/) || [])[1];
+if (versions.size === 1 && versions.has(version)) ok(`version ${version} everywhere`);
+else fail(`index.html loads ?v=${[...versions].join(", ")} but APP_VERSION in app.jsx is ${version}`);
+
+for (const src of [...html.matchAll(/(?:src|href)="(vendor\/[^"]+)"/g)].map((m) => m[1])) {
+  if (!fs.existsSync(src)) fail(`${src} is in index.html but doesn't exist`);
+  if (!sw.includes(`"./${src}"`)) fail(`${src} is missing from VENDOR in sw.js (needed offline)`);
 }
 
 if (failed) process.exit(1);

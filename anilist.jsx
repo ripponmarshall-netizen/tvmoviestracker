@@ -488,20 +488,20 @@ function AnilistSection({ m, onOpen }) {
     m.source && m.source !== "ORIGINAL" && { k: "source", label: "Based on", value: `A ${aniEnum(m.source).toLowerCase()}` },
     m.source === "ORIGINAL" && { k: "source", label: "Story", value: "An original" },
   ].filter(Boolean);
-  const link = { color: "var(--accent)", textDecoration: "none", fontSize: 13.5, fontWeight: 600 };
+  const link = { color: "var(--accent)", textDecoration: "none", fontSize: 13.5, fontWeight: 500 };
   return (
     <DetailSection title="On AniList">
       {cells.length > 0 && (
-        <div style={{ background: "var(--bg-2)", borderRadius: 16, overflow: "hidden", marginBottom: 10 }}>
+        <div style={{ background: "var(--bg-2)", borderRadius: 20, overflow: "hidden", marginBottom: 10 }}>
           <InfoStrip cells={cells} flat />
         </div>
       )}
-      <div style={{ background: "var(--bg-2)", borderRadius: 16, padding: "2px 14px" }}>
+      <div style={{ background: "var(--bg-2)", borderRadius: 20, padding: "2px 14px" }}>
         {rows.map((r, i) => (
           <div key={r.k} style={{ display: "flex", alignItems: "baseline", gap: 12, padding: "11px 0", borderTop: i ? "1px solid var(--line-soft)" : "none" }}>
             <div className="label" style={{ width: 86, flexShrink: 0, color: r.accent ? "var(--accent)" : undefined }}>{r.label}</div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.3, overflowWrap: "anywhere" }}>{r.value}</div>
+              <div style={{ fontSize: 15, fontWeight: 500, lineHeight: 1.3, overflowWrap: "anywhere" }}>{r.value}</div>
               {r.sub && <div style={{ fontSize: 12.5, color: r.accent ? "var(--accent)" : "var(--ink-dim)", marginTop: 2 }}>{r.sub}</div>}
             </div>
           </div>
