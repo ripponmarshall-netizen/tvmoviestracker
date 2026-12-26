@@ -19,15 +19,18 @@ jobs:
       - run: node import.test.js
 
   # The app in Safari's engine at an iPhone 15 Pro's size, with a made-up
-  # library. The pictures (and, on a pull request, main's to compare) are in
-  # the run's "screens" artifact.
+  # library: tests over the branch, and pictures of it ("after") and of main
+  # ("before") to compare, in the run's artifacts.
   screens:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [after, before]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
-        if: github.ref != 'refs/heads/main'
         with:
           ref: main
           path: .before
@@ -36,12 +39,13 @@ jobs:
           node-version: "22"
       - run: npm install --no-save --no-package-lock playwright@1.55.0
       - run: npx playwright install --with-deps webkit
-      - run: node screens.test.js . screens/after
-      - if: always() && github.ref != 'refs/heads/main'
-        run: node screens.test.js .before screens/before --pictures-only
+      - if: matrix.side == 'after'
+        run: node screens.test.js . screens
+      - if: matrix.side == 'before'
+        run: node screens.test.js .before screens --pictures-only
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: screens
+          name: screens-${{ matrix.side }}
           path: screens
           retention-days: 14
