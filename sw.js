@@ -30,6 +30,7 @@ const ASSETS = [
   "./watchlog.jsx",
   "./lists.jsx",
   "./episodes.jsx",
+  "./keyart.jsx",
   "./detail.jsx",
   "./browse.jsx",
   "./profile.jsx",

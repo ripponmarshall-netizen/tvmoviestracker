@@ -93,6 +93,9 @@ const episode = (id, s, n) => {
 };
 function tmdb(url) {
   const p = url.pathname.replace(/^\/3/, "");
+  // Posters without writing; Harbour Lights has none, so its still stands in.
+  const pics = p.match(/^\/(?:tv|movie)\/(\d+)\/images$/);
+  if (pics) return { posters: pics[1] === "102" ? [] : [{ iso_639_1: null, file_path: `/a${pics[1]}.jpg`, width: 2000, height: 3000 }] };
   const m = p.match(/^\/(tv|movie)\/(\d+)(?:\/season\/(\d+))?$/);
   if (m) {
     const id = Number(m[2]), tv = m[1] === "tv";
@@ -118,13 +121,13 @@ function tmdb(url) {
 }
 /* A drawn poster (or, wide, a still): sky, sun, hills and the title. */
 function art(name) {
-  const wide = name.startsWith("b");
+  const wide = name.startsWith("b"), plain = name.startsWith("a");
   const id = Number(name.replace(/\D/g, "").slice(0, 3)), extra = Number(name.replace(/\D/g, "").slice(3) || 0);
   const row = [...SHOWS, ...MOVIES, ...EXTRA].find((x) => x[0] === id) || [id, ""];
   const h = (id * 47 + extra * 19) % 360, [w, t] = wide ? [780, 439] : [500, 750];
   const words = row[1].split(" "), lines = [];
   for (const x of words) if (lines.length && (lines[lines.length - 1] + " " + x).length < 13) lines[lines.length - 1] += " " + x; else lines.push(x);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${t}" viewBox="0 0 ${w} ${t}"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${h},45%,18%)"/><stop offset=".6" stop-color="hsl(${(h + 40) % 360},60%,48%)"/><stop offset="1" stop-color="hsl(${(h + 70) % 360},75%,68%)"/></linearGradient></defs><rect width="${w}" height="${t}" fill="url(#s)"/><circle cx="${w * (0.3 + (id % 5) / 10)}" cy="${t * 0.52}" r="${t * 0.12}" fill="hsl(${(h + 80) % 360},90%,85%)"/><path d="M0 ${t * 0.68} Q${w * 0.3} ${t * 0.5} ${w * 0.55} ${t * 0.66} T${w} ${t * 0.6} V${t} H0Z" fill="hsl(${h},40%,22%)"/><path d="M0 ${t * 0.82} Q${w * 0.4} ${t * 0.68} ${w} ${t * 0.84} V${t} H0Z" fill="hsl(${h},45%,12%)"/>${wide ? "" : lines.map((l, i) => `<text x="36" y="${96 + i * 58}" font-family="Georgia,serif" font-size="52" fill="#fff">${l.replace("&", "&amp;")}</text>`).join("")}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${t}" viewBox="0 0 ${w} ${t}"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${h},45%,18%)"/><stop offset=".6" stop-color="hsl(${(h + 40) % 360},60%,48%)"/><stop offset="1" stop-color="hsl(${(h + 70) % 360},75%,68%)"/></linearGradient></defs><rect width="${w}" height="${t}" fill="url(#s)"/><circle cx="${w * (0.3 + (id % 5) / 10)}" cy="${t * 0.52}" r="${t * 0.12}" fill="hsl(${(h + 80) % 360},90%,85%)"/><path d="M0 ${t * 0.68} Q${w * 0.3} ${t * 0.5} ${w * 0.55} ${t * 0.66} T${w} ${t * 0.6} V${t} H0Z" fill="hsl(${h},40%,22%)"/><path d="M0 ${t * 0.82} Q${w * 0.4} ${t * 0.68} ${w} ${t * 0.84} V${t} H0Z" fill="hsl(${h},45%,12%)"/>${wide || plain ? "" : lines.map((l, i) => `<text x="36" y="${96 + i * 58}" font-family="Georgia,serif" font-size="52" fill="#fff">${l.replace("&", "&amp;")}</text>`).join("")}</svg>`;
 }
 
 /* ---- A Bingers export, zipped as the app zips one ---- */
@@ -200,9 +203,10 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
   const url = `http://localhost:${server.address().port}/`;
   const browser = await webkit.launch();
   const errors = [];
-  const open = async (scheme, { list = items, history = log } = {}) => {
+  const PHONE = { width: 393, height: 852 };
+  const open = async (scheme, { list = items, history = log, size = PHONE } = {}) => {
     const signedIn = { on: false };
-    const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: scheme, locale: "en-GB", timezoneId: "America/Jamaica", reducedMotion: "reduce", serviceWorkers: "block" });
+    const ctx = await browser.newContext({ viewport: size, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: scheme, locale: "en-GB", timezoneId: "America/Jamaica", reducedMotion: "reduce", serviceWorkers: "block" });
     await ctx.route((u) => u.hostname !== "localhost", (route) => {
       const u = new URL(route.request().url());
       if (u.hostname === "api.themoviedb.org") { const b = tmdb(u); return route.fulfill({ status: b ? 200 : 404, json: b || {}, headers: { "access-control-allow-origin": "*" } }); }
@@ -263,6 +267,20 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
     await page.context().close();
   }
 
+  // An iPad held upright, and a phone on its side.
+  for (const [name, size] of [["ipad", { width: 834, height: 1194 }], ["side", { width: 852, height: 393 }]]) await step(name, async () => {
+    const page = await open(name === "ipad" ? "light" : "dark", { size });
+    await shoot(page, `${name}-watching`);
+    await page.getByText("The Lantern Coast").first().click();
+    await page.waitForTimeout(1200);
+    await shoot(page, `${name}-show`);
+    await page.getByRole("button", { name: "Close" }).last().click();
+    await page.waitForTimeout(400);
+    await tab(page, "Explore");
+    await shoot(page, `${name}-explore`);
+    await page.context().close();
+  });
+
   if (!PICTURES_ONLY) {
     const page = await open("light");
     const saved = (id) => page.evaluate((x) => JSON.parse(localStorage.getItem("tvt:v1")).items.find((i) => i.id === x), id);
@@ -274,8 +292,10 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
     await step("episode stars and rewatches", async () => {
       await page.getByText("The Lantern Coast").first().click();
       await page.waitForTimeout(1200);
-      const w = await page.locator(".tvt-detail-poster").boundingBox();
-      check("the poster is about three quarters of the screen's width", w.width > 280, String(w.width));
+      const w = await sheet(page).locator(".tvt-key-art").first().boundingBox();
+      const p = await sheet(page).boundingBox();
+      check("a title fills the screen, its artwork edge to edge", p.width === 393 && p.height >= 852 && w.width === 393 && w.height > 540, JSON.stringify([p, w]));
+      check("the artwork is a poster without writing on it", /\/w780\/a101/.test(await sheet(page).locator(".tvt-key-art img").first().getAttribute("src")));
       await page.getByRole("button", { name: "One more" }).first().click();
       await page.waitForTimeout(300);
       check("a full rewatch is counted", (await saved("show101")).rewatches === 1);
@@ -291,6 +311,39 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       await page.getByRole("button", { name: /Mark Harbour Lights S1 · E8 watched/ }).click();
       await page.waitForTimeout(400);
       check("ticking an episode moves the show on", (await saved("show102")).episode === 8);
+    });
+    await step("closing a full-screen title", async () => {
+      const swipe = (from, to) => page.evaluate(async ([a, b]) => {
+        const el = [...document.querySelectorAll(".tvt-modal")].pop();
+        const fire = (type, [x, y]) => {
+          const e = new Event(type, { bubbles: true, cancelable: true });
+          e.touches = type === "touchend" ? [] : [{ clientX: x, clientY: y }];
+          el.dispatchEvent(e);
+        };
+        fire("touchstart", a);
+        for (let i = 1; i <= 10; i++) { fire("touchmove", [a[0] + (b[0] - a[0]) * i / 10, a[1] + (b[1] - a[1]) * i / 10]); await new Promise((r) => setTimeout(r, 16)); }
+        await new Promise((r) => setTimeout(r, 120));
+        fire("touchend", b);
+      }, [from, to]);
+      const opened = () => page.locator(".tvt-full").count();
+      for (const [how, from, to] of [["a pull down", [200, 200], [200, 620]], ["a swipe from the left edge", [8, 400], [260, 410]]]) {
+        await page.getByText("The Lantern Coast").first().click();
+        await page.waitForTimeout(700);
+        const before = await opened();
+        await swipe(from, to);
+        await page.waitForTimeout(500);
+        check(`${how} closes a title`, before === 1 && (await opened()) === 0, `${before} then ${await opened()}`);
+      }
+      await page.getByText("The Lantern Coast").first().click();
+      await page.waitForTimeout(700);
+      await sheet(page).getByText("Windward").first().click();
+      await page.waitForTimeout(700);
+      await swipe([8, 400], [260, 410]);
+      await page.waitForTimeout(500);
+      check("from a title opened inside another, the swipe goes back one", (await sheet(page).locator("h2").first().innerText()) === "The Lantern Coast");
+      await page.getByRole("button", { name: "Close" }).last().click();
+      await page.waitForTimeout(400);
+      check("and so does the button", (await opened()) === 0);
     });
     await step("a list as posters, filtered", async () => {
       await tab(page, "Profile");

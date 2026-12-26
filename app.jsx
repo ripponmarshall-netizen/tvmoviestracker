@@ -3,7 +3,7 @@
 const { useState, useEffect, useMemo, useRef } = React;
 
 const APP_NAME = "Nostalgiaa";
-const APP_VERSION = "2.2.0";
+const APP_VERSION = "2.3.0";
 // The maker's tag, in the footer of Profile and in Settings → About.
 const MAKER_TAG = "Workflow Coaching and Optimization";
 
@@ -176,7 +176,7 @@ function loadState() {
 }
 /* Everything here can be fetched again: dropped to make room when the
    device's storage is full, so the list itself always saves. */
-const CACHE_KEYS = ["tvt:tmdb:v1", "tvt:lists:v1", "tvt:recs:v1", "tvt:seasons:v1", "tvt:tvmaze:v1", "tvt:wikidata:v1", "tvt:traktstats:v1", "tvt:anilist:v1"];
+const CACHE_KEYS = ["tvt:tmdb:v1", "tvt:lists:v1", "tvt:recs:v1", "tvt:seasons:v1", "tvt:tvmaze:v1", "tvt:wikidata:v1", "tvt:traktstats:v1", "tvt:anilist:v1", "tvt:art:v1"];
 let saveFailed = false;
 function saveState(state) {
   const data = JSON.stringify({ v: 1, ...state });
@@ -1030,7 +1030,8 @@ function Header({ onSettings }) {
   // The hairline under the header only shows once the page has scrolled.
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 4);
+    // Over key art (keyart.jsx, useOverHeader) it stays clear for longer.
+    const onScroll = () => setScrolled(window.scrollY > (Number(document.body.dataset.over) || 4));
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);

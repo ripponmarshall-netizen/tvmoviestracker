@@ -1,0 +1,208 @@
+/* keyart.jsx — the big pictures: artwork that runs edge to edge at the top
+   of a screen or a title's page and fades into it, the row of features on
+   Explore, and the wide cards for shelves.
+
+   On a phone the picture is a poster with no writing on it, which TMDB has
+   for most titles (KeyArt puts the title over it in the app's own type);
+   failing that, and on anything wider, it's the title's 16:9 still. */
+const { useState: useStateKa, useEffect: useEffectKa, useRef: useRefKa } = React;
+
+/* ============ Posters without writing ============
+   kind:id → { at, p }: the path, or "" where TMDB hasn't one. */
+const ART_STORE = "tvt:art:v1";
+const ART_MAX = 500;
+const ART_FRESH_MS = 30 * DAY_MS;
+let artMem = null;
+const artInflight = new Set(), artFailed = new Set();
+function artAll() {
+  if (!artMem) try { artMem = JSON.parse(localStorage.getItem(ART_STORE) || "{}") || {}; } catch { artMem = {}; }
+  return artMem;
+}
+/* TMDB lists its images best-voted first; ones too small or an odd shape
+   for a phone's width are passed over. */
+const plainPoster = (posters) => (posters || []).find((p) => !p.iso_639_1 && p.file_path && p.width >= 700 && Math.abs(p.width / p.height - 2 / 3) < 0.05)?.file_path || "";
+function keepArt(k, p) {
+  const all = artAll();
+  all[k] = { at: Date.now(), p };
+  const keys = Object.keys(all);
+  if (keys.length > ART_MAX) keys.sort((a, b) => all[a].at - all[b].at).slice(0, keys.length - ART_MAX).forEach((x) => delete all[x]);
+  try { localStorage.setItem(ART_STORE, JSON.stringify(all)); } catch { try { localStorage.removeItem(ART_STORE); } catch {} }
+}
+/* The path, "" for none, or undefined while it's being looked for. */
+function usePlainPoster(kind, id, key) {
+  useDetailsVersion();
+  const k = id && key ? `${kind}:${id}` : "";
+  const c = k ? artAll()[k] : null;
+  useEffectKa(() => {
+    if (!k || artInflight.has(k) || (c && Date.now() - c.at < ART_FRESH_MS)) return;
+    artInflight.add(k);
+    artFailed.delete(k);
+    tmdbGet(`/${kind}/${id}/images`, { include_image_language: "null" }, key)
+      .then((r) => keepArt(k, plainPoster(r.posters)))
+      .catch(() => artFailed.add(k))
+      .finally(() => { artInflight.delete(k); notifyDetails(); });
+  }, [k]);
+  return c ? c.p : k && !artFailed.has(k) ? undefined : "";
+}
+
+/* Is the screen a phone's, held upright? */
+const TALL = "(max-width: 699px) and (orientation: portrait)";
+function useTall() {
+  const [tall, setTall] = useStateKa(() => window.matchMedia(TALL).matches);
+  useEffectKa(() => {
+    const mq = window.matchMedia(TALL), on = () => setTall(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return tall;
+}
+
+/* The picture itself, filling its (positioned) parent. */
+function KeyArt({ kind, id, tmdbKey, title, backdrop, banner, poster, img, tall }) {
+  const plain = usePlainPoster(kind, tall ? id : null, tmdbKey);
+  const [failed, setFailed] = useStateKa("");
+  const wide = backdrop ? backdropUrl(backdrop, "w1280") : banner || (poster ? posterUrl(poster, "w780") : img || "");
+  // Nothing until it's known which, rather than one and then the other.
+  const src = plain === undefined ? "" : plain && failed !== posterUrl(plain, "w780") ? posterUrl(plain, "w780") : wide;
+  const hue = titleHue(title || "");
+  return (
+    <span aria-hidden className="tvt-key-art" style={{ background: `linear-gradient(170deg, oklch(46% 0.1 ${hue}), oklch(24% 0.06 ${hue + 40}))` }}>
+      {src && src !== failed && (
+        <img key={src} src={src} alt="" decoding="async" onLoad={(e) => { e.currentTarget.style.opacity = 1; }} onError={() => setFailed(src)}
+          style={{ objectPosition: plain ? "50% 20%" : "50% 30%" }} />
+      )}
+    </span>
+  );
+}
+
+/* While a screen opens on key art, the header lies over it, clear, until
+   the art has scrolled by (Header in app.jsx reads this). */
+function useOverHeader(ref) {
+  useEffectKa(() => {
+    const el = ref.current;
+    if (!el) return;
+    const set = () => { document.body.dataset.over = String(Math.max(40, el.offsetHeight - 150)); window.dispatchEvent(new Event("scroll")); };
+    set();
+    window.addEventListener("resize", set);
+    return () => { window.removeEventListener("resize", set); delete document.body.dataset.over; window.dispatchEvent(new Event("scroll")); };
+  }, []);
+}
+
+/* Watching's opening picture: the title you logged last, what's next and a
+   button to tick it off. Tap the picture for its page; hold it, or •••,
+   for its menu. */
+function UpNextHero({ item, d, tmdbKey, onOpen, onTick, onMore }) {
+  const info = upNextInfo(item, d);
+  const press = useLongPress(onMore);
+  const tall = useTall();
+  const box = useRefKa(null);
+  useOverHeader(box);
+  const kindLine = item.rewatching ? "Rewatching" : item.kind === "tv" ? "Up next" : "Movie";
+  return (
+    <div className="tvt-key tvt-key-page" ref={box}>
+      <button type="button" className="tvt-wide-btn tvt-hold tvt-key-open" ref={press.ref} onClick={press.guard(() => onOpen(item))}>
+        <KeyArt kind={item.kind} id={item.tmdbId} tmdbKey={tmdbKey} title={item.title} backdrop={d?.backdrop} poster={item.poster} tall={tall} />
+        <span aria-hidden className="tvt-key-shade" />
+        <span className="tvt-key-text" style={{ paddingBottom: info.canTick ? 74 : 16 }}>
+          <span className="tvt-key-eyebrow">{kindLine}</span>
+          <span className="tvt-key-title">{item.title}</span>
+          <span key={info.line} className="tvt-key-line tvt-pop"><span className="mono" style={{ fontWeight: 600 }}>{info.line}</span>{info.sub && ` · ${info.sub}`}</span>
+          {info.progress != null && <ProgressBar value={info.progress} height={3} style={{ width: 150, maxWidth: "60%", marginTop: 10 }} />}
+        </span>
+      </button>
+      <div className="tvt-key-actions">
+        {info.canTick && (
+          <button type="button" onClick={onTick} className="tvt-tick tvt-key-btn" aria-label={tickLabel(item, info)}><CheckIcon size={17} />{info.tick}</button>
+        )}
+        <button type="button" onClick={onMore} aria-label={`${item.title} options`} className="tvt-key-round"><MoreIcon size={18} /></button>
+      </div>
+    </div>
+  );
+}
+const tickLabel = (item, info) => (info.tick !== "Watched" ? `Finish ${item.title}` : item.kind === "tv" ? `Mark ${item.title} ${info.line} watched` : `Mark ${item.title} watched`);
+
+/* A wide card in Up Next: the still with a tick on it and how far along
+   you are, then the title and what's next. */
+function UpNextCard({ item, d, onOpen, onTick, onMore, leaving }) {
+  const info = upNextInfo(item, d);
+  const press = useLongPress(onMore);
+  return (
+    <div className={"tvt-wide" + (leaving ? " is-leaving" : "")}>
+      <button type="button" className="tvt-wide-btn tvt-hold tvt-wide-open" ref={press.ref} onClick={press.guard(() => onOpen(item))}>
+        <span className="tvt-wide-pic">
+          <Backdrop path={d?.backdrop} poster={item.poster} title={item.title} />
+          {info.progress != null && <span className="tvt-wide-bar"><span style={{ width: `${info.progress * 100}%` }} /></span>}
+        </span>
+        <span className="tvt-wide-text">
+          <span className="tvt-line-title">{item.title}</span>
+          <span key={info.line} className="tvt-line-sub tvt-pop" style={{ display: "block" }}><span className="mono" style={{ color: "var(--accent)", fontWeight: 600 }}>{info.line}</span>{info.sub && ` · ${info.sub}`}</span>
+        </span>
+      </button>
+      {info.canTick && <button type="button" onClick={onTick} className="tvt-tick tvt-wide-tick" aria-label={tickLabel(item, info)}><CheckIcon size={17} /></button>}
+      <button type="button" onClick={onMore} className="tvt-wide-more" aria-label={`${item.title} options`}><MoreIcon size={16} /></button>
+    </div>
+  );
+}
+
+/* A wide card for a title you may not have: the still, then its name. */
+function StillCard({ tile, status, onOpen, sub }) {
+  return (
+    <button type="button" className="tvt-wide tvt-wide-btn tvt-wide-open" onClick={() => onOpen(tile)}>
+      <span className="tvt-wide-pic">
+        <Backdrop path={tile.backdrop} url={tile.banner} poster={tile.poster} img={tile.img} title={tile.title} />
+        {status && <StatusBadge status={status} />}
+      </span>
+      <span className="tvt-wide-text" style={{ paddingRight: 0 }}>
+        <span className="tvt-line-title">{tile.title}</span>
+        <span className="tvt-line-sub">{sub ?? tileMeta(tile)}</span>
+      </span>
+    </button>
+  );
+}
+const SkeletonStills = ({ n = 3 }) => Array.from({ length: n }, (_, i) => <span key={i} className="tvt-wide"><span className="tvt-skel tvt-wide-pic" style={{ display: "block" }} /></span>);
+
+/* Explore's opening pictures: a page each, side by side, with dots. */
+const FEATURES = 7;
+function FeatureRow({ tiles, label, tmdbKey, statusOf, onOpen, onAdd }) {
+  const tall = useTall();
+  const box = useRefKa(null);
+  const row = useRefKa(null);
+  const [at, setAt] = useStateKa(0);
+  useOverHeader(box);
+  const list = tiles?.slice(0, FEATURES) || [];
+  const onScroll = () => { const el = row.current; if (el) setAt(Math.round(el.scrollLeft / Math.max(1, el.clientWidth))); };
+  return (
+    <section className="tvt-key tvt-key-row" ref={box} aria-label={label}>
+      <div className="tvt-key-pages" ref={row} onScroll={onScroll}>
+        {list.map((t, i) => {
+          const status = statusOf(t);
+          const kind = t.anime ? (t.kind === "tv" ? "Anime" : "Anime Movie") : t.kind === "tv" ? "Show" : "Movie";
+          return (
+            <div key={tileKey(t)} className="tvt-key-slide">
+              <button type="button" className="tvt-wide-btn tvt-key-open" onClick={() => onOpen(t)}>
+                {/* The one on show and its neighbours; the rest as you get near. */}
+                {Math.abs(i - at) < 2 && <KeyArt kind={t.kind} id={t.tmdbId} tmdbKey={tmdbKey} title={t.title} backdrop={t.backdrop} banner={t.banner} poster={t.poster} img={t.img} tall={tall} />}
+                <span aria-hidden className="tvt-key-shade" />
+                <span className="tvt-key-text" style={{ paddingBottom: 88 }}>
+                  <span className="tvt-key-eyebrow">#{i + 1} {label}</span>
+                  <span className="tvt-key-title">{t.title}</span>
+                  <span className="tvt-key-line">{[kind, animeMeta(t)].filter(Boolean).join(" · ")}</span>
+                </span>
+              </button>
+              <div className="tvt-key-actions" style={{ bottom: 32 }}>
+                {status ? (
+                  <button type="button" className="tvt-key-btn is-quiet" onClick={() => onOpen(t)}><CheckIcon size={16} />In {statusLabel(status)}</button>
+                ) : (
+                  <button type="button" className="tvt-key-btn" onClick={() => onAdd(t)} aria-label={`Add ${t.title} to your watchlist`}><PlusIcon size={16} />Watchlist</button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {list.length > 1 && <span aria-hidden className="tvt-key-dots">{list.map((t, i) => <i key={i} className={i === at ? "is-on" : undefined} />)}</span>}
+    </section>
+  );
+}
+
+Object.assign(window, { usePlainPoster, plainPoster, useTall, KeyArt, useOverHeader, UpNextHero, UpNextCard, StillCard, SkeletonStills, FeatureRow });
