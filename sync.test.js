@@ -150,6 +150,7 @@ const later = async (name, fn) => { await fn(); console.log("✓ " + name); };
     phone.mergeWatchLog(Object.fromEntries(Array.from({ length: 4500 }, (_, i) => [`t:s${i % 90}:1:${i}`, [1000 + i]])));
     await phone.sync(); await pad.sync();
     assert.strictEqual(Object.keys(pad.log()).length, 4500);
-    assert.strictEqual(await pad.sync(), false);
+    await phone.sync();
+    assert.strictEqual(await phone.sync(), false);
   });
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -1296,8 +1296,8 @@ button:focus-visible {
   align-items: flex-start;
   gap: 12px;
   overflow-x: auto;
-  margin: 0 calc(-1 * var(--pad-r)) 0 calc(-1 * var(--pad-l));
-  padding: 2px var(--pad-r) 6px var(--pad-l);
+  margin: -4px calc(-1 * var(--pad-r)) 0 calc(-1 * var(--pad-l));
+  padding: 6px var(--pad-r) 6px var(--pad-l);
   scroll-snap-type: x mandatory;
   scroll-padding: 0 var(--pad-r) 0 var(--pad-l);
   overscroll-behavior-x: contain;
@@ -1308,10 +1308,12 @@ button:focus-visible {
 @media (min-width: 700px) {
   .tvt-screen .tvt-shelf,
   .tvt-full .tvt-shelf {
-    margin: 0 calc(50% - 50vw);
-    padding-left: calc(50vw - 50%);
-    padding-right: calc(50vw - 50%);
-    scroll-padding: 0 calc(50vw - 50%);
+    --edge: calc(max(0px, (100vw - var(--page-max)) / 2) + var(--pad-l));
+    margin-left: calc(-1 * var(--edge));
+    margin-right: calc(-1 * var(--edge));
+    padding-left: var(--edge);
+    padding-right: var(--edge);
+    scroll-padding: 0 var(--edge);
   }
 }
 .tvt-shelf::-webkit-scrollbar,
@@ -1397,7 +1399,6 @@ button:focus-visible {
     background-color 0.18s ease,
     border-color 0.2s ease,
     box-shadow 0.2s ease;
-  animation: tvtFadeIn 0.45s ease-out backwards;
 }
 /* Clear, over key art. */
 .tvt-header.is-over {

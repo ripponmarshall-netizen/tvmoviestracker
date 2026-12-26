@@ -78,7 +78,8 @@ function KeyArt({ kind, id, tmdbKey, title, backdrop, banner, poster, img, tall 
 /* While a screen opens on key art, the header lies over it, clear, until
    the art has scrolled by (Header in app.jsx reads this). */
 function useOverHeader(ref) {
-  useEffectKa(() => {
+  // Before the first paint, so the header is never seen the other way.
+  React.useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const set = () => { document.body.dataset.over = String(Math.max(40, el.offsetHeight - 150)); window.dispatchEvent(new Event("scroll")); };

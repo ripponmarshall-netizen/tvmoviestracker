@@ -289,6 +289,12 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       const want = ["The Lantern Coast", "Harbour Lights", "Midnight Ferry", "Salt & Cedar", "Kites Over Kingsland"];
       check("Watching starts with the show logged last, in order", want.every((t, i) => names[i]?.includes(t)), names.join(" | "));
     });
+    await step("the header over the artwork", async () => {
+      const ink = await page.locator(".tvt-wordmark").evaluate((el) => getComputedStyle(el).color);
+      check("the header is white over the artwork, in light mode too", ink === "rgb(255, 255, 255)", ink);
+      const x = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      check("nothing runs off the side of the screen", x <= 0, String(x));
+    });
     await step("episode stars and rewatches", async () => {
       await page.getByText("The Lantern Coast").first().click();
       await page.waitForTimeout(1200);

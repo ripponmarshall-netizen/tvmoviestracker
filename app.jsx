@@ -783,10 +783,11 @@ function App() {
     const keys = exact ? new Set([...Object.keys(watchLogData()), ...Object.keys(log)]) : Object.keys(log);
     const before = setWatchTimes([...keys].map((k) => [k, exact ? log[k] || [] : [...watchTimes(k), ...(log[k] || [])]]));
     updateItems(() => next, { whole: true });
+    const settings = { region, spoilers };
     if (exact) applySettings(data.settings);
     const dates = before.reduce((n, [k, was]) => n + Math.max(0, watchTimes(k).length - was.length), 0);
     const message = exact ? "Everything is back as it was" : add.length || dates ? `Added back ${plural(add.length, "title")} and ${plural(dates, "watch date")}` : "Nothing was missing";
-    showToast(message, { action: { label: "Undo", onClick: () => { setWatchTimes(before); updateItems(() => prev.map(touch), { whole: true }); } } });
+    showToast(message, { action: { label: "Undo", onClick: () => { setWatchTimes(before); updateItems(() => prev.map(touch), { whole: true }); if (exact) applySettings(settings); } } });
   };
 
   // One part of the library cleared (Settings → Start Again), with Undo.
@@ -1029,7 +1030,7 @@ function App() {
 function Header({ onSettings }) {
   // The hairline under the header only shows once the page has scrolled.
   const [state, setState] = useState("");
-  useEffect(() => {
+  React.useLayoutEffect(() => {
     // Over key art (keyart.jsx, useOverHeader) it stays clear for longer.
     const onScroll = () => {
       const over = Number(document.body.dataset.over) || 0;
