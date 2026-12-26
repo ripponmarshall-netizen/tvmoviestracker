@@ -104,7 +104,7 @@ function ActivitySection({ items, tmdbKey, onOpenItem, onImportCsv }) {
         </>
       ) : ready && (
         <Card style={{ marginBottom: 10, textAlign: "center", padding: "22px 20px" }}>
-          <div style={{ fontSize: 16, fontWeight: 600 }}>Your watch history starts here</div>
+          <div style={{ fontSize: 16, fontWeight: 500 }}>Your watch history starts here</div>
           <div style={{ fontSize: 13.5, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 14px", maxWidth: 320 }}>
             Tick episodes in Watching, or import a watch history with dates (TV Time's watches.csv, a Letterboxd diary), and
             your calendar, streaks and viewing hours show up here.
@@ -164,8 +164,8 @@ function ActivityCalendar({ stats }) {
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="label">Calendar</div>
-          <div style={{ fontSize: 15, fontWeight: 600, marginTop: 2, minHeight: 20 }}>
-            {picked ? `${fmtDay(picked.d)}: ${countLine(picked.c.tv, picked.c.movie)}` : `${sum.days} days watched · ${countLine(sum.tv, sum.movie)}`}
+          <div style={{ fontSize: 15, fontWeight: 500, marginTop: 2, minHeight: 20 }}>
+            {picked ? `${fmtDay(picked.d)}: ${countLine(picked.c.tv, picked.c.movie)}` : `${plural(sum.days, "day")} watched · ${countLine(sum.tv, sum.movie)}`}
           </div>
           <div style={{ fontSize: 12.5, color: "var(--ink-faint)", marginTop: 1 }}>{range}</div>
         </div>
@@ -264,7 +264,7 @@ function ChartCard({ caption, readout, sub, action, children, legend }) {
       <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="label">{caption}</div>
-          <div style={{ fontSize: 15, fontWeight: 600, marginTop: 2 }}>{readout}</div>
+          <div style={{ fontSize: 15, fontWeight: 500, marginTop: 2 }}>{readout}</div>
           {sub && <div style={{ fontSize: 12.5, color: "var(--ink-faint)", marginTop: 1 }}>{sub}</div>}
         </div>
         {action}
@@ -348,7 +348,7 @@ function ComingUp({ items, onOpenItem }) {
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="label">Coming Up</div>
-          <div style={{ fontSize: 15, fontWeight: 600, marginTop: 2 }}>{first.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</div>
+          <div style={{ fontSize: 15, fontWeight: 500, marginTop: 2 }}>{first.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</div>
           <div style={{ fontSize: 12.5, color: "var(--ink-faint)", marginTop: 1 }}>{count ? `${count} new episode${count === 1 ? "" : "s"} and releases` : "Nothing out yet"}</div>
         </div>
         <button type="button" disabled={!month} onClick={() => { setMonth((m) => m - 1); setPick(null); }} aria-label="Previous month"
@@ -395,7 +395,7 @@ function ComingUp({ items, onOpenItem }) {
               color: "var(--ink)", font: "inherit", textAlign: "left", cursor: "pointer",
             }}>
               <span style={{ width: 8, height: 8, borderRadius: 999, flexShrink: 0, background: x.kind === "movie" ? "var(--chart-movie)" : "var(--chart-tv)" }} />
-              <span style={{ flex: 1, minWidth: 0, fontSize: 14.5, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{x.item.title}</span>
+              <span style={{ flex: 1, minWidth: 0, fontSize: 14.5, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{x.item.title}</span>
               <span className="mono" style={{ fontSize: 12.5, color: "var(--ink-dim)", flexShrink: 0 }}>{x.what}</span>
             </button>
           ))}
@@ -461,7 +461,7 @@ function YourRatings({ items }) {
     <ChartCard caption="Your Ratings"
       readout={pick != null ? `${starText(stars(pick))}: ${bins[pick]} title${bins[pick] === 1 ? "" : "s"}` : `Average ${avg.toFixed(1)} stars`}
       sub={pick != null ? `${Math.round((bins[pick] / rated.length) * 100)}% of your ratings` : `${rated.length.toLocaleString("en-GB")} rated · most often ${starText(stars(peak))}`}>
-      <ColumnChart bars={bars} colors={["var(--star)"]} picked={pick} onPick={setPick} label="Ratings spread" height={100} />
+      <ColumnChart bars={bars} colors={["var(--chart-star)"]} picked={pick} onPick={setPick} label="Ratings spread" height={100} />
     </ChartCard>
   );
 }

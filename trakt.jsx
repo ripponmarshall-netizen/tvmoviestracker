@@ -214,11 +214,11 @@ function TraktSection({ s }) {
   ].filter(Boolean);
   return (
     <DetailSection title="On Trakt">
-      <div style={{ background: "var(--bg-2)", borderRadius: 16, overflow: "hidden" }}>
+      <div style={{ background: "var(--bg-2)", borderRadius: 20, overflow: "hidden" }}>
         <InfoStrip cells={cells} flat />
       </div>
       <a href={`https://trakt.tv/${s.type}s/${encodeURIComponent(s.slug)}`} target="_blank" rel="noopener noreferrer"
-        style={{ display: "inline-block", marginTop: 10, color: "var(--accent)", textDecoration: "none", fontSize: 13.5, fontWeight: 600 }}>Open on Trakt</a>
+        style={{ display: "inline-block", marginTop: 10, color: "var(--accent)", textDecoration: "none", fontSize: 13.5, fontWeight: 500 }}>Open on Trakt</a>
     </DetailSection>
   );
 }
@@ -287,7 +287,7 @@ async function fetchTraktLibrary() {
    The Client ID and secret, connecting your account (device sign-in) and
    the import, which goes through the same merge as a CSV import: titles
    only move further along, nothing is removed, and Undo puts it back. */
-function TraktSettings({ items, onImport }) {
+function TraktSettings({ getItems, onImport }) {
   const conf = useTraktSettings();
   const [code, setCode] = useStateK(null); // the device code while you're entering it
   const [busy, setBusy] = useStateK("");
@@ -320,7 +320,7 @@ function TraktSettings({ items, onImport }) {
       const files = await fetchTraktLibrary();
       const n = files.reduce((a, f) => a + f.recs.length, 0);
       if (!n) { showToast("Nothing on Trakt to bring in yet"); return; }
-      const plan = planImport(files, items);
+      const plan = planImport(files, getItems());
       if (!plan.added && !plan.updated) { showToast(`Already up to date with Trakt (${plural(n, "title")})`); return; }
       const where = [["watching", "Watching"], ["watched", "Watched"], ["watchlist", "Watchlist"]]
         .filter(([k]) => plan.into[k]).map(([k, l]) => `${plan.into[k]} to ${l}`).join(", ");
@@ -330,7 +330,8 @@ function TraktSettings({ items, onImport }) {
         confirmLabel: "Import",
       });
       if (!ok) return;
-      onImport(plan);
+      // Planned again on the library as it is now (a sync may have landed).
+      onImport(planImport(files, getItems()));
       setTraktSettings({ imported: Date.now() });
     } catch (e) {
       showToast(e.message || "Couldn't import from Trakt");
@@ -358,9 +359,9 @@ function TraktSettings({ items, onImport }) {
       </div>
 
       {code ? (
-        <div className="tvt-pop" style={{ background: "var(--bg-3)", borderRadius: 14, padding: "12px 14px", textAlign: "center", marginTop: 4 }}>
+        <div className="tvt-pop" style={{ background: "var(--bg-3)", borderRadius: 18, padding: "12px 14px", textAlign: "center", marginTop: 4 }}>
           <div style={{ fontSize: 13, color: "var(--ink-dim)" }}>Go to Trakt and enter</div>
-          <div className="mono" style={{ fontSize: 22, fontWeight: 700, letterSpacing: "0.12em", margin: "6px 0 10px" }}>{code.user_code}</div>
+          <div className="mono" style={{ fontSize: 22, fontWeight: 600, letterSpacing: "0.12em", margin: "6px 0 10px" }}>{code.user_code}</div>
           <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
             <a href={code.verification_url || "https://trakt.tv/activate"} target="_blank" rel="noopener noreferrer" style={{ ...accentBtn(), textDecoration: "none" }}>Open Trakt</a>
             <button type="button" onClick={copyCode} style={ghostBtn()}>Copy Code</button>

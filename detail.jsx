@@ -5,11 +5,14 @@
    ones from Explore; picking a status adds a new one. */
 const { useState: useStateD, useEffect: useEffectD } = React;
 
-/* The library item a sheet is about: by id, else by TMDB id. */
+/* The library item a sheet or a card is about: by id, else by TMDB id,
+   else (a title TMDB hasn't got, or typed in by hand) by its name, kind and
+   year, among titles with no TMDB id either. */
 function findInLibrary(items, t) {
-  return (t.itemId && items.find((i) => i.id === t.itemId))
-    || (t.tmdbId && items.find((i) => i.tmdbId === t.tmdbId && i.kind === t.kind))
-    || null;
+  if (t.itemId) { const own = items.find((i) => i.id === t.itemId); if (own) return own; }
+  if (t.tmdbId) return items.find((i) => i.tmdbId === t.tmdbId && i.kind === t.kind) || null;
+  const name = foldText(String(t.title || "").trim());
+  return (name && items.find((i) => !i.tmdbId && i.kind === t.kind && foldText(i.title) === name && (!i.year || !t.year || i.year === String(t.year)))) || null;
 }
 
 function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPatch, onCatchUp, onEdit, onDelete, onClose }) {
@@ -57,14 +60,18 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
   // TVmaze, for a show: once TMDB's details are in (they carry the ids
   // that find it for certain), or straight away without them.
   const ready = !tmdbId || !tmdbKey || d || error;
-  const nextUp = item && tv && item.status === "watching" ? nextEpisode(item, d) : null;
+  // Where you are: a rewatch's place while there's one, else your progress.
+  const place = item && atRewatch(item);
+  const nextUp = item && tv && (item.status === "watching" || item.rewatch) ? nextEpisode(place, d) : null;
   const air = useTvmaze(tv && title && ready ? { tmdbId, title, year, imdb: d?.imdb || "", tvdb: d?.tvdb || 0 } : null,
     nextUp ? { s: nextUp.season, e: nextUp.episode } : null);
   // Wikidata, once TMDB's details are in (they carry the IMDb id, a
   // second way to find it), or straight away without a key.
   const wiki = useWikidata(tmdbId && ready ? { kind, tmdbId, imdb: d?.imdb || "" } : null);
   const trakt = useTraktStats(kind, tmdbId);
-  const remove = () => { onDelete(item.id); close(); };
+  const nextUpShown = item && tv && (item.status === "watching" || item.rewatch);
+  // Close first: the sheet keeps what it shows while it slides away.
+  const remove = () => { const { id } = item; close(); setTimeout(() => onDelete(id), prefersReducedMotion() ? 0 : 190); };
 
   return (
     <ModalFrame sheet flush maxWidth={600} dismiss={{ ref, closing, close }} label={title}>
@@ -86,13 +93,13 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
           <span aria-hidden style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,0,0,0.3) 0%, rgba(0,0,0,0) 30%, color-mix(in oklab, var(--bg-1) 55%, transparent) 70%, var(--bg-1) 100%)" }} />
         </div>
         <div style={{ display: "flex", justifyContent: "center", marginTop: -186, position: "relative" }}>
-          <span className="tvt-detail-poster" style={{ borderRadius: 14, boxShadow: "0 26px 50px -22px rgba(0,0,0,0.85), 0 0 0 1px rgba(255,255,255,0.06)" }}>
-            <Poster item={art} size={184} ratio={1.5} radius={14} stripe={false} />
+          <span className="tvt-detail-poster" style={{ borderRadius: 24, boxShadow: "0 26px 50px -22px rgba(0,0,0,0.85), 0 0 0 1px rgba(255,255,255,0.06)" }}>
+            <Poster item={art} size={184} ratio={1.5} radius={24} />
           </span>
         </div>
 
         <div style={{ textAlign: "center", padding: "18px 22px 0" }}>
-          <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em", lineHeight: 1.15, overflowWrap: "anywhere" }}>{title}</h2>
+          <h2 style={{ margin: 0, fontSize: 28, fontWeight: 500, letterSpacing: "-0.035em", lineHeight: 1.1, overflowWrap: "anywhere" }}>{title}</h2>
           <div style={{ fontSize: 13.5, color: "var(--ink-dim)", marginTop: 6 }}>{meta}</div>
         </div>
 
@@ -115,7 +122,7 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
           <StatusTiles status={item?.status} busy={match === undefined} onPick={(s) => onStatus(addTarget, s)} />
         </div>
 
-        {item && tv && item.status === "watching" && (
+        {nextUpShown && (
           <ProgressSection item={item} d={d} onAdvance={onAdvance} onPatch={onPatch} onCatchUp={onCatchUp} />
         )}
 
@@ -200,8 +207,8 @@ function InfoStrip({ cells, flat }) {
     <div className="tvt-strip" role="list" style={{ display: "flex", overflowX: "auto", margin: flat ? 0 : "20px 0 0", padding: "12px 4px", borderTop: flat ? "none" : "1px solid var(--line-soft)", borderBottom: flat ? "none" : "1px solid var(--line-soft)" }}>
       {cells.map((c, i) => (
         <div key={c.label} role="listitem" style={{ flex: "1 0 auto", textAlign: "center", padding: "0 8px", borderLeft: i ? "1px solid var(--line-soft)" : "none" }}>
-          <div style={{ fontSize: 10.5, fontWeight: 600, letterSpacing: "0.07em", textTransform: "uppercase", color: "var(--ink-faint)", whiteSpace: "nowrap" }}>{c.label}</div>
-          <div className="mono" style={{ fontSize: 18, fontWeight: 700, marginTop: 4, whiteSpace: "nowrap" }}>{c.value}</div>
+          <div style={{ fontSize: 12.5, color: "var(--ink-faint)", whiteSpace: "nowrap" }}>{c.label}</div>
+          <div className="mono" style={{ fontSize: 20, fontWeight: 500, letterSpacing: "-0.02em", marginTop: 3, whiteSpace: "nowrap" }}>{c.value}</div>
           <div style={{ fontSize: 11.5, color: "var(--ink-dim)", marginTop: 3, whiteSpace: "nowrap" }}>{c.sub || " "}</div>
         </div>
       ))}
@@ -219,9 +226,9 @@ function StatusTiles({ status, busy, onPick }) {
         const on = s.v === status;
         return (
           <button key={s.v} type="button" role="radio" aria-checked={on} disabled={busy} onClick={() => onPick(s.v)} style={{
-            display: "flex", flexDirection: "column", alignItems: "center", gap: 5, padding: "12px 4px 10px",
-            borderRadius: 16, border: "none", cursor: "pointer", fontSize: 12.5, fontWeight: 600,
-            background: on ? "var(--accent)" : "var(--fill)", color: on ? "var(--accent-ink)" : "var(--ink)",
+            display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "14px 4px 12px",
+            borderRadius: 24, border: "none", cursor: "pointer", fontSize: 13.5, fontWeight: 500,
+            background: on ? "var(--btn)" : "var(--fill)", color: on ? "var(--btn-ink)" : "var(--ink)",
             transition: "background-color 0.2s ease, color 0.2s ease, opacity 0.2s ease, var(--press)",
             opacity: busy ? 0.5 : 1,
           }}>
@@ -252,7 +259,7 @@ function WhereToWatch({ d, region }) {
           JustWatch has nothing listed for {regionName(region)}, so this is {regionName(p.region)}. A VPN or a local service may differ.
         </div>
       )}
-      <div style={{ background: "var(--bg-2)", borderRadius: 16, padding: "2px 14px" }}>
+      <div style={{ background: "var(--bg-2)", borderRadius: 20, padding: "2px 14px" }}>
         {rows.map((k, i) => (
           <div key={k} style={{ padding: "11px 0", borderTop: i ? "1px solid var(--line-soft)" : "none" }}>
             <div className="label">{PROVIDER_LABELS[k]}</div>
@@ -279,7 +286,7 @@ function WhereToWatch({ d, region }) {
 function DetailSection({ title, children }) {
   return (
     <section style={{ padding: "24px 20px 0" }}>
-      <h3 style={{ margin: "0 0 10px", fontSize: 17, fontWeight: 700, letterSpacing: "-0.015em" }}>{title}</h3>
+      <h3 style={{ margin: "0 0 10px", fontSize: 19, fontWeight: 500, letterSpacing: "-0.02em" }}>{title}</h3>
       {children}
     </section>
   );
@@ -288,22 +295,27 @@ function DetailSection({ title, children }) {
 /* Up next, progress through what's aired, a tick for the next episode,
    "caught up" (straight to the latest episode out) and dropdowns to pick
    the season and episode you're on. */
-function ProgressSection({ item, d, onAdvance, onPatch, onCatchUp }) {
+function ProgressSection({ item: saved, d, onAdvance, onPatch, onCatchUp }) {
+  // During a rewatch this is the rewatch's place; your progress stays put.
+  const item = atRewatch(saved);
+  const again = !!saved.rewatch;
+  const setPlace = (p) => onPatch(item.id, again ? { rewatch: p } : p);
   const info = upNextInfo(item, d);
   const aired = airedEpisodes(d);
   const watched = episodesWatched(item, d);
   const latest = latestAired(d);
-  const behind = latest && (item.season < latest.season || (item.season === latest.season && item.episode < latest.episode));
+  const behind = !again && latest && (item.season < latest.season || (item.season === latest.season && item.episode < latest.episode));
   return (
-    <DetailSection title="Your Progress">
+    <DetailSection title={again ? "Your Rewatch" : "Your Progress"}>
+      <div className="tvt-tone" style={{ background: "var(--tone-sun)" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="label">{info.line === "All caught up" ? "Caught up" : "Up next"}</div>
-          <div key={info.line} className="mono tvt-pop" style={{ fontSize: 20, fontWeight: 700, marginTop: 2 }}>{info.line}</div>
-          <div style={{ fontSize: 12.5, color: "var(--ink-dim)", marginTop: 2 }}>{info.sub}</div>
+          <div key={info.line} className="mono tvt-pop" style={{ fontSize: 28, fontWeight: 450, letterSpacing: "-0.03em", marginTop: 1 }}>{info.line}</div>
+          <div style={{ fontSize: 13.5, color: "var(--ink-dim)", marginTop: 2 }}>{info.sub}</div>
         </div>
         {info.canTick && (
-          <button type="button" onClick={() => onAdvance(item.id)} style={{ ...accentBtn(), display: "inline-flex", alignItems: "center", gap: 6, borderRadius: 999, padding: "10px 16px", minHeight: 40 }}>
+          <button type="button" onClick={() => onAdvance(item.id)} style={{ ...accentBtn(), display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
             {/* Not plain "Watched": that's also a status tile above. */}
             <CheckIcon size={16} />{info.tick === "Watched" ? "Mark Watched" : info.tick}
           </button>
@@ -312,11 +324,12 @@ function ProgressSection({ item, d, onAdvance, onPatch, onCatchUp }) {
       {aired > 0 && (
         <div style={{ marginTop: 12 }}>
           <ProgressBar value={watched / aired} height={6} />
-          <div className="mono" style={{ fontSize: 12, color: "var(--ink-faint)", marginTop: 6 }}>{Math.min(watched, aired)} of {plural(aired, "episode")} watched</div>
+          <div className="mono" style={{ fontSize: 13, color: "var(--ink-dim)", marginTop: 8 }}>{Math.min(watched, aired)} of {plural(aired, "episode")} watched</div>
         </div>
       )}
-      <div className="label" style={{ margin: "16px 0 6px" }}>Last episode watched</div>
-      <EpisodePicker season={item.season} episode={item.episode} d={d} onChange={(p) => onPatch(item.id, p)} />
+      </div>
+      <div className="label" style={{ margin: "16px 0 6px" }}>{again ? "Last episode rewatched" : "Last episode watched"}</div>
+      <EpisodePicker season={item.season} episode={item.episode} d={d} onChange={setPlace} />
       {behind && (
         <button type="button" onClick={() => onCatchUp(item.id)} style={{ ...ghostBtn(), width: "100%", marginTop: 10, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
           <ForwardIcon size={16} />I'm Caught Up
@@ -340,7 +353,7 @@ function EpisodePicker({ season, episode, d, onChange }) {
   const seasons = [...new Set([...(known.length ? known : range(1, Math.max(15, season + 3))), season])].sort((a, b) => a - b);
   const count = (s) => d?.seasons?.[s] || 0;
   const eps = range(0, Math.max(count(season) || 40, episode));
-  const out = (s, e) => d?.last && (s > d.last[0] || (s === d.last[0] && e > d.last[1]));
+  const out = (s, e) => e > 0 && (unpremiered(d) || (d?.last && (s > d.last[0] || (s === d.last[0] && e > d.last[1]))));
   const seasonOpts = seasons.map((s) => ({ v: s, short: `Season ${s}`, l: `Season ${s}${count(s) ? ` · ${plural(count(s), "episode")}` : ""}${out(s, 1) ? " (not out yet)" : ""}` }));
   const epOpts = eps.map((e) => ({ v: e, short: e ? `Episode ${e}` : "None yet", l: e ? `Episode ${e}${out(season, e) ? " (not out yet)" : ""}` : "None of this season yet" }));
   const pickSeason = (v) => {

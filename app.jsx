@@ -3,7 +3,7 @@
 const { useState, useEffect, useMemo, useRef } = React;
 
 const APP_NAME = "Nostalgiaa";
-const APP_VERSION = "1.12.1";
+const APP_VERSION = "2.0.0";
 // The maker's tag, in the footer of Profile and in Settings → About.
 const MAKER_TAG = "Workflow Coaching and Optimization";
 
@@ -65,18 +65,30 @@ function newId() {
   return window.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 }
 
+/* Text safe to store anywhere: trimmed to `max`, without the characters a
+   database refuses (NUL, and half an emoji left by the trim). */
+const cleanText = (v, max) => String(v ?? "").slice(0, max)
+  .replace(/\u0000/g, "")
+  .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
+/* A time as ISO text ("2026-01-31T20:00:00.000Z"), or `fallback` if it
+   isn't one. Always the same form: sync and the lists compare them as text. */
+const cleanTime = (v, fallback) => {
+  const t = typeof v === "string" ? Date.parse(v) : NaN;
+  return Number.isFinite(t) ? new Date(t).toISOString() : fallback;
+};
+
 /* normaliseItem — the one place that decides what a valid item is.
    Loading, importing and saving all pass through it, so a new field only
    needs adding here (with its default) and to the edit sheet. */
 function normaliseItem(x) {
   if (!x || typeof x !== "object") return null;
-  const title = String(x.title ?? "").trim().slice(0, 200);
+  const title = cleanText(String(x.title ?? "").trim(), 200);
   if (!title) return null;
   const now = nowIso();
-  const updated = typeof x.updated === "string" ? x.updated : now;
+  const updated = cleanTime(x.updated, now);
   const kind = pick(x.kind, ALL_KINDS, "tv");
   return {
-    id: typeof x.id === "string" && x.id ? x.id : newId(),
+    id: typeof x.id === "string" && x.id && x.id.length <= 100 ? cleanText(x.id, 100) : newId(),
     kind,
     title,
     status: pick(x.status, STATUSES, "watchlist"),
@@ -84,17 +96,17 @@ function normaliseItem(x) {
     season: clampInt(x.season ?? 1, 1, 999),
     episode: clampInt(x.episode ?? 0, 0, 9999),
     rating: clampRating(x.rating),
-    note: String(x.note ?? "").slice(0, 2000),
+    note: cleanText(x.note, 2000),
     // Filled in when the title is picked from TMDB search; empty otherwise.
     tmdbId: Number.isInteger(x.tmdbId) && x.tmdbId > 0 ? x.tmdbId : null,
     poster: typeof x.poster === "string" && /^\/[\w.-]+$/.test(x.poster) ? x.poster : "",
     year: /^\d{4}$/.test(String(x.year ?? "")) ? String(x.year) : "",
-    added: typeof x.added === "string" ? x.added : now,
+    added: cleanTime(x.added, now),
     updated,
     // When you last moved it on (an episode ticked, or put on the go): Up
     // Next keeps what you've watched lately and archives the rest. Titles
     // saved before this existed count their last edit.
-    lastWatched: typeof x.lastWatched === "string" ? (Date.parse(x.lastWatched) ? x.lastWatched : "") : updated,
+    lastWatched: typeof x.lastWatched === "string" ? cleanTime(x.lastWatched, "") : updated,
     // A show you're watching again: the last episode rewatched (episode 0 =
     // not started), apart from your progress, which a rewatch leaves alone.
     // null when not rewatching.
@@ -120,22 +132,31 @@ function blankItem(status) {
   return { id: newId(), kind: "tv", title: "", status, season: 1, episode: 0, rating: 0, note: "", tmdbId: null, poster: "", year: "", lastWatched: "" };
 }
 // A fresh edit time, so this version wins when devices sync (undo uses it).
-const touch = (item) => ({ ...item, updated: nowIso() });
-/* An edit that moves a title on (a later episode, or into Watching) counts
-   as watching it, which keeps it in Up Next rather than the archive. A
-   rating or a note doesn't. */
+// Always later than the version it replaces, even on a device whose clock
+// runs behind the one that made it.
+const laterThan = (iso) => new Date(Math.max(Date.now(), (Date.parse(iso) || 0) + 1)).toISOString();
+const touch = (item) => ({ ...item, updated: laterThan(item.updated) });
+/* An edit that moves a title on (a later episode, or into Watching or
+   Watched) counts as watching it, which keeps it in Up Next rather than On
+   Hold, and first in Recently Watched. A rating or a note doesn't. */
 const progressRank = (i) => (i.kind === "tv" ? i.season * 10000 + i.episode : i.kind === "book" ? i.page : 0);
 function stampWatch(before, after, { log = true } = {}) {
   if (!before) return after;
   // The episode or movie goes into the Activity history (watchlog.jsx).
   if (log) logWatchStep(before, after);
-  const on = progressRank(after) > progressRank(before) || (after.status === "watching" && before.status !== "watching");
+  const on = progressRank(after) > progressRank(before) || (after.status !== before.status && (after.status === "watching" || (after.status === "watched" && log)));
   return on ? { ...after, lastWatched: nowIso() } : after;
 }
 
 function loadState() {
-  let s = {};
-  try { s = JSON.parse(localStorage.getItem(STORE_KEY) || "{}") || {}; } catch {}
+  let s = {}, raw = null;
+  try {
+    raw = localStorage.getItem(STORE_KEY);
+    s = JSON.parse(raw || "{}") || {};
+  } catch {
+    // Unreadable: keep it aside rather than save an empty list over it.
+    if (raw) try { localStorage.setItem(`${STORE_KEY}:unreadable`, raw); } catch {}
+  }
   return {
     items: cleanList(s.items),
     theme: pick(s.theme, THEMES, "auto"),
@@ -148,10 +169,22 @@ function loadState() {
     username: cleanUsername(s.username),
   };
 }
+/* Everything here can be fetched again: dropped to make room when the
+   device's storage is full, so the list itself always saves. */
+const CACHE_KEYS = ["tvt:tmdb:v1", "tvt:lists:v1", "tvt:recs:v1", "tvt:tvmaze:v1", "tvt:wikidata:v1", "tvt:traktstats:v1", "tvt:anilist:v1"];
+let saveFailed = false;
 function saveState(state) {
-  // Full or blocked storage (private browsing): the app still works for
-  // this visit, it just won't remember.
-  try { localStorage.setItem(STORE_KEY, JSON.stringify({ v: 1, ...state })); } catch {}
+  const data = JSON.stringify({ v: 1, ...state });
+  const put = () => { try { localStorage.setItem(STORE_KEY, data); return true; } catch { return false; } };
+  let ok = put();
+  for (const k of ok ? [] : CACHE_KEYS) {
+    try { localStorage.removeItem(k); } catch {}
+    if ((ok = put())) break;
+  }
+  // Blocked storage (private browsing) or still no room: the app works for
+  // this visit. Say so once, rather than lose changes quietly.
+  if (!ok && !saveFailed) showToast("This device is out of storage, so changes may not be kept. Save a backup in Settings.");
+  saveFailed = !ok;
 }
 
 function progressLabel(item) {
@@ -167,6 +200,8 @@ function progressLabel(item) {
    folds away and a toast offers Undo. Add new one-tap actions here. With
    TMDB details, +1 rolls on to the next season and stops at what's aired. */
 function quickAction(item) {
+  // Being rewatched: the rewatch's own counter moves, not your progress.
+  if (item.rewatch) return { label: "+1 ep", accent: true, patch: {} };
   if (item.status === "watchlist") return { label: "Start", patch: { status: "watching" } };
   if (item.status !== "watching") return null;
   if (item.kind !== "tv") return { label: "Done", patch: { status: "watched" } };
@@ -186,7 +221,10 @@ function App() {
   const [filter, setFilter] = useState(initial.filter);
   const [explore, setExplore] = useState(initial.explore);
   const [query, setQuery] = useState(""); // Explore's search
-  const [tmdbKey, setTmdbKey] = useState(initial.tmdbKey);
+  // The key as typed in Settings; `tmdbKey` is it once it's whole.
+  const [keyText, setKeyText] = useState(initial.tmdbKey);
+  const tmdbKey = validTmdbKey(keyText) ? keyText : "";
+  noteTmdbKey(tmdbKey);
   const [region, setRegion] = useState(initial.region); // for Where to Watch
   // Read when TMDB's details are fetched; setting it again is harmless.
   setWatchRegion(region);
@@ -203,18 +241,24 @@ function App() {
   // change goes through updateItems, which updates it at once rather than
   // on the next render, so a merge never works from a stale copy.
   const itemsRef = useRef(items);
-  const updateItems = (fn) => {
+  // `whole`: the entire list is being replaced or cleared.
+  const updateItems = (fn, opts) => {
     const next = fn(itemsRef.current);
+    noteEdits(itemsRef.current, next, opts);
     itemsRef.current = next;
     setItems(next);
   };
+  // A sync's merge: not your edit, so nothing in it counts as a delete.
+  const mergeItems = (next) => { itemsRef.current = next; setItems(next); };
 
   const session = useSession();
   const userId = session?.user?.id;
-  const sync = useCloudSync(userId, items, itemsRef, updateItems);
-  useProfileField(userId, "tmdb_key", tmdbKey, setTmdbKey);
-  useProfileField(userId, "avatar", avatar, setAvatar, cleanAvatar);
-  useProfileField(userId, "username", username, setUsername, cleanUsername);
+  const sync = useCloudSync(userId, items, itemsRef, mergeItems);
+  useProfileSync(userId, {
+    tmdb_key: { value: keyText, set: setKeyText },
+    avatar: { value: avatar, set: setAvatar, clean: cleanAvatar },
+    username: { value: username, set: setUsername, clean: cleanUsername },
+  });
   // Books live in the same list (so they sync and back up), but the TV
   // and movie screens, TMDB lookups, imports and stats only see `media`.
   const media = useMemo(() => items.filter((i) => !isBook(i)), [items]);
@@ -224,8 +268,10 @@ function App() {
 
   // The app is on screen: hand the loading screen over to the header logo.
   useEffect(() => { window.tvtSplashDone?.(); }, []);
+  // Ask the browser not to clear the list to save space.
+  useEffect(() => { navigator.storage?.persist?.().catch(() => {}); }, []);
 
-  useEffect(() => { saveState({ items, theme, tab, filter, explore, tmdbKey, region, avatar, username }); }, [items, theme, tab, filter, explore, tmdbKey, region, avatar, username]);
+  useEffect(() => { saveState({ items, theme, tab, filter, explore, tmdbKey: keyText, region, avatar, username }); }, [items, theme, tab, filter, explore, keyText, region, avatar, username]);
 
   useEffect(() => {
     const mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
@@ -234,7 +280,7 @@ function App() {
       document.body.setAttribute("data-theme", resolved);
       // index.html sets it on <html> before first paint; keep them in step.
       document.documentElement.setAttribute("data-theme", resolved);
-      document.getElementById("theme-color-meta")?.setAttribute("content", resolved === "light" ? "#f2f2f7" : "#000000");
+      document.getElementById("theme-color-meta")?.setAttribute("content", resolved === "light" ? "#e9e7e0" : "#121214");
     };
     apply();
     if (theme === "auto" && mq) {
@@ -278,7 +324,7 @@ function App() {
     const before = findItem(id);
     if (!before || before.status === status) return;
     const book = isBook(before);
-    replace(touch(stampWatch(before, { ...before, ...(book ? bookStatusPatch(before, status) : { status }) })));
+    replace(touch(stampWatch(before, { ...before, ...(book ? bookStatusPatch(before, status) : { status, rewatch: null }) })));
     showToast(`Moved to ${book ? bookStatusLabel(status) : statusLabel(status)}`, { action: { label: "Undo", onClick: () => replace(touch(before)) } });
   };
 
@@ -326,6 +372,7 @@ function App() {
 
   // A title from TMDB (Explore, "More like this") into the library.
   const addTitle = (tile, status) => {
+    if (findInLibrary(itemsRef.current.filter((i) => !isBook(i)), tile)) return;
     const item = normaliseItem(touch({ ...blankItem(status), title: tile.title, kind: tile.kind, tmdbId: tile.tmdbId ?? null, poster: tile.poster, year: tile.year }));
     if (!item) return;
     updateItems((prev) => [item, ...prev]);
@@ -402,6 +449,8 @@ function App() {
 
   const saveItem = (draft) => {
     const before = findItem(draft.id);
+    const have = !before && findInLibrary(itemsRef.current.filter((i) => !isBook(i)), draft);
+    if (have) { showToast(`“${have.title}” is already in ${statusLabel(have.status)}`); return; }
     const item = normaliseItem(touch(stampWatch(before, draft)));
     if (!item) return;
     if (before) { replace(item); return; }
@@ -422,9 +471,12 @@ function App() {
   };
 
   const applyQuick = (id) => {
-    const before = itemsRef.current.find((i) => i.id === id);
+    const before = findItem(id);
     const q = before && quickAction(before);
     if (!q) return;
+    // The next episode: as the tick on Up Next does it (a rewatch's own
+    // counter, and an offer to finish after the last one).
+    if (before.kind === "tv" && !q.patch.status) { advance(id); return; }
     const after = touch(stampWatch(before, { ...before, ...q.patch }));
     replace(after);
     if (after.status !== before.status) {
@@ -445,7 +497,7 @@ function App() {
       if (!want.has(i.id) || i.status === status) return i;
       before.set(i.id, i);
       // A bulk move isn't a watch for the Activity history.
-      return touch(stampWatch(i, { ...i, status }, { log: false }));
+      return touch(stampWatch(i, { ...i, status, rewatch: null }, { log: false }));
     }));
     if (before.size) showToast(`Moved ${plural(before.size, "title")} to ${statusLabel(status)}`, { action: { label: "Undo", onClick: () => restore(before) } });
   };
@@ -549,8 +601,8 @@ function App() {
 
   const replaceAll = (list, message) => {
     const prev = itemsRef.current;
-    updateItems(() => list);
-    showToast(message, { action: { label: "Undo", onClick: () => updateItems(() => prev.map(touch)) } });
+    updateItems(() => list, { whole: true });
+    showToast(message, { action: { label: "Undo", onClick: () => updateItems(() => prev.map(touch), { whole: true }) } });
   };
 
   // CSV and Trakt imports: merged in with Undo, then titles without TMDB details are
@@ -577,6 +629,7 @@ function App() {
       return prev.map((i) => {
         const p = batch.get(i.id);
         if (!p || (!i.tmdbId && have.has(`${p.kind}:${p.tmdbId}`))) return i;
+        have.add(`${p.kind}:${p.tmdbId}`); // two in one batch can match the same title
         return normaliseItem(touch({ ...i, ...p })) || i;
       });
     })).then((n) => {
@@ -635,8 +688,7 @@ function App() {
 
   return (
     <div>
-      {/* Profile has its own way into Settings, and nothing to add to. */}
-      <Header />
+      <Header onSettings={openSettings} />
 
       <PullToRefresh onRefresh={refresh}>
         <div className="tvt-screen" style={{ "--enter-x": `${enterFrom * 28}px` }}>{screen}</div>
@@ -651,7 +703,7 @@ function App() {
           tmdbKey={tmdbKey}
           region={region}
           onStatus={(t, status) => {
-            const item = findInLibrary(itemsRef.current, t);
+            const item = findInLibrary(itemsRef.current.filter((i) => !isBook(i)), t);
             if (item) moveTo(item.id, status);
             else addTitle(t, status);
           }}
@@ -678,7 +730,8 @@ function App() {
           theme={theme}
           setTheme={setTheme}
           tmdbKey={tmdbKey}
-          setTmdbKey={setTmdbKey}
+          keyText={keyText}
+          setKeyText={setKeyText}
           region={region}
           setRegion={setRegion}
           avatar={avatar}
@@ -716,9 +769,9 @@ function App() {
 }
 
 /* ============ Header ============
-   The app's name and logo, the same on every tab. No buttons: titles are
-   added from Explore's search, and Settings lives on Profile. */
-function Header() {
+   The app's logo and name, and the way into Settings, the same on every
+   tab. Titles are added from Explore's search. */
+function Header({ onSettings }) {
   // The hairline under the header only shows once the page has scrolled.
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -730,8 +783,9 @@ function Header() {
   return (
     <header className={"tvt-header" + (scrolled ? " is-scrolled" : "")}>
       <div className="tvt-header-inner">
-        <img src="icon.svg" alt="" width="30" height="30" style={{ display: "block", borderRadius: 8, flexShrink: 0 }} />
+        <img src="icon.svg" alt="" width="36" height="36" style={{ display: "block", borderRadius: 11, flexShrink: 0 }} />
         <h1 className="tvt-wordmark">{APP_NAME}</h1>
+        <button type="button" onClick={onSettings} aria-label="Settings" title="Settings" style={{ ...iconBtn(), background: "var(--bg-1)" }}><GearIcon size={20} /></button>
       </div>
     </header>
   );
@@ -808,8 +862,8 @@ function SortPicker({ value, onChange }) {
   const cur = SORTS.find((o) => o.v === value) || SORTS[0];
   return (
     <div className="tvt-picker" style={{
-      position: "relative", flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 5, padding: "0 11px 0 12px",
-      borderRadius: 10, background: "var(--fill)", color: "var(--ink)", fontSize: 13, fontWeight: 600,
+      position: "relative", flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 5, padding: "0 14px 0 16px",
+      borderRadius: 999, background: "var(--bg-1)", color: "var(--ink)", fontSize: 14, fontWeight: 500,
     }}>
       <span key={cur.v} className="tvt-pop">{cur.short}</span>
       <span aria-hidden style={{ display: "inline-flex", color: "var(--ink-dim)" }}><ChevronIcon dir="down" size={12} /></span>
@@ -829,7 +883,7 @@ function ItemRow({ item, onOpen, onQuick, onMore }) {
   return (
     <div style={{
       display: "flex", alignItems: "center", gap: 10,
-      background: "var(--bg-1)", border: "1px solid var(--card-edge)", borderRadius: 18,
+      background: "var(--bg-1)", border: "1px solid var(--card-edge)", borderRadius: 24,
       padding: "10px 8px 10px 10px",
     }}>
       <button type="button" className="tvt-wide-btn tvt-hold" ref={press.ref} onClick={press.guard(() => onOpen(item))} style={{
@@ -839,7 +893,7 @@ function ItemRow({ item, onOpen, onQuick, onMore }) {
       }}>
         <Poster item={item} />
         <span style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
-          <span style={{ fontSize: 14.5, fontWeight: 600, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.title}</span>
+          <span style={{ fontSize: 15.5, fontWeight: 500, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.title}</span>
           <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 13, color: "var(--ink-dim)" }}>
             <KindChip kind={item.kind} anime={item.tmdbId && cachedDetails(item.kind, item.tmdbId)?.anime} />
             {item.year && !progress && <span className="mono">{item.year}</span>}
@@ -852,7 +906,7 @@ function ItemRow({ item, onOpen, onQuick, onMore }) {
       {q && (
         <button type="button" onClick={() => onQuick(item, q)} style={{
           ...(q.accent ? accentBtn() : ghostBtn()),
-          padding: "8px 13px", minHeight: 36, borderRadius: 999, fontSize: 13, fontWeight: 600, flexShrink: 0,
+          padding: "8px 14px", minHeight: 40, fontSize: 13.5, flexShrink: 0,
         }}>{q.label}</button>
       )}
       {onMore && <MoreButton onClick={() => onMore(item)} label={`${item.title} options`} size={34} style={{ background: "transparent", marginRight: -4 }} />}
@@ -869,9 +923,9 @@ function titleHue(title) {
 
 /* The TMDB poster, fading in over a stand-in (initials on a gradient whose
    hue comes from the title), which is all that shows when there's no
-   poster or it can't load (offline). The stripe is the kind's colour.
+   poster or it can't load (offline).
    `item` is anything with a title, kind and poster (an item or a tile). */
-function Poster({ item, size = 46, ratio = 1.4, radius = 10, stripe = true }) {
+function Poster({ item, size = 48, ratio = 1.45, radius = 14 }) {
   const hue = useMemo(() => titleHue(item.title), [item.title]);
   const [failed, setFailed] = useState("");
   // A TMDB poster, else a cover by URL (a card from AniList).
@@ -884,7 +938,7 @@ function Poster({ item, size = 46, ratio = 1.4, radius = 10, stripe = true }) {
       position: "relative", overflow: "hidden",
       display: "flex", alignItems: "center", justifyContent: "center",
       background: `linear-gradient(160deg, oklch(64% 0.13 ${hue}), oklch(36% 0.09 ${hue + 40}))`,
-      color: "rgba(255,255,255,0.94)", fontWeight: 700, fontSize: Math.round(size * 0.36), letterSpacing: "-0.02em",
+      color: "rgba(255,255,255,0.94)", fontWeight: 600, fontSize: Math.round(size * 0.36), letterSpacing: "-0.02em",
       boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.08)",
     }}>
       {initials || "?"}
@@ -892,7 +946,6 @@ function Poster({ item, size = 46, ratio = 1.4, radius = 10, stripe = true }) {
         <img key={src} src={src} alt="" loading="lazy" onLoad={(e) => { e.currentTarget.style.opacity = 1; }} onError={() => setFailed(src)}
           style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: 0, transition: "opacity 0.35s ease" }} />
       )}
-      {stripe && <span style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 3, background: item.kind === "tv" ? "var(--tv)" : "var(--movie)" }} />}
     </span>
   );
 }
@@ -903,7 +956,7 @@ function KindChip({ kind, anime }) {
   const c = anime ? "var(--anime)" : kind === "tv" ? "var(--tv)" : "var(--movie)";
   const label = anime ? (kind === "movie" ? "Anime Movie" : "Anime") : KINDS.find((k) => k.v === kind)?.l;
   return (
-    <span style={{ fontSize: 11, fontWeight: 600, padding: "2px 7px", borderRadius: 999, color: c, background: `color-mix(in oklab, ${c} 16%, transparent)`, whiteSpace: "nowrap" }}>
+    <span style={{ fontSize: 12, fontWeight: 500, padding: "2px 9px", borderRadius: 999, color: c, background: `color-mix(in oklab, ${c} 13%, transparent)`, whiteSpace: "nowrap" }}>
       {label}
     </span>
   );
@@ -933,7 +986,7 @@ function EmptyState({ meta, filter, onAdd }) {
       <span className="tvt-pop" style={{ width: 56, height: 56, borderRadius: 999, background: "var(--fill)", color: "var(--ink-dim)", display: "inline-flex", alignItems: "center", justifyContent: "center", marginBottom: 12, animationDelay: "0.2s" }}>
         <Icon size={26} />
       </span>
-      <div style={{ fontSize: 16, fontWeight: 600 }}>No {what} here yet</div>
+      <div style={{ fontSize: 16, fontWeight: 500 }}>No {what} here yet</div>
       <div style={{ fontSize: 13.5, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 16px", maxWidth: 300 }}>{meta.empty}</div>
       <button type="button" onClick={onAdd} style={accentBtn()}>Add a title</button>
     </Card>
@@ -983,7 +1036,9 @@ function ItemSheet({ item, isNew: isNewProp, tmdbKey, onSave, onDelete, onClose 
           {!tmdbKey && isNew && <div style={hint}>Add a TMDB key in Settings to search titles and get posters.</div>}
         </Field>
         <Field label="Type">
-          <SegToggle full options={KINDS} value={draft.kind} onChange={(v) => set("kind", v)} label="Type" />
+          <SegToggle full options={KINDS} value={draft.kind} label="Type"
+            // A show's TMDB number is another title altogether as a movie's.
+            onChange={(v) => { if (v === draft.kind) return; if (draft.tmdbId) unlink(); set("kind", v); }} />
         </Field>
         <Field label="Status">
           <SegToggle full options={STATUSES} value={draft.status} onChange={(v) => set("status", v)} label="Status" />
@@ -1100,7 +1155,7 @@ function RatingInput({ value, onChange }) {
       <div style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 36, marginTop: 8 }}>
         {shown ? (
           <span style={{ flex: 1, display: "flex", alignItems: "baseline", gap: 6 }}>
-            <span key={shown} className="mono tvt-pop" style={{ fontSize: 20, fontWeight: 700 }}>{fmtRating(shown)}</span>
+            <span key={shown} className="mono tvt-pop" style={{ fontSize: 20, fontWeight: 600 }}>{fmtRating(shown)}</span>
             <span style={{ fontSize: 13.5, color: "var(--ink-dim)" }}>out of 5</span>
           </span>
         ) : (
@@ -1112,12 +1167,34 @@ function RatingInput({ value, onChange }) {
   );
 }
 
+/* ============ Backup ============
+   Every title and the Activity history as one JSON file. Called straight
+   from a tap: iOS only opens the share sheet while the tap still counts,
+   so nothing may be awaited before navigator.share. */
+async function saveBackup(items) {
+  const name = `nostalgiaa-${new Date().toLocaleDateString("en-CA")}.json`;
+  const data = JSON.stringify({ app: "nostalgiaa", v: 2, exported: nowIso(), items, watchLog: watchLogData() });
+  const blob = new Blob([data], { type: "application/json" });
+  // On iPhone the share sheet (Save to Files, AirDrop, Mail) is the
+  // reliable way to get a file out of a Home Screen app.
+  try {
+    const file = new File([blob], name, { type: "application/json" });
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return; }
+  } catch (err) {
+    if (err?.name === "AbortError") return; // closed the share sheet
+  }
+  downloadBlob(blob, name);
+  showToast("Backup downloaded");
+}
+
 /* ============ Settings ============ */
-function SettingsSheet({ theme, setTheme, tmdbKey, setTmdbKey, region, setRegion, avatar, username, onEditProfile, session, sync, items, media, getItems, onImport, onImportCsv, onImportPlan, onErase, onClose }) {
+function SettingsSheet({ theme, setTheme, tmdbKey, keyText, setKeyText, region, setRegion, avatar, username, onEditProfile, session, sync, items, media, getItems, onImport, onImportCsv, onImportPlan, onErase, onClose }) {
   const { ref, closing, close } = useModalDismiss(onClose);
   const fileRef = useRef(null);
   const [testing, setTesting] = useState(false);
   const signedIn = !!session;
+  // Fixed at open, so signing in doesn't fold the result away.
+  const [accountOpen] = useState(!signedIn);
   const note = { fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.5, marginBottom: 10 };
 
   const testKey = () => {
@@ -1128,43 +1205,32 @@ function SettingsSheet({ theme, setTheme, tmdbKey, setTmdbKey, region, setRegion
       .finally(() => setTesting(false));
   };
 
-  const exportJson = async () => {
-    const name = `nostalgiaa-${new Date().toISOString().slice(0, 10)}.json`;
-    const data = JSON.stringify({ app: "nostalgiaa", v: 1, exported: nowIso(), items }, null, 2);
-    const blob = new Blob([data], { type: "application/json" });
-    // On iPhone the share sheet (Save to Files, AirDrop, Mail) is the
-    // reliable way to get a file out of a Home Screen app.
-    try {
-      const file = new File([blob], name, { type: "application/json" });
-      if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return; }
-    } catch (err) {
-      if (err?.name === "AbortError") return; // closed the share sheet
-    }
-    downloadBlob(blob, name);
-    showToast("Backup downloaded");
-  };
-
   const importJson = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = ""; // so choosing the same file again still fires
     if (!file) return;
-    let list;
+    let list, log;
     try {
       const parsed = JSON.parse(await file.text());
       const raw = Array.isArray(parsed) ? parsed : parsed?.items;
       if (!Array.isArray(raw)) throw new Error("no items");
       list = cleanList(raw);
+      log = parsed.watchLog;
+      // An empty file is never what you meant to restore.
+      if (!list.length && !Object.keys(log || {}).length) throw new Error("no items");
     } catch {
       showToast("That file isn't a Nostalgiaa backup");
       return;
     }
+    // Only the Activity history in it: that's added, and your list stays.
+    if (!list.length) { mergeWatchLog(log); showToast("Activity history restored"); return; }
     const ok = await askConfirm({
       title: `Replace your list with ${plural(list.length, "title")}?`,
       body: `Your current ${plural(items.length, "title")} will be swapped for the backup's. You can undo straight after.`,
       confirmLabel: "Replace",
       danger: true,
     });
-    if (ok) { onImport(list); close(); }
+    if (ok) { onImport(list); mergeWatchLog(log); close(); }
   };
 
   const erase = async () => {
@@ -1185,66 +1251,66 @@ function SettingsSheet({ theme, setTheme, tmdbKey, setTmdbKey, region, setRegion
     <ModalFrame sheet dismiss={{ ref, closing, close }} label="Settings">
       <ModalHead title="Settings" onClose={close} />
 
-      <SettingsSection title="Appearance">
-        <div style={{ padding: 10 }}>
-          <SegToggle full options={THEMES} value={theme} onChange={setTheme} label="Appearance" />
-        </div>
-      </SettingsSection>
+      <div style={{ marginBottom: 20 }}>
+        <SegToggle full options={THEMES} value={theme} onChange={setTheme} label="Appearance" />
+      </div>
 
       <SettingsSection title="You">
-        <SettingsGroup id="profile" icon={<PersonIcon size={16} />} tint="var(--accent)" title="Profile" summary={username || "No username"}>
+        <SettingsGroup id="profile" icon={<PersonIcon size={19} />} tint="var(--accent)" title="Profile" summary={username || "No username"}>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <Avatar src={avatar} name={username} email={email} size={44} />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 15, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{username || "No username yet"}</div>
+              <div style={{ fontSize: 15, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{username || "No username yet"}</div>
               <div style={{ fontSize: 12.5, color: "var(--ink-dim)", marginTop: 2 }}>{avatar ? "Profile picture set" : "No profile picture"}</div>
             </div>
             <button type="button" onClick={onEditProfile} style={ghostBtn()}>Edit</button>
           </div>
         </SettingsGroup>
-        {cloud && (
-          <SettingsGroup id="account" icon={<CloudIcon size={16} />} tint="var(--tv)" title="Account & Sync"
-            summary={session === undefined ? "…" : session ? syncLabel(sync.status).split(":")[0] : "Not signed in"} defaultOpen={!session}>
-            <AccountSection session={session} sync={sync} avatar={avatar} username={username} />
+        {cloudOn && (
+          <SettingsGroup id="account" icon={<CloudIcon size={18} />} tint="var(--tv)" title="Account & Sync"
+            summary={session ? syncShort(sync.status) : "Not signed in"} defaultOpen={accountOpen}>
+            <AccountSection key={session ? "in" : "out"} session={session} sync={sync} avatar={avatar} username={username}
+              count={items.length} onBackup={() => saveBackup(items)} />
           </SettingsGroup>
         )}
       </SettingsSection>
 
       <SettingsSection title="Services">
-        <SettingsGroup id="tmdb" icon={<KeyIcon size={16} />} tint="var(--ok)" title="Title Search" summary={tmdbKey ? "TMDB key added" : "No key"} defaultOpen={!tmdbKey}>
+        <SettingsGroup id="tmdb" icon={<KeyIcon size={18} />} tint="var(--ok)" title="Title Search" summary={tmdbKey ? "TMDB key added" : "No key"} defaultOpen={!tmdbKey}>
           <div style={note}>
             Paste your free TMDB API key to search titles and get posters, episode lists and Explore. Get one at{" "}
             <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent)" }}>themoviedb.org → Settings → API</a>.
           </div>
           <div style={{ display: "flex", gap: 8 }}>
-            <input id="tvt-tmdb" aria-label="TMDB API key" value={tmdbKey} onChange={(e) => setTmdbKey(e.target.value.trim())} placeholder="API key or read access token"
+            <input id="tvt-tmdb" aria-label="TMDB API key" value={keyText} onChange={(e) => setKeyText(e.target.value.trim())} placeholder="API key or read access token"
               autoComplete="off" autoCapitalize="off" spellCheck={false} style={{ ...fieldStyle(), flex: 1, minWidth: 0 }} />
             <button type="button" onClick={testKey} disabled={!tmdbKey || testing} style={{ ...ghostBtn(), opacity: tmdbKey ? 1 : 0.4 }}>{testing ? "Testing…" : "Test"}</button>
           </div>
+          {keyText && !tmdbKey && <div style={{ fontSize: 13, color: "var(--danger)", marginTop: 8, lineHeight: 1.4 }}>That isn't a whole key yet. An API key is 32 characters, 0–9 and a–f; the longer read access token starts with eyJ.</div>}
         </SettingsGroup>
-        <SettingsGroup id="region" icon={<PlayIcon size={15} />} tint="#ff9f0a" title="Where to Watch" summary={regionName(region)}>
+        <SettingsGroup id="region" icon={<PlayIcon size={18} />} tint="var(--star)" title="Where to Watch" summary={regionName(region)}>
           <div style={note}>
             The country whose streaming services the title sheet lists, from JustWatch (through TMDB, so it needs the TMDB key). Where JustWatch has nothing for it, the sheet shows the US.
           </div>
           <Picker label="Country" value={region} options={regionOpts} onChange={(v) => setRegion(String(v))} />
         </SettingsGroup>
-        <SettingsGroup id="trakt" icon={<ActivityIcon size={16} />} tint="#ed1c24" title="Trakt" summary={trakt.token?.access ? "Connected" : trakt.id ? "Client ID added" : "Not set up"}>
-          <TraktSettings items={media} onImport={(plan) => { onImportPlan(plan); close(); }} />
+        <SettingsGroup id="trakt" icon={<ActivityIcon size={18} />} tint="var(--danger)" title="Trakt" summary={trakt.token?.access ? "Connected" : trakt.id ? "Client ID added" : "Not set up"}>
+          <TraktSettings getItems={getItems} onImport={(plan) => { onImportPlan(plan); close(); }} />
         </SettingsGroup>
-        <SettingsGroup id="anilist" icon={<AnimeIcon size={16} />} tint="#02a9ff" title="AniList" summary={ani.user ? `@${String(ani.user).trim().replace(/^@/, "")}` : "Anime"}>
+        <SettingsGroup id="anilist" icon={<AnimeIcon size={18} />} tint="var(--anime)" title="AniList" summary={ani.user ? `@${String(ani.user).trim().replace(/^@/, "")}` : "Anime"}>
           <AnilistSettings getItems={getItems} tmdbKey={tmdbKey} onImport={(plan) => { onImportPlan(plan); close(); }} />
         </SettingsGroup>
       </SettingsSection>
 
       <SettingsSection title="Your Data">
-        <SettingsGroup id="backup" icon={<ArchiveIcon size={16} />} tint="#8e8e93" title="Backup & Import" summary={plural(items.length, "title")}>
+        <SettingsGroup id="backup" icon={<ArchiveIcon size={18} />} tint="var(--ink-dim)" title="Backup & Import" summary={plural(items.length, "title")}>
           <div style={note}>
             {signedIn
               ? "Your list syncs to your account. A backup file is still worth keeping now and then."
               : "Your list is saved on this device only. Export a copy now and then: Safari can clear a site's data."}
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button type="button" onClick={exportJson} style={ghostBtn()}>Export Backup</button>
+            <button type="button" onClick={() => saveBackup(items)} style={ghostBtn()}>Export Backup</button>
             <button type="button" onClick={() => fileRef.current?.click()} style={ghostBtn()}>Restore Backup</button>
             <button type="button" onClick={onImportCsv} style={ghostBtn()}>Import CSV</button>
             <input ref={fileRef} type="file" accept="application/json,.json" onChange={importJson} hidden />
@@ -1253,21 +1319,21 @@ function SettingsSheet({ theme, setTheme, tmdbKey, setTmdbKey, region, setRegion
             Import CSV merges ratings, library, watched, list and episode-history exports, such as another tracker's, into your list.
           </div>
         </SettingsGroup>
-        <SettingsGroup id="reset" icon={<TrashIcon size={16} />} tint="var(--danger)" title="Erase Everything">
+        <SettingsGroup id="reset" icon={<TrashIcon size={18} />} tint="var(--danger)" title="Erase Everything">
           <div style={note}>Removes every title{signedIn ? ", here and in your account" : ""}. Your settings stay. You can undo straight after.</div>
           <button type="button" onClick={erase} disabled={!items.length} style={{ ...ghostBtn(), color: "var(--danger)", opacity: items.length ? 1 : 0.4 }}>Erase {plural(items.length, "title")}</button>
         </SettingsGroup>
       </SettingsSection>
 
       <SettingsSection title="About">
-        <SettingsGroup id="about" icon={<img src="icon.svg" alt="" width="18" height="18" style={{ borderRadius: 5 }} />} tint="var(--accent)" title={`About ${APP_NAME}`} summary={`v${APP_VERSION}`}>
+        <SettingsGroup id="about" icon={<img src="icon.svg" alt="" width="24" height="24" style={{ borderRadius: 7 }} />} tint="var(--accent)" title={`About ${APP_NAME}`} summary={`v${APP_VERSION}`}>
           <div style={note}>
             Track the shows and movies you're watching, want to watch and have watched, with Up Next, your watch time and activity,
             and the books you're reading, synced across your iPhone and iPad.
           </div>
           <MakerTag align="left" />
         </SettingsGroup>
-        <SettingsGroup id="credits" icon={<InfoIcon size={16} />} tint="#5e5ce6" title="Credits" summary="TMDB · AniList · Open Library">
+        <SettingsGroup id="credits" icon={<InfoIcon size={18} />} tint="var(--movie)" title="Credits" summary="TMDB · AniList · Open Library">
           <Credits />
         </SettingsGroup>
       </SettingsSection>
@@ -1291,7 +1357,7 @@ function SettingsSheet({ theme, setTheme, tmdbKey, setTmdbKey, region, setRegion
 function MakerTag({ align = "center" }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: align === "left" ? "flex-start" : "center", gap: 5 }}>
-      <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--ink-faint)" }}>Crafted by</span>
+      <span style={{ fontSize: 10, fontWeight: 500, letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--ink-faint)" }}>Crafted by</span>
       <span className="tvt-maker">
         <span aria-hidden className="tvt-maker-dot" />
         {MAKER_TAG}
@@ -1345,15 +1411,14 @@ const CREDITS = [
     links: [["API", "https://openlibrary.org/developers/api"], ["Licensing", "https://openlibrary.org/developers/licensing"]],
   },
   {
-    name: "Supabase", href: "https://supabase.com",
+    name: "Neon", href: "https://neon.com",
     what: "Sign-in, and syncing your list and profile between devices.",
   },
 ];
 const OPEN_SOURCE = [
   ["React and React DOM", "MIT", "https://github.com/facebook/react"],
   ["Babel Standalone", "MIT", "https://github.com/babel/babel"],
-  ["Supabase JS", "MIT", "https://github.com/supabase/supabase-js"],
-  ["Geist font, by Vercel", "SIL Open Font Licence 1.1", "https://github.com/vercel/geist-font"],
+  ["Figtree font, by Erik Kennedy", "SIL Open Font Licence 1.1", "https://github.com/erikdkennedy/figtree"],
 ];
 function Credits() {
   const link = (label, href, style) => (
@@ -1364,21 +1429,21 @@ function Credits() {
     <div style={{ fontSize: 13, lineHeight: 1.45 }}>
       {CREDITS.map((c, i) => (
         <div key={c.name} style={i ? rule : undefined}>
-          <div style={{ fontSize: 15, fontWeight: 600 }}>{link(c.name, c.href, { color: "var(--ink)" })}</div>
+          <div style={{ fontSize: 15, fontWeight: 500 }}>{link(c.name, c.href, { color: "var(--ink)" })}</div>
           <div style={{ color: "var(--ink-dim)", marginTop: 2 }}>{c.what}</div>
           {c.terms && <div style={{ color: "var(--ink-faint)", fontSize: 12.5, marginTop: 4 }}>{c.terms}</div>}
           {c.links && <div style={{ display: "flex", gap: 14, fontSize: 12.5, marginTop: 4 }}>{c.links.map(([l, h]) => link(l, h))}</div>}
         </div>
       ))}
       <div style={rule}>
-        <div style={{ fontSize: 15, fontWeight: 600 }}>Open source</div>
+        <div style={{ fontSize: 15, fontWeight: 500 }}>Open source</div>
         {OPEN_SOURCE.map(([name, licence, href]) => (
           <div key={name} style={{ display: "flex", gap: 10, alignItems: "baseline", marginTop: 4 }}>
             <span style={{ flex: 1, minWidth: 0 }}>{link(name, href, { color: "var(--ink-dim)" })}</span>
             <span style={{ fontSize: 12, color: "var(--ink-faint)", flexShrink: 0 }}>{licence}</span>
           </div>
         ))}
-        <div style={{ color: "var(--ink-faint)", fontSize: 12.5, marginTop: 6 }}>Scripts load from unpkg and the font from Google Fonts. Icons are drawn for {APP_NAME}.</div>
+        <div style={{ color: "var(--ink-faint)", fontSize: 12.5, marginTop: 6 }}>Icons are drawn for {APP_NAME}.</div>
       </div>
     </div>
   );
@@ -1402,18 +1467,18 @@ function SettingsGroup({ id, icon, tint, title, summary, defaultOpen = false, ch
   return (
     <div className="tvt-settings-row">
       <button type="button" onClick={toggle} aria-expanded={open} className="tvt-wide-btn" style={{
-        width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", minHeight: 48, margin: 0,
+        width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "9px 14px 9px 12px", minHeight: 58, margin: 0,
         background: "none", border: "none", textAlign: "left", color: "inherit", font: "inherit", cursor: "pointer",
       }}>
         <span aria-hidden className="tvt-settings-icon" style={{ "--tint": tint }}>{icon}</span>
-        <span style={{ flex: 1, minWidth: 0, fontSize: 14.5, fontWeight: 500, letterSpacing: "-0.01em" }}>{title}</span>
+        <span style={{ flex: 1, minWidth: 0, fontSize: 15.5, fontWeight: 500, letterSpacing: "-0.01em" }}>{title}</span>
         {summary && <span style={{ fontSize: 13.5, color: "var(--ink-faint)", maxWidth: "45%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{summary}</span>}
         <span aria-hidden style={{ display: "inline-flex", color: "var(--ink-faint)", opacity: 0.7, transform: open ? "rotate(180deg)" : "none", transition: "transform 0.3s var(--ease-snappy)" }}>
           <ChevronIcon dir="down" size={13} />
         </span>
       </button>
       <Collapse open={open}>
-        <div style={{ padding: "0 14px 14px 54px" }}>{children}</div>
+        <div style={{ padding: "2px 14px 16px" }}>{children}</div>
       </Collapse>
     </div>
   );
@@ -1425,27 +1490,22 @@ function Taskbar({ tab, onTab, counts }) {
   const n = TABS.length;
   return (
     <nav aria-label="Main" className="tvt-tabbar">
-      <div className="tvt-dock" style={{ maxWidth: 360, margin: "0 auto", padding: "0 var(--pad-r) 12px var(--pad-l)", pointerEvents: "auto" }}>
+      <div className="tvt-dock" style={{ maxWidth: 440, margin: "0 auto", padding: "0 var(--pad-r) 12px var(--pad-l)", pointerEvents: "auto" }}>
         <div role="tablist" style={{
-          // A floating capsule of frosted glass, like the iOS tab bar.
-          background: "var(--surface-translucent)",
-          backdropFilter: "blur(20px) saturate(180%)",
-          WebkitBackdropFilter: "blur(20px) saturate(180%)",
-          border: "1px solid var(--glass-edge)",
-          borderRadius: 30, padding: 5,
-          display: "grid", gridTemplateColumns: `repeat(${n}, 1fr)`, gap: 4,
-          boxShadow: "0 16px 40px -16px rgba(0,0,0,0.6)",
+          height: 62, borderRadius: 999, padding: 5,
+          background: "var(--float)", boxShadow: "var(--shadow-float)",
+          display: "grid", gridTemplateColumns: `repeat(${n}, 1fr)`,
           position: "relative", isolation: "isolate",
         }}>
-          {/* One highlight that glides to the active tab: each column is
-              (100% − padding − gaps) / n wide, so moving by its own width
-              plus one gap lands it on the next tab. */}
+          {/* One ink pill that glides to the open tab: each column is
+              (100% − padding) / n wide, so moving by its own width lands it
+              on the next one. */}
           {activeIndex >= 0 && (
             <span aria-hidden className="tvt-tab-pill" style={{
               position: "absolute", top: 5, bottom: 5, left: 5, zIndex: -1,
-              width: `calc((100% - 10px - ${(n - 1) * 4}px) / ${n})`,
-              transform: `translateX(calc(${activeIndex} * (100% + 4px)))`,
-              borderRadius: 25, background: "var(--fill)",
+              width: `calc((100% - 10px) / ${n})`,
+              transform: `translateX(${activeIndex * 100}%)`,
+              borderRadius: 999, background: "var(--btn)",
             }} />
           )}
           {TABS.map((t) => {
@@ -1454,20 +1514,20 @@ function Taskbar({ tab, onTab, counts }) {
             const count = counts[t.v];
             return (
               <button key={t.v} type="button" role="tab" aria-selected={active} onClick={() => onTab(t.v)} style={{
-                display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3,
-                padding: "9px 6px 7px", border: "none", borderRadius: 25, background: "transparent",
-                color: active ? "var(--accent)" : "var(--ink-dim)", cursor: "pointer", position: "relative",
+                display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2,
+                padding: 0, border: "none", borderRadius: 999, background: "transparent",
+                color: active ? "var(--btn-ink)" : "var(--ink-dim)", cursor: "pointer", position: "relative",
                 transition: "color 0.18s, var(--press)",
               }}>
                 {/* Keyed by state, so the icon squashes and springs back
                     each time its tab is picked. */}
-                <span key={active ? "on" : "off"} className={active ? "tvt-tab-pop" : undefined} style={{ display: "inline-flex" }}><Icon /></span>
-                <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.005em" }}>{t.l}</span>
+                <span key={active ? "on" : "off"} className={active ? "tvt-tab-pop" : undefined} style={{ display: "inline-flex" }}><Icon size={21} /></span>
+                <span style={{ fontSize: 11.5, fontWeight: 500 }}>{t.l}</span>
                 {count > 0 && !active && (
                   // Keyed by the count, so it pops when a title moves here.
                   <span key={count} className="mono tvt-pop" style={{
-                    position: "absolute", top: 5, right: "calc(50% - 22px)",
-                    fontSize: 9, fontWeight: 700, padding: "1px 5px", borderRadius: 999,
+                    position: "absolute", top: 3, right: "calc(50% - 25px)", minWidth: 17, textAlign: "center",
+                    fontSize: 10, fontWeight: 600, lineHeight: "13px", padding: "2px 5px", borderRadius: 999,
                     background: "var(--accent)", color: "var(--accent-ink)",
                   }}>{count}</span>
                 )}

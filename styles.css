@@ -1,41 +1,78 @@
 /* Nostalgiaa — base styles (theme tokens, motion, chrome).
-   Component-level styling is inline in the React files. The tokens and
-   springs are the Night Shift Calculator's, so the two apps feel alike. */
+   Component-level styling is inline in the React files. */
 
+/* Figtree, a rounded geometric face, served from here so it's there offline
+   (SIL Open Font Licence, vendor/figtree.LICENSE.txt). */
+@font-face {
+  font-family: "Figtree";
+  src: url("vendor/figtree.woff2") format("woff2");
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* The design in one paragraph: the Night Shift Calculator's system (white
+   cards on warm paper, big light titles, round-ended buttons, a floating
+   tab bar with the open tab in ink) in Nostalgiaa's own light, a sunset.
+   Buttons and selections are ink. The sunset (--accent for text, --sunset
+   for fills) is only for where you are: the next episode, how far along.
+   Shows are blue, movies plum, anime rose, stars amber, everywhere. The
+   dark theme is the same design with the lights down, not an inversion.
+   Text colours are 4.5:1 or better on every surface they're used on. */
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
-  /* iOS system colours: grouped backgrounds (black page, raised cards),
-     label greys and the system tints. */
-  --bg: #000000;
-  --bg-1: #1c1c1e;
-  --bg-2: #2c2c2e;
-  --bg-3: #3a3a3c;
-  --line: #38383a;
-  --line-soft: #2c2c2e;
-  --ink: #f5f5f7;
-  --ink-dim: #aeaeb2;
-  --ink-faint: #98989d;
-  --accent: #ff9f0a;
-  --accent-ink: #000000;
-  /* Kinds: shows blue, movies purple. */
-  --tv: #0a84ff;
-  --movie: #bf5af2;
-  /* Profile's charts: shows and movies told apart for colour-blind eyes
-     too (purple beside blue doesn't, on dark). */
-  --chart-tv: #0a84ff;
-  --chart-movie: #e5559f;
-  /* Anime (AniList's titles, and TMDB's Japanese animation). */
-  --anime: #ff6482;
-  --danger: #ff453a;
-  --star: #ffd60a;
-  --ok: #30d158;
-  --fill: rgba(118, 118, 128, 0.24);
-  --seg-pill: #636366;
-  --card-edge: rgba(255, 255, 255, 0.05);
-  --glass-edge: rgba(255, 255, 255, 0.1);
-  --shadow: 0 16px 40px -16px rgba(0, 0, 0, 0.7);
-  --surface-translucent: rgba(30, 30, 32, 0.8);
+  --bg: #121214;
+  --bg-1: #1d1d20;
+  --bg-2: #262629;
+  --bg-3: #333338;
+  --line: #3d3d43;
+  --line-soft: #2c2c30;
+  --ink: #f5f3f0;
+  --ink-dim: #bbb9be;
+  --ink-faint: #a09ea5;
+  /* The sunset: text and small icons, what sits on a solid patch of it,
+     and the gradient that fills progress bars. */
+  --accent: #ffb08a;
+  --accent-ink: #2a1008;
+  --sunset: linear-gradient(90deg, #ffb35c, #ff7d5c 55%, #f0598a);
+  /* Buttons and selections. */
+  --btn: #f5f3f0;
+  --btn-ink: #141416;
+  /* Kinds: shows blue, movies plum, anime rose. */
+  --tv: #a9c8f8;
+  --movie: #dcb8f0;
+  --anime: #ffa3b8;
+  /* Profile's charts: shows and movies told apart for colour-blind eyes. */
+  --chart-tv: #6c9de8;
+  --chart-movie: #e8709f;
+  --chart-star: #f3c061;
+  --danger: #ff9d92;
+  --danger-ink: #33100c;
+  --star: #f3c061;
+  --ok: #a0d494;
+  /* Pastel surfaces, for a card that means something. */
+  --tone-sun: #3d2a20;
+  --tone-sky: #24314a;
+  --tone-plum: #382a47;
+  --tone-sage: #2d3725;
+  --tone-cream: #3a3121;
+  --tone-rose: #43272f;
+  --fill: #2a2a2e;
+  /* A segmented control's track, and its field on a page. */
+  --seg: #1d1d20;
+  --field: #1d1d20;
+  --card-edge: transparent;
+  --glass-edge: rgba(255, 255, 255, 0.08);
+  --shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.8);
+  --shadow-float: 0 12px 32px -12px rgba(0, 0, 0, 0.7);
+  /* Floating over the page: the tab bar, toasts. */
+  --float: #2f2f34;
+  --surface-translucent: rgba(29, 29, 32, 0.86);
+  /* The colour that washes the page behind the cards. */
+  --wash-1: rgba(236, 122, 78, 0.24);
+  --wash-2: rgba(214, 88, 140, 0.2);
+  --wash-3: rgba(128, 104, 214, 0.26);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   /* Motion: damped springs. Each curve is a mass on a spring released from
@@ -229,32 +266,52 @@
 
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #f2f2f7;
+  --bg: #e9e7e0;
   --bg-1: #ffffff;
-  --bg-2: #f2f2f7;
-  --bg-3: #e5e5ea;
-  --line: #d1d1d6;
-  --line-soft: #e5e5ea;
-  --ink: #1d1d1f;
-  --ink-dim: #6e6e73;
-  --ink-faint: #76767b;
-  /* The system tints, darkened so text in them reads 4.5:1 on white. */
-  --accent: #b84f00;
+  --bg-2: #f4f3f1;
+  --bg-3: #e6e3de;
+  --line: #d8d4ce;
+  --line-soft: #ece9e4;
+  --ink: #1b1b1d;
+  --ink-dim: #525157;
+  --ink-faint: #5f5e64;
+  --accent: #a83c14;
   --accent-ink: #ffffff;
-  --tv: #0071e3;
-  --movie: #8944ab;
-  --chart-tv: #0071e3;
-  --chart-movie: #8944ab;
-  --anime: #c4153f;
-  --danger: #d70015;
-  --star: #a35f00;
-  --ok: #248a3d;
-  --fill: rgba(118, 118, 128, 0.12);
-  --seg-pill: #ffffff;
-  --card-edge: transparent;
-  --glass-edge: rgba(0, 0, 0, 0.06);
-  --shadow: 0 16px 40px -20px rgba(0, 0, 0, 0.18);
-  --surface-translucent: rgba(255, 255, 255, 0.8);
+  --sunset: linear-gradient(90deg, #ff9f45, #f8643f 55%, #dd4279);
+  --btn: #1c1c1e;
+  --btn-ink: #ffffff;
+  --tv: #1f559c;
+  --movie: #753087;
+  --anime: #a82350;
+  --chart-tv: #3f7bd6;
+  --chart-movie: #b2407f;
+  --chart-star: #e2a33c;
+  --danger: #ad3127;
+  --danger-ink: #ffffff;
+  --star: #b06a00;
+  --ok: #2f6a3b;
+  --tone-sun: #fbe6d8;
+  --tone-sky: #d9e4f7;
+  --tone-plum: #ecdff5;
+  --tone-sage: #e2ebd0;
+  --tone-cream: #f7eed8;
+  --tone-rose: #f9e0e4;
+  --fill: #f1efeb;
+  --seg: #ffffff;
+  --field: #ffffff;
+  --glass-edge: rgba(27, 27, 29, 0.06);
+  --shadow: 0 24px 60px -28px rgba(60, 40, 30, 0.4);
+  --shadow-float: 0 12px 32px -14px rgba(60, 40, 30, 0.35);
+  --float: #ffffff;
+  --surface-translucent: rgba(255, 255, 255, 0.88);
+  --wash-1: rgba(246, 158, 104, 0.4);
+  --wash-2: rgba(224, 128, 150, 0.22);
+  --wash-3: rgba(168, 146, 240, 0.32);
+}
+/* On a sheet the controls sit on white (or its dark), so they're filled. */
+.tvt-modal {
+  --seg: var(--fill);
+  --field: var(--bg-2);
 }
 
 * {
@@ -269,18 +326,18 @@ body {
    can still be dragged past the ends and spring back). */
 html {
   overscroll-behavior: none;
+  background: var(--bg);
 }
-/* Geist (loaded in index.html) everywhere: a crisp, premium grotesk.
-   San Francisco stands in until it loads, and offline on a first visit. */
+/* San Francisco stands in for Figtree until it loads. */
 body {
   font-family:
-    "Geist", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui,
+    "Figtree", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui,
     sans-serif;
   font-size: 15px;
   line-height: 1.4;
   font-optical-sizing: auto;
   text-rendering: optimizeLegibility;
-  background: var(--bg);
+  background: transparent;
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;
@@ -288,6 +345,21 @@ body {
   transition:
     background 0.18s ease,
     color 0.18s ease;
+}
+/* The sunset behind the page: soft washes in from the right edge above the
+   middle and the left edge below it. The top stays plain, so the header can
+   be solid. Its own fixed layer, so scrolling never repaints it. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(230px 200px at calc(100% + 20px) 30%, var(--wash-2), transparent),
+    radial-gradient(320px 340px at calc(100% + 30px) 46%, var(--wash-1), transparent),
+    radial-gradient(300px 310px at -40px 80%, var(--wash-3), transparent),
+    radial-gradient(240px 220px at -30px 95%, var(--wash-2), transparent);
 }
 input,
 select,
@@ -305,9 +377,46 @@ button {
   letter-spacing: -0.01em;
 }
 .label {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--ink-dim);
+}
+/* A screen's title: big and light. */
+.tvt-title {
+  margin: 0;
+  font-size: clamp(28px, 8.7vw, 36px);
+  font-weight: 450;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+/* A line of help over a control. */
+.tvt-note {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink-dim);
+  margin-bottom: 12px;
+}
+/* A pastel card inside a sheet: what's filled on it is a tint of the text. */
+.tvt-tone {
+  --fill: color-mix(in oklab, var(--ink) 9%, transparent);
+  padding: 16px;
+  border-radius: 26px;
+}
+/* A quiet box inside a card or sheet. */
+.tvt-inset {
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--bg-3);
+}
+/* A button that reads as a link. */
+.tvt-link {
+  border: none;
+  background: none;
+  padding: 12px 10px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--accent);
+  cursor: pointer;
 }
 .sr-only {
   position: absolute;
@@ -321,7 +430,7 @@ input:focus-visible,
 textarea:focus-visible,
 select:focus-visible,
 button:focus-visible {
-  outline: 2px solid color-mix(in oklab, var(--accent) 70%, transparent);
+  outline: 2px solid color-mix(in oklab, var(--ink) 70%, transparent);
   outline-offset: 2px;
 }
 
@@ -574,13 +683,13 @@ button:focus-visible {
   }
 }
 /* The name: one run of text (not a span per letter, which loses the
-   font's kerning), held back until Geist has loaded so it never shows in
+   font's kerning), held back until Figtree has loaded so it never shows in
    a fallback face first. */
 .tvt-splash-title {
   position: relative;
-  font-size: 34px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  font-size: 36px;
+  font-weight: 500;
+  letter-spacing: -0.035em;
   line-height: 1.15;
   white-space: nowrap;
   font-kerning: normal;
@@ -806,8 +915,8 @@ button:focus-visible {
   width: 100%;
   background: var(--bg-1);
   border: 1px solid var(--card-edge);
-  border-radius: 22px;
-  padding: 18px;
+  border-radius: 28px;
+  padding: 20px;
   outline: none;
   box-shadow: var(--shadow);
   max-height: 100%;
@@ -822,7 +931,7 @@ button:focus-visible {
 }
 /* Rounder than a dialog, like an iOS sheet. */
 .tvt-modal.tvt-sheet {
-  border-radius: 28px;
+  border-radius: 34px;
   animation:
     tvtSheetIn 0.62s var(--ease-soft),
     tvtSheetFade 0.2s ease-out;
@@ -932,7 +1041,7 @@ button:focus-visible {
   border-radius: 3px;
   margin: -8px auto 10px;
   background: var(--ink-faint);
-  opacity: 0.45;
+  opacity: 0.4;
 }
 .tvt-modal.is-flung.is-closing,
 .tvt-backdrop.is-flung.is-closing {
@@ -976,7 +1085,7 @@ button:focus-visible {
 .tvt-header-inner {
   max-width: var(--page-max);
   margin: 0 auto;
-  padding: calc(var(--safe-top) + 12px) var(--pad-r) 12px var(--pad-l);
+  padding: calc(var(--safe-top) + 8px) var(--pad-r) 8px var(--pad-l);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1250,7 +1359,7 @@ button[role="tab"]:active {
   grid-template-columns: repeat(5, 1fr);
   align-items: center;
   height: 68px;
-  border-radius: 18px;
+  border-radius: 24px;
   background: var(--bg-2);
   cursor: pointer;
   touch-action: pan-y;
@@ -1260,13 +1369,13 @@ button[role="tab"]:active {
   -webkit-tap-highlight-color: transparent;
 }
 .tvt-rating:focus-visible {
-  outline: 2px solid color-mix(in oklab, var(--accent) 70%, transparent);
+  outline: 2px solid color-mix(in oklab, var(--ink) 70%, transparent);
   outline-offset: 2px;
 }
 /* Dropdowns (Picker, SortPicker): the real <select> is invisible on top,
    so the focus ring goes on the tile. */
 .tvt-picker:focus-within {
-  outline: 2px solid color-mix(in oklab, var(--accent) 70%, transparent);
+  outline: 2px solid color-mix(in oklab, var(--ink) 70%, transparent);
   outline-offset: 2px;
 }
 .tvt-picker select:focus-visible {
@@ -1279,9 +1388,9 @@ button[role="tab"]:active {
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-size: 19px;
-  font-weight: 650;
-  letter-spacing: -0.035em;
+  font-size: 17.5px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
   line-height: 1.2;
   white-space: nowrap;
   font-kerning: normal;
@@ -1316,16 +1425,17 @@ button[role="tab"]:active {
 /* Settings: headed sections, each one card of rows split by hairlines
    that start after the icon, as in iOS. */
 .tvt-settings-label {
-  margin: 0 14px 7px;
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--ink-faint);
+  margin: 0 6px 8px;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--ink-dim);
 }
 .tvt-settings-card {
+  --field: var(--bg-1);
+  --seg: var(--bg-3);
+  --fill: var(--bg-3);
   background: var(--bg-2);
-  border-radius: 14px;
+  border-radius: 24px;
   overflow: hidden;
 }
 .tvt-settings-row {
@@ -1335,7 +1445,7 @@ button[role="tab"]:active {
   content: "";
   position: absolute;
   top: 0;
-  left: 54px;
+  left: 64px;
   right: 0;
   height: 1px;
   background: var(--line);
@@ -1343,9 +1453,9 @@ button[role="tab"]:active {
   transform-origin: top;
 }
 .tvt-settings-icon {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;

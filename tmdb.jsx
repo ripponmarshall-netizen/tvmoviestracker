@@ -57,10 +57,15 @@ function fmtCount(n) {
   return new Intl.NumberFormat("en-GB", { notation: "compact", maximumFractionDigits: 1 }).format(n || 0);
 }
 
+/* Whether a key looks whole: 32 hex characters, or a long token. A key
+   still being typed isn't sent anywhere. */
+const validTmdbKey = (key) => /^[0-9a-f]{32}$/i.test(key || "") || /^eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(key || "");
+
 /* Either kind of TMDB key works: a v4 "API Read Access Token" (a long
    token starting eyJ) goes in a header; a v3 "API Key" (32 characters)
    goes in the address, which also spares the browser a CORS preflight. */
 async function tmdbGet(path, params, key, signal) {
+  if (!validTmdbKey(key)) throw new Error("TMDB didn't accept the key. Check it in Settings.");
   const url = new URL(TMDB_API + path);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   const headers = { accept: "application/json" };
@@ -132,6 +137,9 @@ const detailsFailed = new Set(); // not retried until back online or reload
 const detailsMounted = new Map(); // titles a screen or sheet is showing, for pull to refresh
 const detailsSubs = new Set();
 window.addEventListener("online", () => detailsFailed.clear());
+// A new key: what the old one couldn't fetch is worth another try.
+let detailsKeyUsed = null;
+const noteTmdbKey = (key) => { if (key !== detailsKeyUsed) { detailsKeyUsed = key; detailsFailed.clear(); } };
 
 function detailsAll() {
   if (!detailsMem) {
@@ -382,9 +390,13 @@ function episodesWatched(item, d) {
   for (let s = 1; s < item.season; s++) before += d?.seasons ? d.seasons[s] || 0 : EST_EPISODES_PER_SEASON;
   return before + item.episode;
 }
+/* A show that hasn't started: nothing has aired, and TMDB has its first
+   date ahead (or none, and says it's still being made). */
+const unpremiered = (d) => !!d?.seasons && !d.last
+  && (d.date ? Date.parse(d.date) > Date.now() : /^(planned|in production|pilot|rumou?red)$/i.test(d.status || ""));
 /* Episodes out so far: everything up to the latest aired one. */
 function airedEpisodes(d) {
-  if (!d?.seasons) return 0;
+  if (!d?.seasons || unpremiered(d)) return 0;
   let n = 0;
   for (const [s, count] of Object.entries(d.seasons)) {
     if (!d.last || Number(s) < d.last[0]) n += count;
@@ -407,8 +419,8 @@ function nextEpisode(item, d) {
     season = later;
     episode = 1;
   }
-  const aired = !d.last || season < d.last[0] || (season === d.last[0] && episode <= d.last[1]);
-  const date = !aired && d.next && d.next.s === season && d.next.e === episode ? d.next.date : "";
+  const aired = d.last ? season < d.last[0] || (season === d.last[0] && episode <= d.last[1]) : !unpremiered(d);
+  const date = aired ? "" : d.next && d.next.s === season && d.next.e === episode ? d.next.date : !d.last && season === 1 && episode === 1 ? d.date : "";
   return { season, episode, aired, date };
 }
 
@@ -582,7 +594,7 @@ function SearchResults({ state, onPick }) {
           }}>
             <PosterThumb path={r.poster} />
             <span style={{ minWidth: 0, flex: 1 }}>
-              <span style={{ display: "block", fontSize: 14.5, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.title}</span>
+              <span style={{ display: "block", fontSize: 14.5, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.title}</span>
               <span style={{ display: "block", fontSize: 12.5, color: "var(--ink-dim)", marginTop: 2 }}>
                 {r.kind === "tv" ? "Show" : "Movie"}{r.year && ` · ${r.year}`}
               </span>
@@ -608,6 +620,7 @@ function PosterThumb({ path }) {
 }
 
 Object.assign(window, {
+  validTmdbKey, noteTmdbKey, unpremiered,
   setWatchRegion, guessRegion, providersFor,
   posterUrl, backdropUrl, fmtDate, fmtRuntime, fmtCount, tmdbTile, searchTitles, testTmdbKey,
   cachedDetails, useTitleDetails, usePrefetchDetails, useTmdbList, useTmdbSearch, refreshTmdb, tmdbGet,
