@@ -90,12 +90,14 @@ grant insert (tmdb_key, avatar, username, updated_at), update (tmdb_key, avatar,
 --
 -- What changed since the server time in p_since (null: everything), a page
 -- at a time by id. `at` is the server's clock now: pass it as p_since next
--- time. Looks back five minutes further, so a save that was still landing
+-- time. `live` is how many titles the account holds, so a device can tell
+-- when its own idea of that is wrong. Looks back five minutes further, so a save that was still landing
 -- during the last look isn't missed; seeing a row twice is harmless.
 create function public.tvt_pull(p_since timestamptz default null, p_after text default '', p_limit int default 1000)
 returns jsonb language sql stable security invoker set search_path = '' as $$
   select jsonb_build_object(
     'at', statement_timestamp(),
+    'live', (select count(*) from public.tvt_items i where not i.deleted),
     'rows', coalesce((
       select jsonb_agg(jsonb_build_object('id', r.id, 'data', r.data, 'deleted', r.deleted) order by r.id)
       from (

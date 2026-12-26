@@ -132,7 +132,10 @@ function blankItem(status) {
   return { id: newId(), kind: "tv", title: "", status, season: 1, episode: 0, rating: 0, note: "", tmdbId: null, poster: "", year: "", lastWatched: "" };
 }
 // A fresh edit time, so this version wins when devices sync (undo uses it).
-const touch = (item) => ({ ...item, updated: nowIso() });
+// Always later than the version it replaces, even on a device whose clock
+// runs behind the one that made it.
+const laterThan = (iso) => new Date(Math.max(Date.now(), (Date.parse(iso) || 0) + 1)).toISOString();
+const touch = (item) => ({ ...item, updated: laterThan(item.updated) });
 /* An edit that moves a title on (a later episode, or into Watching or
    Watched) counts as watching it, which keeps it in Up Next rather than On
    Hold, and first in Recently Watched. A rating or a note doesn't. */
@@ -1212,13 +1215,15 @@ function SettingsSheet({ theme, setTheme, tmdbKey, keyText, setKeyText, region, 
       const raw = Array.isArray(parsed) ? parsed : parsed?.items;
       if (!Array.isArray(raw)) throw new Error("no items");
       list = cleanList(raw);
-      // An empty file is never what you meant to restore.
-      if (!list.length) throw new Error("no items");
       log = parsed.watchLog;
+      // An empty file is never what you meant to restore.
+      if (!list.length && !Object.keys(log || {}).length) throw new Error("no items");
     } catch {
       showToast("That file isn't a Nostalgiaa backup");
       return;
     }
+    // Only the Activity history in it: that's added, and your list stays.
+    if (!list.length) { mergeWatchLog(log); showToast("Activity history restored"); return; }
     const ok = await askConfirm({
       title: `Replace your list with ${plural(list.length, "title")}?`,
       body: `Your current ${plural(items.length, "title")} will be swapped for the backup's. You can undo straight after.`,

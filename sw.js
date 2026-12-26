@@ -58,15 +58,22 @@ const keyOf = (u) => {
   return url.origin + url.pathname;
 };
 
-// Cache each file on its own: cache.addAll() is all-or-nothing.
-const precache = (cache, urls) =>
-  Promise.all(
-    urls.map((u) =>
-      fetch(new Request(u, { cache: "reload" }))
-        .then((res) => (res.ok ? cache.put(keyOf(u), res) : null))
-        .catch(() => null),
-    ),
+// All or nothing: every file is fetched before any is stored, so a
+// connection lost half way leaves the last release's files (and its worker)
+// as they were, to try again next time. A pinned file already here stays.
+async function precache() {
+  const cache = await caches.open(CACHE);
+  const have = await Promise.all(VENDOR.map((u) => cache.match(keyOf(u))));
+  const urls = [...ASSETS, ...VENDOR.filter((_, i) => !have[i])];
+  const files = await Promise.all(
+    urls.map(async (u) => {
+      const res = await fetch(new Request(u, { cache: "reload" }));
+      if (!res.ok) throw new Error(`${u}: ${res.status}`);
+      return [keyOf(u), res.status, res.headers, await res.arrayBuffer()];
+    }),
   );
+  await Promise.all(files.map(([key, status, headers, body]) => cache.put(key, new Response(body, { status, headers }))));
+}
 
 // Oldest first: a cache lists its entries in the order they were added.
 let trimTimer = 0;
@@ -82,12 +89,7 @@ function trimImagesSoon() {
 }
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(
-    caches
-      .open(CACHE)
-      .then((cache) => precache(cache, [...ASSETS, ...VENDOR]))
-      .then(() => self.skipWaiting()),
-  );
+  e.waitUntil(precache().then(() => self.skipWaiting()));
 });
 
 // Only this app's own old caches go: other apps on the same address

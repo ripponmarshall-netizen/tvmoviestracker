@@ -231,7 +231,7 @@ function noteEdits(before, after, { whole = false } = {}) {
   const back = after.filter((i) => !had.has(i.id));
   if (!gone.length && !back.length) return;
   const graves = readMap(gravesKey(uid));
-  if (account.user || account.ended || !whole) for (const i of gone) graves[i.id] = nowIso();
+  if (account.user || account.ended || !whole) for (const i of gone) graves[i.id] = laterThan(i.updated);
   for (const i of back) delete graves[i.id];
   writeMap(gravesKey(uid), graves);
 }
@@ -301,14 +301,14 @@ const PULL_PAGE = 1000;
 const PUSH_CHUNK = 200;
 async function pullRows(userId, since) {
   const rows = [];
-  let at = null;
+  let at = null, live = null;
   for (let after = ""; ;) {
     const page = await cloudData(userId, "/rpc/tvt_pull", { p_since: since, p_after: after, p_limit: PULL_PAGE });
     if (!page || !Array.isArray(page.rows)) throw new CloudError("http", "The online copy sent something unexpected. Try again.");
     // The first page's clock: anything saved while paging is seen next time.
-    at = at || page.at;
+    if (!at) { at = page.at; live = page.live; }
     rows.push(...page.rows);
-    if (page.rows.length < PULL_PAGE) return { rows, at };
+    if (page.rows.length < PULL_PAGE) return { rows, at, live };
     after = page.rows[page.rows.length - 1].id;
   }
 }
@@ -347,14 +347,22 @@ function useCloudSync(userId, items, itemsRef, mergeItems) {
     const m = memo.current;
     const live = () => memo.current === m && account.user?.id === uid;
     const keep = () => writeMap(syncKey(uid), { synced: m.synced, since: m.since });
+    // Read afresh each time: titles may be edited or deleted during a pull.
+    const merge = (rows, full) => mergeRemote(itemsRef.current, rows, m.synced, readMap(gravesKey(uid)), full);
     const full = !m.since || needsFullPull(itemsRef.current, m.synced, readMap(gravesKey(uid)));
-    const { rows, at } = await pullRows(uid, full ? null : m.since);
+    let got = await pullRows(uid, full ? null : m.since);
     if (!live()) return;
-    // Read afresh: titles may have been edited or deleted during the pull.
-    const merged = mergeRemote(itemsRef.current, rows, m.synced, readMap(gravesKey(uid)), full);
+    let merged = merge(got.rows, full);
+    // The account holds more or fewer titles than its changes add up to (it
+    // lost some, say): look at everything, so what's missing is sent again.
+    if (!full && Number.isInteger(got.live) && got.live !== Object.keys(merged.synced).length) {
+      got = await pullRows(uid, null);
+      if (!live()) return;
+      merged = merge(got.rows, true);
+    }
     if (merged.changed) mergeItems(merged.items);
     m.synced = merged.synced;
-    m.since = at;
+    m.since = got.at;
     writeMap(gravesKey(uid), merged.graves);
     keep();
     const out = pendingRows(itemsRef.current, m.synced, merged.graves, m.skip);
