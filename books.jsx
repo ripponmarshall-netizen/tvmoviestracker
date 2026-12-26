@@ -304,14 +304,14 @@ function BooksView({ books, onOpen, onAdd, onAddByHand, onMove, onMore, onImport
             <BookIcon size={26} />
           </span>
           <div style={{ fontSize: 16, fontWeight: 500 }}>Track what you're reading</div>
-          <div style={{ fontSize: 13.5, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 16px", maxWidth: 310 }}>
+          <div style={{ fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 16px", maxWidth: 310 }}>
             Search above by title, author or ISBN, or bring in your Goodreads or StoryGraph library.
           </div>
           <button type="button" onClick={onImport} style={accentBtn()}>Import a CSV</button>
         </Card>
       ) : (
         <>
-          <div style={{ background: "var(--tone-sage)", borderRadius: 26, padding: "4px 6px" }}><InfoStrip flat cells={[
+          <div style={{ background: "var(--bg-1)", border: "1px solid var(--card-edge)", borderRadius: 14, padding: "2px 6px" }}><InfoStrip flat cells={[
             { label: "Reading", value: reading.length, sub: "now" },
             { label: `Read in ${year}`, value: thisYear.length, sub: thisYear.length === 1 ? "book" : "books" },
             { label: "Pages", value: pagesThisYear.toLocaleString("en-GB"), sub: `in ${year}` },
@@ -325,8 +325,8 @@ function BooksView({ books, onOpen, onAdd, onAddByHand, onMove, onMore, onImport
             </section>
           ) : (
             <Card style={{ textAlign: "center", padding: "20px", marginBottom: 22 }}>
-              <div style={{ fontSize: 15, fontWeight: 500 }}>Nothing on the go</div>
-              <div style={{ fontSize: 13.5, color: "var(--ink-dim)", lineHeight: 1.5, marginTop: 4 }}>
+              <div style={{ fontSize: 14, fontWeight: 500 }}>Nothing on the go</div>
+              <div style={{ fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.5, marginTop: 4 }}>
                 {want.length ? "Tap Start on one you want to read." : "Search for a book to start."}
               </div>
             </Card>
@@ -348,7 +348,7 @@ function BooksView({ books, onOpen, onAdd, onAddByHand, onMove, onMore, onImport
           </div>
         </>
       )}
-      <div style={{ fontSize: 11.5, color: "var(--ink-faint)", textAlign: "center", marginTop: 16 }}>Book data and covers from Open Library.</div>
+      <div style={{ fontSize: 11, color: "var(--ink-faint)", textAlign: "center", marginTop: 16 }}>Book data and covers from Open Library.</div>
     </main>
   );
 }
@@ -360,16 +360,16 @@ function BookRow({ book, onOpen, onQuick, onMore }) {
   const act = book.status === "watchlist" ? "start" : book.status === "watching" ? (book.pages && book.page >= book.pages ? "done" : "update") : null;
   const actLabel = { start: "Start", update: "Page", done: "Done" }[act];
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 10, background: "var(--bg-1)", border: "1px solid var(--card-edge)", borderRadius: 24, padding: "10px 8px 10px 10px" }}>
+    <div className="tvt-flat">
       <button type="button" className="tvt-wide-btn tvt-hold" ref={press.ref} onClick={press.guard(() => onOpen(book))} style={{
         flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12,
         background: "transparent", border: "none", padding: 0, margin: 0, textAlign: "left", cursor: "pointer", color: "inherit", font: "inherit",
       }}>
         <Poster item={bookArt(book)} />
         <span style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: 5 }}>
-          <span style={{ fontSize: 15.5, fontWeight: 500, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{book.title}</span>
-          {book.author && <span style={{ fontSize: 13, color: "var(--ink-dim)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{book.author}</span>}
-          <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 12.5, color: "var(--ink-dim)" }}>
+          <span style={{ fontSize: 14.5, fontWeight: 500, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{book.title}</span>
+          {book.author && <span style={{ fontSize: 12.5, color: "var(--ink-dim)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{book.author}</span>}
+          <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 12, color: "var(--ink-dim)" }}>
             {label && <span key={label} className="mono tvt-pop">{label}</span>}
             <Stars value={book.rating} />
           </span>
@@ -378,7 +378,7 @@ function BookRow({ book, onOpen, onQuick, onMore }) {
       </button>
       {act && (
         <button type="button" onClick={() => onQuick(book, act)} style={{
-          ...(act === "update" ? ghostBtn() : accentBtn()), padding: "8px 14px", minHeight: 40, fontSize: 13.5, flexShrink: 0,
+          ...(act === "update" ? ghostBtn() : accentBtn()), padding: "8px 14px", minHeight: 40, fontSize: 13, flexShrink: 0,
         }}>{actLabel}</button>
       )}
       {onMore && <MoreButton onClick={() => onMore(book)} label={`${book.title} options`} size={34} style={{ background: "transparent", marginRight: -4 }} />}
@@ -388,7 +388,7 @@ function BookRow({ book, onOpen, onQuick, onMore }) {
 
 /* Search results: tap for the book's sheet; + puts it on Want to Read. */
 function BookResults({ state, books, query, onOpen, onAdd, onAddByHand }) {
-  const note = (text) => <div style={{ fontSize: 13.5, color: "var(--ink-dim)", padding: "6px 4px 14px" }}>{text}</div>;
+  const note = (text) => <div style={{ fontSize: 13, color: "var(--ink-dim)", padding: "6px 4px 14px" }}>{text}</div>;
   const byHand = (
     <button type="button" onClick={() => onAddByHand(query)} style={{ ...ghostBtn(), width: "100%", marginBottom: 18 }}>
       Not there? Add “{query.length > 40 ? query.slice(0, 40) + "…" : query}” by hand
@@ -402,21 +402,21 @@ function BookResults({ state, books, query, onOpen, onAdd, onAddByHand }) {
         const have = findBook(books, t);
         return (
           <AnimatedRow key={(t.olKey || t.title) + i} index={i}>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--bg-1)", border: "1px solid var(--card-edge)", borderRadius: 24, padding: "10px 8px 10px 10px" }}>
+            <div className="tvt-flat">
               <button type="button" className="tvt-wide-btn" onClick={() => onOpen(have || t)} style={{
                 flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12, padding: 0, margin: 0,
                 background: "transparent", border: "none", textAlign: "left", color: "inherit", font: "inherit", cursor: "pointer",
               }}>
                 <Poster item={bookArt(t)} />
                 <span style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: 5 }}>
-                  <span style={{ fontSize: 15.5, fontWeight: 500, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.title}</span>
-                  <span style={{ fontSize: 13, color: "var(--ink-dim)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{[t.author, t.year].filter(Boolean).join(" · ") || " "}</span>
-                  {have && <span key={have.status} className="tvt-pop" style={{ fontSize: 12.5, color: "var(--accent)", fontWeight: 500 }}>{bookStatusLabel(have.status)}</span>}
+                  <span style={{ fontSize: 14.5, fontWeight: 500, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.title}</span>
+                  <span style={{ fontSize: 12.5, color: "var(--ink-dim)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{[t.author, t.year].filter(Boolean).join(" · ") || " "}</span>
+                  {have && <span key={have.status} className="tvt-pop" style={{ fontSize: 12, color: "var(--accent)", fontWeight: 500 }}>{bookStatusLabel(have.status)}</span>}
                 </span>
               </button>
               {!have ? (
                 <button type="button" onClick={() => onAdd(t, "watchlist")} aria-label={`Add ${t.title} to Want to Read`} title="Want to Read" style={{
-                  ...iconBtn(44), background: "var(--tone-sun)", color: "var(--accent)",
+                  ...iconBtn(40), color: "var(--ink)",
                 }}><PlusIcon size={18} /></button>
               ) : (
                 <span aria-hidden className="tvt-check-pop" style={{ display: "inline-flex", color: "var(--accent)", padding: "0 8px" }}><CheckIcon size={16} /></span>
@@ -468,8 +468,8 @@ function BookSheet({ target, books, onAdd, onStatus, onPatch, onDelete, onClose 
         </span>
       </div>
       <div style={{ textAlign: "center", padding: "18px 22px 0" }}>
-        <h2 style={{ margin: 0, fontSize: 22, fontWeight: 600, letterSpacing: "-0.02em", lineHeight: 1.15, overflowWrap: "anywhere" }}>{b.title}</h2>
-        {b.author && <div style={{ fontSize: 14.5, color: "var(--ink-dim)", marginTop: 6 }}>{b.author}</div>}
+        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, letterSpacing: "-0.02em", lineHeight: 1.15, overflowWrap: "anywhere" }}>{b.title}</h2>
+        {b.author && <div style={{ fontSize: 13.5, color: "var(--ink-dim)", marginTop: 6 }}>{b.author}</div>}
       </div>
       <InfoStrip cells={facts} />
 
@@ -481,7 +481,7 @@ function BookSheet({ target, books, onAdd, onStatus, onPatch, onDelete, onClose 
             return (
               <button key={s.v} type="button" role="radio" aria-checked={on} onClick={() => (item ? onStatus(item.id, s.v) : onAdd(target, s.v))} style={{
                 display: "flex", flexDirection: "column", alignItems: "center", gap: 5, padding: "12px 4px 10px",
-                borderRadius: 20, border: "none", cursor: "pointer", fontSize: 12.5, fontWeight: 500,
+                borderRadius: 12, border: "none", cursor: "pointer", fontSize: 12, fontWeight: 500,
                 background: on ? "var(--btn)" : "var(--fill)", color: on ? "var(--btn-ink)" : "var(--ink)",
                 transition: "background-color 0.2s ease, color 0.2s ease, var(--press)",
               }}>
@@ -507,7 +507,7 @@ function BookSheet({ target, books, onAdd, onStatus, onPatch, onDelete, onClose 
           <Overview key={work.about} text={work.about} />
           {work.subjects.length > 0 && (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
-              {work.subjects.map((s) => <span key={s} style={{ fontSize: 12, padding: "3px 9px", borderRadius: 999, background: "var(--fill)", color: "var(--ink-dim)" }}>{s}</span>)}
+              {work.subjects.map((s) => <span key={s} style={{ fontSize: 11.5, padding: "3px 9px", borderRadius: 999, background: "var(--fill)", color: "var(--ink-dim)" }}>{s}</span>)}
             </div>
           )}
         </DetailSection>
@@ -571,19 +571,19 @@ function PageSection({ book, focus, onPatch, onFinish }) {
   const box = { ...fieldStyle(), width: 92, textAlign: "center", fontWeight: 600 };
   return (
     <DetailSection title="Your Progress">
-      <div style={{ background: "var(--bg-2)", borderRadius: 20, padding: 14 }}>
+      <div style={{ background: "var(--bg-2)", borderRadius: 12, padding: 14 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          <label style={{ fontSize: 14, color: "var(--ink-dim)" }} htmlFor="tvt-page">Page</label>
+          <label style={{ fontSize: 13.5, color: "var(--ink-dim)" }} htmlFor="tvt-page">Page</label>
           <input id="tvt-page" className="mono" ref={pageRef} type="text" inputMode="numeric" pattern="[0-9]*" enterKeyHint="done" value={page} placeholder="0"
             onChange={(e) => { typed.current.page = true; setPage(e.target.value.replace(/\D/g, "").slice(0, 5)); }} onBlur={() => savePage(bookNum(page) ?? 0)} onKeyDown={enter(() => savePage(bookNum(page) ?? 0))} style={box} />
-          <label style={{ fontSize: 14, color: "var(--ink-dim)" }} htmlFor="tvt-pages">of</label>
+          <label style={{ fontSize: 13.5, color: "var(--ink-dim)" }} htmlFor="tvt-pages">of</label>
           <input id="tvt-pages" className="mono" type="text" inputMode="numeric" pattern="[0-9]*" enterKeyHint="done" value={total} placeholder="?"
             onChange={(e) => { typed.current.total = true; setTotal(e.target.value.replace(/\D/g, "").slice(0, 5)); }} onBlur={saveTotal} onKeyDown={enter(saveTotal)} style={box} />
         </div>
         {p != null && (
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 12 }}>
             <ProgressBar value={p} height={6} style={{ flex: 1 }} />
-            <span key={Math.round(p * 100)} className="mono tvt-pop" style={{ fontSize: 13, fontWeight: 600 }}>{Math.round(p * 100)}%</span>
+            <span key={Math.round(p * 100)} className="mono tvt-pop" style={{ fontSize: 12.5, fontWeight: 600 }}>{Math.round(p * 100)}%</span>
           </div>
         )}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6, marginTop: 12 }}>
@@ -594,7 +594,7 @@ function PageSection({ book, focus, onPatch, onFinish }) {
         <button type="button" onClick={onFinish} style={{ ...accentBtn(), width: "100%", marginTop: 10, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
           <CheckCircleIcon size={18} /> I've Finished It
         </button>
-        <div style={{ fontSize: 12, color: "var(--ink-faint)", lineHeight: 1.4, marginTop: 10 }}>
+        <div style={{ fontSize: 11.5, color: "var(--ink-faint)", lineHeight: 1.4, marginTop: 10 }}>
           Page counts vary by edition: set the total to yours. Reading an ebook? Set it to 100 and log your percentage.
         </div>
       </div>
@@ -801,7 +801,7 @@ function BookImportSheet({ books, onImport, onClose }) {
     onImport(plan);
     close();
   };
-  const note = { fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.5 };
+  const note = { fontSize: 12.5, color: "var(--ink-dim)", lineHeight: 1.5 };
   const shelves = plan && BOOK_STATUSES.map((s) => plan.into[s.v] ? `${s.l} ${plan.into[s.v]}` : "").filter(Boolean).join(", ");
   return (
     <ModalFrame sheet dismiss={{ ref, closing, close }} label="Import books">
@@ -809,21 +809,21 @@ function BookImportSheet({ books, onImport, onClose }) {
       <div style={{ ...note, marginBottom: 12 }}>
         Pick the CSV your library exports to. Books you already have are updated (a status moves forward, never back) and nothing is removed.
       </div>
-      <div style={{ ...note, fontSize: 12.5, color: "var(--ink-faint)", marginBottom: 14 }}>
+      <div style={{ ...note, fontSize: 12, color: "var(--ink-faint)", marginBottom: 14 }}>
         Goodreads: on the website, My Books → Import and Export → Export Library. StoryGraph: Manage Account → Export StoryGraph Library.
         Covers and page counts are then filled in from Open Library in the background.
       </div>
       {file && (
-        <div style={{ background: "var(--bg-2)", borderRadius: 20, padding: 12, marginBottom: 12 }}>
-          <div style={{ fontSize: 14.5, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{file.name}</div>
-          <div style={{ fontSize: 12.5, color: file.error ? "var(--danger)" : "var(--ink-dim)", marginTop: 3, lineHeight: 1.45 }}>
+        <div style={{ background: "var(--bg-2)", borderRadius: 12, padding: 12, marginBottom: 12 }}>
+          <div style={{ fontSize: 13.5, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{file.name}</div>
+          <div style={{ fontSize: 12, color: file.error ? "var(--danger)" : "var(--ink-dim)", marginTop: 3, lineHeight: 1.45 }}>
             {file.error || [
               plural(file.recs.length, "book"),
               file.dnf ? `${file.dnf} did-not-finish left out` : "",
             ].filter(Boolean).join(" · ")}
           </div>
           {plan && (
-            <div style={{ fontSize: 12.5, color: "var(--ink-dim)", marginTop: 6, lineHeight: 1.45 }}>
+            <div style={{ fontSize: 12, color: "var(--ink-dim)", marginTop: 6, lineHeight: 1.45 }}>
               {plan.added.length} new, {plan.changed.size} updated{plan.same ? `, ${plan.same} already up to date` : ""}.{shelves && ` Into ${shelves}.`}
             </div>
           )}

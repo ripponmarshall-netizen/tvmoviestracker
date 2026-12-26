@@ -60,20 +60,41 @@ function animeMeta(t) {
   return t.next ? `Ep ${t.next.ep} ${fmtCountdown(t.next.at)}` : tileMeta(t);
 }
 
+/* How far along a show is, for the bar along a poster's foot: amber while
+   you're watching it, green once you're caught up, blue when it has ended and
+   you've seen it all, red if you've stopped. null for one not started, a
+   movie, or a show TMDB hasn't details for. The colours are the same in both
+   themes: the bar always sits on artwork. */
+function progressOf(item) {
+  if (item.kind !== "tv" || item.status === "watchlist") return null;
+  const d = cachedDetails("tv", item.tmdbId);
+  const aired = airedEpisodes(d);
+  const v = item.status === "watched" ? 1 : aired ? Math.min(1, episodesWatched(item, d) / aired) : 0;
+  if (!v) return null;
+  if (item.stopped) return { v, c: "#ff8d80", l: "Stopped" };
+  if (v < 1) return { v, c: "#f3c061", l: `${Math.round(v * 100)}% watched` };
+  return item.status === "watched" || isFinished(d) ? { v, c: "#7fb0f5", l: "Finished" } : { v, c: "#8fd695", l: "Caught up" };
+}
+
 /* A poster card for a shelf: tap to open the title's sheet. */
-function PosterCard({ tile, sub, status, onOpen, width = 116 }) {
+function PosterCard({ tile, sub, status, onOpen, width = 116, progress }) {
   return (
     <button type="button" onClick={() => onOpen(tile)} style={{
       width, flexShrink: 0, scrollSnapAlign: "start", display: "block",
       background: "none", border: "none", padding: 0, margin: 0,
       textAlign: "left", color: "inherit", font: "inherit", cursor: "pointer",
     }}>
-      <span style={{ position: "relative", display: "block", borderRadius: 18, boxShadow: "0 14px 26px -18px rgba(0,0,0,0.6)" }}>
-        <Poster item={tile} size={width} ratio={1.5} radius={18} />
+      <span style={{ position: "relative", display: "block", borderRadius: 10, boxShadow: "0 10px 20px -16px rgba(0,0,0,0.55)" }}>
+        <Poster item={tile} size={width} ratio={1.5} radius={10} />
         {status && <StatusBadge status={status} />}
+        {progress && (
+          <span role="img" aria-label={progress.l} title={progress.l} style={{ position: "absolute", left: 8, right: 8, bottom: 8, height: 5, borderRadius: 5, background: "rgba(0,0,0,0.55)", boxShadow: "0 0 0 1px rgba(0,0,0,0.25)", overflow: "hidden" }}>
+            <span style={{ display: "block", height: "100%", width: `${progress.v * 100}%`, borderRadius: 5, background: progress.c }} />
+          </span>
+        )}
       </span>
-      <span className="tvt-clamp-2" style={{ fontSize: 13, fontWeight: 500, lineHeight: 1.25, marginTop: 8, letterSpacing: "-0.005em" }}>{tile.title}</span>
-      <span style={{ display: "block", fontSize: 12, color: "var(--ink-dim)", marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+      <span className="tvt-clamp-2" style={{ fontSize: 12.5, fontWeight: 500, lineHeight: 1.25, marginTop: 8, letterSpacing: "-0.005em" }}>{tile.title}</span>
+      <span style={{ display: "block", fontSize: 11.5, color: "var(--ink-dim)", marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
         {sub ?? tileMeta(tile)}
       </span>
     </button>
@@ -83,7 +104,7 @@ function PosterCard({ tile, sub, status, onOpen, width = 116 }) {
 function SkeletonCards({ n = 4, width = 116 }) {
   return Array.from({ length: n }, (_, i) => (
     <span key={i} style={{ width, flexShrink: 0 }}>
-      <span className="tvt-skel" style={{ display: "block", width, height: Math.round(width * 1.5), borderRadius: 18 }} />
+      <span className="tvt-skel" style={{ display: "block", width, height: Math.round(width * 1.5), borderRadius: 12 }} />
       <span className="tvt-skel" style={{ display: "block", width: width * 0.8, height: 12, borderRadius: 6, marginTop: 10 }} />
     </span>
   ));
@@ -134,27 +155,33 @@ function upNextInfo(item, d) {
 }
 
 /* Where a title in Watching goes on the Watching screen:
+   - "recent" (Up Next): you've logged it in the last RECENT_DAYS, even if
+     that caught you up, or a new episode is out since you last watched.
    - "unstarted" (Not Started): a show still at S1 · E0, so no episode is
      ticked yet (an import that only had the show's name lands here).
    - "caughtup" (Caught Up): a show you've seen everything aired of, as far
      as TMDB says. It comes back to Up Next when a new episode airs.
-   - "recent" (Up Next): watched or added in the last RECENT_DAYS, or a new
-     episode is out since you last watched.
-   - "onhold" (On Hold): the rest, not watched in a while. */
+   - "onhold" (On Hold): the rest, not watched in a while, and shows you've
+     stopped. */
 const RECENT_DAYS = 30;
-const lastActive = (i) => Math.max(isoTime(i.lastWatched), isoTime(i.added));
-/* Most recently watched first, by when you last moved each title on (or
-   added it), not when it was last edited: an import or a sync edits
-   everything at once, which would leave the order to chance. */
-const byWatched = (list) => [...list].sort((a, b) => lastActive(b) - lastActive(a) || b.updated.localeCompare(a.updated));
+const UP_NEXT_MIN = 6; // Up Next is filled from On Hold to at least this many
+const loggedAt = (i) => isoTime(i.lastWatched);
+const lastActive = (i) => loggedAt(i) || isoTime(i.added);
+/* Most recently logged first, by when you last watched something of each
+   title. Not when it was added or edited: adding a show isn't watching it,
+   and an import or a sync edits everything at once. Titles never logged come
+   after, newest first. */
+const byWatched = (list) => [...list].sort((a, b) => loggedAt(b) - loggedAt(a) || isoTime(b.added) - isoTime(a.added) || b.updated.localeCompare(a.updated));
 function watchingGroup(item, d, now = Date.now()) {
   // A rewatch is Up Next while you keep at it, from its first episode.
-  if (item.rewatching) return now - lastActive(item) < RECENT_DAYS * DAY_MS ? "recent" : "onhold";
-  if (item.kind === "tv" && item.season === 1 && item.episode === 0) return "unstarted";
-  if (item.kind === "tv" && d?.seasons && !nextEpisode(item, d)?.aired) return "caughtup";
   const span = RECENT_DAYS * DAY_MS;
   const last = lastActive(item);
+  if (item.rewatching) return now - last < span ? "recent" : "onhold";
+  if (item.stopped) return "onhold";
+  if (item.kind === "tv" && item.season === 1 && item.episode === 0) return "unstarted";
+  // What you've logged lately stays at the top, caught up or not.
   if (now - last < span) return "recent";
+  if (item.kind === "tv" && d?.seasons && !nextEpisode(item, d)?.aired) return "caughtup";
   const aired = isoTime(d?.lastDate);
   if (item.kind === "tv" && aired > last && now - aired < span) return "recent";
   return "onhold";
@@ -183,12 +210,14 @@ function LongList({ items, render, leaving, step = 20 }) {
 }
 
 /* ============ Watching ============
-   Up Next from what you've watched lately, most recent first: the latest
-   as a big card, the rest as rows. Then shows you haven't started, ones
+   Up Next from what you've logged lately, most recent first: the latest
+   as a big card, the rest as rows. After a quiet month it's filled with the
+   shows you logged last that still have something to watch, so what you're
+   on is always at the top. Then shows you haven't started, ones
    you're caught up on, your watchlist, titles like your recent ones, what
    you've finished lately and what's on hold. The lists fold away under
    their headers (remembered), and each has a "…" menu for all its shows. */
-function WatchingView({ items, tmdbKey, onOpenItem, onOpenTile, onAdvance, onSeeAll, onExplore, onMore, onBulk, onSettings }) {
+function WatchingView({ items, tmdbKey, settled, onOpenItem, onOpenTile, onAdvance, onSeeAll, onExplore, onMore, onBulk, onSettings }) {
   // A show you're rewatching shows where the rewatch is (`rewatching`), in
   // place of your progress, whichever list it's in.
   const watching = items.filter((i) => i.status === "watching" || i.rewatch)
@@ -198,6 +227,11 @@ function WatchingView({ items, tmdbKey, onOpenItem, onOpenTile, onAdvance, onSee
   // the list screens), so a card you tick doesn't jump under your finger.
   // New ones go on top.
   const orderRef = useRefB(null);
+  // Back from a title's sheet, where you may have logged something: in
+  // order again.
+  const wasSettled = useRefB(settled);
+  if (settled && !wasSettled.current) orderRef.current = null;
+  wasSettled.current = settled;
   // A batch arriving while you're here (a first sync, an import) sets the
   // order afresh, rather than leave the newcomers in no order at the top.
   if (!orderRef.current || watching.filter((i) => !orderRef.current.includes(i.id)).length > 3) orderRef.current = byWatched(watching).map((i) => i.id);
@@ -206,6 +240,11 @@ function WatchingView({ items, tmdbKey, onOpenItem, onOpenTile, onAdvance, onSee
   const dOf = (i) => cachedDetails(i.kind, i.tmdbId);
   const groups = { recent: [], unstarted: [], caughtup: [], onhold: [] };
   for (const i of ordered) groups[watchingGroup(i, dOf(i), now)].push(i);
+  for (const i of byWatched(groups.onhold).filter((x) => !x.stopped && loggedAt(x))) {
+    if (groups.recent.length >= UP_NEXT_MIN) break;
+    groups.recent.push(i);
+    groups.onhold.splice(groups.onhold.indexOf(i), 1);
+  }
   const [hero, ...rest] = groups.recent;
   // Not Started: the shows on air most lately first (likely the ones
   // you're watching now). Caught Up: the next episode soonest first.
@@ -247,7 +286,7 @@ function WatchingView({ items, tmdbKey, onOpenItem, onOpenTile, onAdvance, onSee
             <TvIcon size={24} />
           </span>
           <div style={{ fontSize: 16, fontWeight: 500 }}>Nothing up next</div>
-          <div style={{ fontSize: 13.5, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 0", maxWidth: 320 }}>
+          <div style={{ fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 0", maxWidth: 320 }}>
             {unstarted.length
               ? `Your ${plural(unstarted.length, "show")} without an episode ticked ${unstarted.length === 1 ? "is" : "are"} under Not Started. Tick the first episode, or use ••• to pick where you are or mark one caught up.`
               : caughtup.length ? "You're caught up. Shows come back here when a new episode airs." : "Pick something back up from On Hold below."}
@@ -264,7 +303,7 @@ function WatchingView({ items, tmdbKey, onOpenItem, onOpenTile, onAdvance, onSee
             <PlayIcon size={26} />
           </span>
           <div style={{ fontSize: 16, fontWeight: 500 }}>Nothing on the go</div>
-          <div style={{ fontSize: 13.5, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 16px", maxWidth: 300 }}>
+          <div style={{ fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 16px", maxWidth: 300 }}>
             {watchlist.length ? "Start something from your watchlist, or find something new." : "Find a show or movie to start, and your next episode will be waiting here."}
           </div>
           <button type="button" onClick={onExplore} style={accentBtn()}>Explore</button>
@@ -288,7 +327,7 @@ function WatchingView({ items, tmdbKey, onOpenItem, onOpenTile, onAdvance, onSee
       {watchlist.length > 0 && (
         <Shelf title="Watchlist" action={{ label: "See All", onClick: () => onSeeAll("watchlist") }}>
           {watchlist.slice(0, 15).map((item) => (
-            <PosterCard key={item.id} tile={item} onOpen={onOpenItem} sub={[item.kind === "tv" ? "Show" : "Movie", item.year].filter(Boolean).join(" · ")} />
+            <PosterCard key={item.id} tile={item} onOpen={onOpenItem} sub={airsIn(dOf(item)?.date) ? `Out ${airsIn(dOf(item).date)}` : [item.kind === "tv" ? "Show" : "Movie", item.year].filter(Boolean).join(" · ")} />
           ))}
         </Shelf>
       )}
@@ -298,14 +337,14 @@ function WatchingView({ items, tmdbKey, onOpenItem, onOpenTile, onAdvance, onSee
       {watched.length > 0 && (
         <Shelf title="Recently Watched" action={{ label: "See All", onClick: () => onSeeAll("watched") }}>
           {watched.slice(0, 15).map((item) => (
-            <PosterCard key={item.id} tile={item} onOpen={onOpenItem} sub={item.rating ? starText(item.rating) : item.year || (item.kind === "tv" ? "Show" : "Movie")} />
+            <PosterCard key={item.id} tile={item} onOpen={onOpenItem} progress={progressOf(item)} sub={item.rating ? starText(item.rating) : item.year || (item.kind === "tv" ? "Show" : "Movie")} />
           ))}
         </Shelf>
       )}
 
       {onhold.length > 0 && (
         <FoldSection id="watching:onhold" title="On Hold" count={onhold.length} onMenu={bulk("onhold", onhold)}
-          note={`Not watched in the last ${RECENT_DAYS} days. Tick an episode and it's back in Up Next; a new episode brings a show back too.`}>
+          note={`Not watched in the last ${RECENT_DAYS} days, or stopped. Tick an episode and it's back in Up Next; a new episode brings a show back too, unless you've stopped it.`}>
           <LongList items={onhold} leaving={isLeaving} render={row("onhold")} />
         </FoldSection>
       )}
@@ -322,16 +361,16 @@ function UpNextHero({ item, d, onOpen, onTick, onMore }) {
   return (
     <div style={{ position: "relative", marginBottom: 10 }}>
       <button type="button" className="tvt-wide-btn tvt-hold tvt-hero" ref={press.ref} onClick={press.guard(() => onOpen(item))} style={{
-        position: "relative", display: "block", width: "100%", borderRadius: 28, overflow: "hidden",
+        position: "relative", display: "block", width: "100%", borderRadius: 18, overflow: "hidden",
         border: "none", padding: 0, margin: 0, background: "var(--bg-2)", color: "#fff", textAlign: "left", font: "inherit", cursor: "pointer",
         boxShadow: "0 24px 40px -30px rgba(0,0,0,0.7)",
       }}>
         <Backdrop path={d?.backdrop} poster={item.poster} title={item.title} size="w1280" />
         <span aria-hidden style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,0,0,0) 30%, rgba(0,0,0,0.85) 100%)" }} />
         <span style={{ position: "absolute", left: 18, right: info.canTick ? 136 : 18, bottom: 17 }}>
-          <span style={{ display: "block", fontSize: 13, fontWeight: 500, color: "rgba(255,255,255,0.8)" }}>{item.rewatching ? "Rewatching" : item.kind === "tv" ? "Next episode" : "Movie"}</span>
-          <span style={{ display: "block", fontSize: 24, fontWeight: 500, letterSpacing: "-0.03em", marginTop: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.title}</span>
-          <span key={info.line} className="tvt-pop" style={{ fontSize: 13.5, color: "rgba(255,255,255,0.86)", marginTop: 3 }}>
+          <span style={{ display: "block", fontSize: 12.5, fontWeight: 500, color: "rgba(255,255,255,0.8)" }}>{item.rewatching ? "Rewatching" : item.kind === "tv" ? "Next episode" : "Movie"}</span>
+          <span style={{ display: "block", fontSize: 20, fontWeight: 600, letterSpacing: "-0.025em", marginTop: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.title}</span>
+          <span key={info.line} className="tvt-pop" style={{ fontSize: 13, color: "rgba(255,255,255,0.86)", marginTop: 3 }}>
             <span className="mono" style={{ fontWeight: 500 }}>{info.line}</span>{info.sub && ` · ${info.sub}`}
           </span>
           {info.progress != null && <ProgressBar value={info.progress} height={4} style={{ marginTop: 10, background: "rgba(255,255,255,0.25)" }} />}
@@ -345,8 +384,8 @@ function UpNextHero({ item, d, onOpen, onTick, onMore }) {
       {info.canTick && (
         <button type="button" onClick={onTick} className="tvt-tick" aria-label={info.tick !== "Watched" ? `Finish ${item.title}` : item.kind === "tv" ? `Mark ${item.title} ${info.line} watched` : `Mark ${item.title} watched`} style={{
           position: "absolute", right: 14, bottom: 14, display: "inline-flex", alignItems: "center", gap: 6,
-          padding: "10px 17px", minHeight: 44, borderRadius: 999, border: "none",
-          background: "#fff", color: "#1b1b1d", fontWeight: 500, fontSize: 14.5, cursor: "pointer",
+          padding: "8px 15px", minHeight: 38, borderRadius: 999, border: "none",
+          background: "#fff", color: "#1b1b1d", fontWeight: 500, fontSize: 13.5, cursor: "pointer",
           boxShadow: "0 6px 18px -8px rgba(0,0,0,0.6)",
         }}><CheckIcon size={16} />{info.tick}</button>
       )}
@@ -362,19 +401,19 @@ function UpNextRow({ item, d, onOpen, onTick, onMore, lastWatched }) {
   const info = upNextInfo(item, d);
   const press = useLongPress(onMore);
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--bg-1)", borderRadius: 24, padding: "9px 6px 9px 9px" }}>
+    <div className="tvt-flat" style={{ gap: 6, "--inset": "116px" }}>
       <button type="button" className="tvt-wide-btn tvt-hold" ref={press.ref} onClick={press.guard(() => onOpen(item))} style={{
         flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12,
         background: "transparent", border: "none", padding: 0, margin: 0,
         textAlign: "left", cursor: "pointer", color: "inherit", font: "inherit",
       }}>
-        <span style={{ position: "relative", display: "block", width: 92, aspectRatio: "4 / 3", borderRadius: 16, overflow: "hidden", flexShrink: 0 }}>
+        <span style={{ position: "relative", display: "block", width: 104, aspectRatio: "16 / 10", borderRadius: 9, overflow: "hidden", flexShrink: 0 }}>
           <Backdrop path={d?.backdrop} poster={item.poster} title={item.title} size="w300" />
         </span>
         <span style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: 3 }}>
-          <span style={{ fontSize: 15.5, fontWeight: 500, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.title}</span>
-          <span key={info.line} className="mono tvt-pop" style={{ fontSize: 13, fontWeight: 500, color: "var(--accent)" }}>{info.line}</span>
-          <span style={{ fontSize: 12.5, color: "var(--ink-dim)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          <span style={{ fontSize: 14.5, fontWeight: 500, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.title}</span>
+          <span key={info.line} className="mono tvt-pop" style={{ fontSize: 12.5, fontWeight: 500, color: "var(--accent)" }}>{info.line}</span>
+          <span style={{ fontSize: 12, color: "var(--ink-dim)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {lastWatched ? `Last watched ${fmtAgo(lastWatched)}` : info.sub}
           </span>
           {info.progress != null && <ProgressBar value={info.progress} height={3} style={{ marginTop: 3 }} />}
@@ -382,8 +421,8 @@ function UpNextRow({ item, d, onOpen, onTick, onMore, lastWatched }) {
       </button>
       {info.canTick && (
         <button type="button" onClick={onTick} className="tvt-tick" aria-label={info.tick !== "Watched" ? `Finish ${item.title}` : item.kind === "tv" ? `Mark ${item.title} ${info.line} watched` : `Mark ${item.title} watched`} style={{
-          ...iconBtn(44), background: "var(--tone-sun)", color: "var(--accent)",
-        }}><CheckIcon size={18} /></button>
+          ...iconBtn(38), background: "none", boxShadow: "inset 0 0 0 1.5px var(--line)", color: "var(--ink-dim)",
+        }}><CheckIcon size={16} /></button>
       )}
       {onMore && <MoreButton onClick={onMore} label={`${item.title} options`} size={34} style={{ background: "transparent" }} />}
     </div>
@@ -495,7 +534,7 @@ function ExploreView({ items, tmdbKey, kind, setKind, query, setQuery, onOpen, o
             <CompassIcon size={28} />
           </span>
           <div style={{ fontSize: 16, fontWeight: 500 }}>Explore needs a TMDB key</div>
-          <div style={{ fontSize: 13.5, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 16px", maxWidth: 300 }}>
+          <div style={{ fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 16px", maxWidth: 300 }}>
             It's free: make an account at themoviedb.org, then paste your API key in Settings to see what's trending. Anime works without one.
           </div>
           <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
@@ -521,7 +560,7 @@ function ExploreView({ items, tmdbKey, kind, setKind, query, setQuery, onOpen, o
         <ExploreShelves key={kind + attempt} plan={plan} tmdbKey={tmdbKey} statusOf={statusOf} onOpen={onOpen} onRetry={() => setAttempt((a) => a + 1)} />
       )}
       {/* TMDB's terms ask apps using its API to say this. */}
-      <div style={{ fontSize: 11.5, color: "var(--ink-faint)", textAlign: "center", lineHeight: 1.4, margin: "4px 12px 0" }}>
+      <div style={{ fontSize: 11, color: "var(--ink-faint)", textAlign: "center", lineHeight: 1.4, margin: "4px 12px 0" }}>
         {anime
           ? "Anime data and images from AniList. Matched to TMDB for tracking."
           : "Data and images from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB."}
@@ -538,8 +577,8 @@ function AnimeShelves({ statusOf, onOpen }) {
   if (error && !lists) {
     return (
       <Card style={{ textAlign: "center", padding: "26px 20px" }}>
-        <div style={{ fontSize: 15, fontWeight: 500 }}>Couldn't load anime</div>
-        <div style={{ fontSize: 13.5, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 14px", maxWidth: 300 }}>{error}</div>
+        <div style={{ fontSize: 14, fontWeight: 500 }}>Couldn't load anime</div>
+        <div style={{ fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 14px", maxWidth: 300 }}>{error}</div>
         <button type="button" onClick={retry} style={ghostBtn()}>Try Again</button>
       </Card>
     );
@@ -552,7 +591,7 @@ function AnimeShelves({ statusOf, onOpen }) {
         <div className="tvt-shelf">
           {lists
             ? (lists[hero.k] || []).slice(0, 10).map((t, i) => <HeroCard key={tileKey(t)} tile={t} rank={i + 1} status={statusOf(t)} onOpen={onOpen} />)
-            : [0, 1].map((i) => <span key={i} className="tvt-skel" style={{ flex: "0 0 86%", maxWidth: 460, aspectRatio: "16 / 10", borderRadius: 28 }} />)}
+            : [0, 1].map((i) => <span key={i} className="tvt-skel" style={{ flex: "0 0 86%", maxWidth: 460, aspectRatio: "16 / 10", borderRadius: 18 }} />)}
         </div>
       </section>
       {rows.map((r) => {
@@ -575,8 +614,8 @@ function ExploreShelves({ plan, tmdbKey, statusOf, onOpen, onRetry }) {
   if (hero.error && !hero.results) {
     return (
       <Card style={{ textAlign: "center", padding: "26px 20px" }}>
-        <div style={{ fontSize: 15, fontWeight: 500 }}>Couldn't load Explore</div>
-        <div style={{ fontSize: 13.5, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 14px", maxWidth: 300 }}>{hero.error}</div>
+        <div style={{ fontSize: 14, fontWeight: 500 }}>Couldn't load Explore</div>
+        <div style={{ fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 14px", maxWidth: 300 }}>{hero.error}</div>
         <button type="button" onClick={onRetry} style={ghostBtn()}>Try Again</button>
       </Card>
     );
@@ -588,7 +627,7 @@ function ExploreShelves({ plan, tmdbKey, statusOf, onOpen, onRetry }) {
         <div className="tvt-shelf">
           {hero.results
             ? hero.results.slice(0, 10).map((t, i) => <HeroCard key={titleKey(t.kind, t.tmdbId)} tile={t} rank={i + 1} status={statusOf(t)} onOpen={onOpen} />)
-            : [0, 1].map((i) => <span key={i} className="tvt-skel" style={{ flex: "0 0 86%", maxWidth: 460, aspectRatio: "16 / 10", borderRadius: 28 }} />)}
+            : [0, 1].map((i) => <span key={i} className="tvt-skel" style={{ flex: "0 0 86%", maxWidth: 460, aspectRatio: "16 / 10", borderRadius: 18 }} />)}
         </div>
       </section>
       {plan.rows.map((row) => <TmdbShelf key={row.path} row={row} tmdbKey={tmdbKey} statusOf={statusOf} onOpen={onOpen} />)}
@@ -601,17 +640,17 @@ function HeroCard({ tile, rank, status, onOpen }) {
   return (
     <button type="button" className="tvt-wide-btn tvt-hero-card" onClick={() => onOpen(tile)} style={{
       position: "relative", flex: "0 0 86%", maxWidth: 460, aspectRatio: "16 / 10", scrollSnapAlign: "start",
-      borderRadius: 28, overflow: "hidden", border: "none", padding: 0, margin: 0,
+      borderRadius: 18, overflow: "hidden", border: "none", padding: 0, margin: 0,
       background: "var(--bg-2)", color: "#fff", textAlign: "left", font: "inherit", cursor: "pointer",
     }}>
       <Backdrop path={tile.backdrop} url={tile.banner} poster={tile.poster} img={tile.img} title={tile.title} />
       <span aria-hidden style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,0.82) 100%)" }} />
       <span style={{ position: "absolute", left: 16, right: 16, bottom: 14 }}>
-        <span style={{ display: "block", fontSize: 13, fontWeight: 500, color: "rgba(255,255,255,0.8)" }}>
+        <span style={{ display: "block", fontSize: 12.5, fontWeight: 500, color: "rgba(255,255,255,0.8)" }}>
           #{rank} · {tile.anime ? (tile.kind === "tv" ? "Anime" : "Anime Movie") : tile.kind === "tv" ? "Show" : "Movie"}
         </span>
-        <span style={{ display: "block", fontSize: 22, fontWeight: 500, letterSpacing: "-0.03em", marginTop: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{tile.title}</span>
-        <span style={{ display: "block", fontSize: 13, color: "rgba(255,255,255,0.85)", marginTop: 2 }}>{animeMeta(tile)}</span>
+        <span style={{ display: "block", fontSize: 18, fontWeight: 500, letterSpacing: "-0.03em", marginTop: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{tile.title}</span>
+        <span style={{ display: "block", fontSize: 12.5, color: "rgba(255,255,255,0.85)", marginTop: 2 }}>{animeMeta(tile)}</span>
       </span>
       {status && <StatusBadge status={status} />}
     </button>
@@ -658,7 +697,7 @@ function SearchField({ value, onChange, placeholder = "Shows, Movies and More" }
    it on your Watchlist without opening it. */
 function SearchList({ state, kind, source = "TMDB", statusOf, onOpen, onAdd }) {
   const [adding, setAdding] = useStateB(() => new Set());
-  const note = (text) => <div style={{ fontSize: 13.5, color: "var(--ink-dim)", padding: "6px 4px 20px" }}>{text}</div>;
+  const note = (text) => <div style={{ fontSize: 13, color: "var(--ink-dim)", padding: "6px 4px 20px" }}>{text}</div>;
   if (state.error) return note(state.error);
   const results = state.results.filter((t) => kind === "all" || t.kind === kind);
   if (!results.length) return note(state.loading ? "Searching…" : `No matches on ${source}.`);
@@ -675,15 +714,15 @@ function SearchList({ state, kind, source = "TMDB", statusOf, onOpen, onAdd }) {
         const busy = adding.has(tileKey(t));
         return (
           <AnimatedRow key={tileKey(t)} index={i}>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--bg-1)", border: "1px solid var(--card-edge)", borderRadius: 24, padding: "10px 8px 10px 10px" }}>
+            <div className="tvt-flat">
               <button type="button" className="tvt-wide-btn" onClick={() => onOpen(t)} style={{
                 flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12, padding: 0, margin: 0,
                 background: "transparent", border: "none", textAlign: "left", color: "inherit", font: "inherit", cursor: "pointer",
               }}>
                 <Poster item={t} />
                 <span style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
-                  <span style={{ fontSize: 15.5, fontWeight: 500, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.title}</span>
-                  <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 13, color: "var(--ink-dim)" }}>
+                  <span style={{ fontSize: 14.5, fontWeight: 500, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.title}</span>
+                  <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 12.5, color: "var(--ink-dim)" }}>
                     <KindChip kind={t.kind} anime={t.anime} />
                     {animeMeta(t) && <span className="mono">{animeMeta(t)}</span>}
                     {status && <span key={status} className="tvt-pop" style={{ color: "var(--accent)", fontWeight: 500 }}>{statusLabel(status)}</span>}
@@ -692,7 +731,7 @@ function SearchList({ state, kind, source = "TMDB", statusOf, onOpen, onAdd }) {
               </button>
               {onAdd && !status ? (
                 <button type="button" onClick={() => add(t)} disabled={busy} aria-label={`Add ${t.title} to your Watchlist`} title="Add to Watchlist" style={{
-                  ...iconBtn(44), background: "var(--tone-sun)", color: "var(--accent)", opacity: busy ? 0.5 : 1,
+                  ...iconBtn(40), color: "var(--ink)", opacity: busy ? 0.5 : 1,
                 }}>{busy ? <span className="tvt-ptr-spin" style={{ display: "inline-flex" }}><ActivityIcon size={18} /></span> : <PlusIcon size={18} />}</button>
               ) : (
                 <span aria-hidden style={{ color: "var(--ink-faint)", display: "inline-flex", padding: "0 6px" }}>{status ? <span className="tvt-check-pop" style={{ display: "inline-flex", color: "var(--accent)" }}><CheckIcon size={16} /></span> : <ChevronIcon />}</span>
@@ -705,4 +744,4 @@ function SearchList({ state, kind, source = "TMDB", statusOf, onOpen, onAdd }) {
   );
 }
 
-Object.assign(window, { atRewatch, titleKey, tileKey, animeMeta, useLibraryIndex, Backdrop, PosterCard, Shelf, upNextInfo, watchingGroup, GROUP_NAMES, LongList, WatchingView, ExploreView, SearchField });
+Object.assign(window, { atRewatch, titleKey, tileKey, animeMeta, useLibraryIndex, Backdrop, PosterCard, Shelf, upNextInfo, watchingGroup, byWatched, progressOf, GROUP_NAMES, LongList, WatchingView, ExploreView, SearchField });

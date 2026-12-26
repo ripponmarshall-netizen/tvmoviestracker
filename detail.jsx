@@ -15,7 +15,8 @@ function findInLibrary(items, t) {
   return (name && items.find((i) => !i.tmdbId && i.kind === t.kind && foldText(i.title) === name && (!i.year || !t.year || i.year === String(t.year)))) || null;
 }
 
-function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPatch, onCatchUp, onEdit, onDelete, onClose }) {
+function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPatch, onCatchUp, onEdit, onDelete, onClose,
+  hideSpoilers, onTimes, onWatchedAgain, onEpisodeAgain, onRewatch, onRewatchFrom, onStopRewatch, onSeen, onNotSeen, onStars, onSeason, onLists }) {
   const { ref, closing, close } = useModalDismiss(onClose);
   // A title from "More Like This" opens in the same sheet; Back returns.
   const [stack, setStack] = useStateD([target]);
@@ -32,10 +33,14 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
   // Once the big title has scrolled away, a bar with the title takes its
   // place, as an iOS navigation bar does.
   const [barOn, setBarOn] = useStateD(false);
+  const [bigArt, setBigArt] = useStateD(false); // the poster, filling the screen
+  const [ep, setEp] = useStateD(null); // { s, e } open in its own sheet
+  // The poster leads: three quarters of a phone's width.
+  const posterW = Math.round(Math.min(330, Math.min(window.innerWidth, 600) * 0.75, window.innerHeight * 0.42));
   useEffectD(() => {
     const el = ref.current;
     if (!el) return;
-    const onScroll = () => setBarOn(el.scrollTop > 330);
+    const onScroll = () => setBarOn(el.scrollTop > posterW * 1.5 + 60);
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => el.removeEventListener("scroll", onScroll);
   }, []);
@@ -88,34 +93,37 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
 
       {/* Keyed by depth, so a title opened from "More Like This" rises in. */}
       <div key={stack.length} className={stack.length > 1 ? "tvt-view" : undefined}>
-        <div style={{ position: "relative", height: 250, overflow: "hidden" }}>
+        <div style={{ position: "relative", height: Math.round(posterW * 1.08), overflow: "hidden" }}>
           <Backdrop path={d?.backdrop || top.backdrop} url={opened.banner || ani?.banner} poster={art.poster} img={art.img} title={title} size="w1280" />
           <span aria-hidden style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,0,0,0.3) 0%, rgba(0,0,0,0) 30%, color-mix(in oklab, var(--bg-1) 55%, transparent) 70%, var(--bg-1) 100%)" }} />
         </div>
-        <div style={{ display: "flex", justifyContent: "center", marginTop: -186, position: "relative" }}>
-          <span className="tvt-detail-poster" style={{ borderRadius: 24, boxShadow: "0 26px 50px -22px rgba(0,0,0,0.85), 0 0 0 1px rgba(255,255,255,0.06)" }}>
-            <Poster item={art} size={184} ratio={1.5} radius={24} />
-          </span>
+        <div style={{ display: "flex", justifyContent: "center", marginTop: 48 - Math.round(posterW * 1.08), position: "relative" }}>
+          <button type="button" className="tvt-detail-poster" onClick={() => setBigArt(true)} disabled={!art.poster && !art.img} aria-label={`Show the ${title} poster full screen`} style={{
+            padding: 0, margin: 0, border: "none", background: "none", color: "inherit", font: "inherit", cursor: "pointer",
+            borderRadius: 16, boxShadow: "0 26px 50px -22px rgba(0,0,0,0.85), 0 0 0 1px rgba(255,255,255,0.06)",
+          }}>
+            <Poster item={art} size={posterW} ratio={1.5} radius={16} />
+          </button>
         </div>
 
         <div style={{ textAlign: "center", padding: "18px 22px 0" }}>
-          <h2 style={{ margin: 0, fontSize: 28, fontWeight: 500, letterSpacing: "-0.035em", lineHeight: 1.1, overflowWrap: "anywhere" }}>{title}</h2>
-          <div style={{ fontSize: 13.5, color: "var(--ink-dim)", marginTop: 6 }}>{meta}</div>
+          <h2 style={{ margin: 0, fontSize: 22, fontWeight: 600, letterSpacing: "-0.028em", lineHeight: 1.15, overflowWrap: "anywhere" }}>{title}</h2>
+          <div style={{ fontSize: 13, color: "var(--ink-dim)", marginTop: 6 }}>{meta}</div>
         </div>
 
         {tmdbId ? (
           <InfoStrip cells={infoCells(tv, d, top, date, date.slice(0, 4) || year, loading)} />
         ) : (
-          <div key={match === undefined ? "finding" : "none"} className="tvt-pop" style={{ display: "block", fontSize: 12.5, color: "var(--ink-faint)", textAlign: "center", lineHeight: 1.4, padding: "12px 28px 0" }}>
+          <div key={match === undefined ? "finding" : "none"} className="tvt-pop" style={{ display: "block", fontSize: 12, color: "var(--ink-faint)", textAlign: "center", lineHeight: 1.4, padding: "12px 28px 0" }}>
             {!opened.anilistId ? "Typed in by hand. Use Edit to link it to TMDB for ratings, dates and runtimes."
               : match === undefined ? "Finding it on TMDB…"
               : !tmdbKey ? "From AniList. Add a TMDB key in Settings to track it by season and episode, with posters."
               : "From AniList; TMDB hasn't got it, so it's tracked by episode number."}
           </div>
         )}
-        {error && !d && <div style={{ fontSize: 12.5, color: "var(--ink-faint)", textAlign: "center", padding: "10px 24px 0" }}>{error}</div>}
+        {error && !d && <div style={{ fontSize: 12, color: "var(--ink-faint)", textAlign: "center", padding: "10px 24px 0" }}>{error}</div>}
         {tmdbId && !tmdbKey && !d && (
-          <div style={{ fontSize: 12.5, color: "var(--ink-faint)", textAlign: "center", padding: "10px 24px 0" }}>Add a TMDB key in Settings for ratings, dates and runtimes.</div>
+          <div style={{ fontSize: 12, color: "var(--ink-faint)", textAlign: "center", padding: "10px 24px 0" }}>Add a TMDB key in Settings for ratings, dates and runtimes.</div>
         )}
 
         <div style={{ padding: "20px 16px 0" }}>
@@ -132,16 +140,38 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
           </DetailSection>
         )}
 
+        {item && <TimesWatched item={item} d={d} onTimes={onTimes} onAgain={onWatchedAgain} onRewatch={onRewatch} onStop={onStopRewatch} />}
+
+        {item && (
+          <DetailSection title="Lists">
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              {(item.lists || []).map((l) => <span key={l} className="tvt-pop" style={{ display: "inline-flex", alignItems: "center", minHeight: 38, padding: "0 15px", borderRadius: 999, background: "var(--bg-2)", fontSize: 13.5, fontWeight: 500 }}>{l}</span>)}
+              <button type="button" onClick={() => onLists(item.id)} style={{ ...ghostBtn(), minHeight: 38, padding: "0 15px", fontSize: 13.5, display: "inline-flex", alignItems: "center", gap: 6 }}><PlusIcon size={14} />{item.lists?.length ? "Change" : "Add to a List"}</button>
+            </div>
+          </DetailSection>
+        )}
+
+        {tv && d && (
+          <EpisodesSection key={`e${stack.length}:${tmdbId}:${item ? item.id : ""}`} item={item} d={d} tmdbId={tmdbId} tmdbKey={tmdbKey} hide={hideSpoilers}
+            onSee={(s, e) => onSeen(item.id, s, e)} onOpen={setEp} onSeason={(s, eps, seen) => onSeason(item.id, s, eps, seen)} />
+        )}
+        {tv && d && <EpisodeRatings key={`r${tmdbId}`} item={item} d={d} tmdbId={tmdbId} tmdbKey={tmdbKey} hide={hideSpoilers} onOpen={setEp} />}
+
         <WhereToWatch d={d} region={region} />
 
-        {tv && <AirSection m={air} mine={nextUp && { s: nextUp.season, e: nextUp.episode }} />}
+        {tv && <AirSection m={air} mine={nextUp && { s: nextUp.season, e: nextUp.episode }} hide={hideSpoilers} item={item} />}
 
         {(overview || d?.tagline) && (
           <DetailSection title="About">
-            {d?.tagline && <div style={{ fontSize: 15, fontStyle: "italic", color: "var(--ink-dim)", marginBottom: 6 }}>{d.tagline}</div>}
+            {d?.tagline && <div style={{ fontSize: 14, fontStyle: "italic", color: "var(--ink-dim)", marginBottom: 6 }}>{d.tagline}</div>}
             <Overview key={overview} text={overview} />
-            {d?.network && <div style={{ fontSize: 13, color: "var(--ink-faint)", marginTop: 8 }}>On {d.network}</div>}
+            {d?.network && <div style={{ fontSize: 12.5, color: "var(--ink-faint)", marginTop: 8 }}>On {d.network}</div>}
           </DetailSection>
+        )}
+        {d?.imdb && (
+          <div style={{ padding: "14px 20px 0" }}>
+            <a href={`https://www.imdb.com/title/${d.imdb}/`} target="_blank" rel="noopener noreferrer" style={{ ...ghostBtn(), display: "inline-flex", alignItems: "center", gap: 8, textDecoration: "none" }}>See It on IMDb<ChevronIcon size={12} /></a>
+          </div>
         )}
 
         {ani && <AnilistSection m={ani} onOpen={(tile) => setStack((s) => [...s, tile])} />}
@@ -151,7 +181,7 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
 
         {item?.note && (
           <DetailSection title="Your Note">
-            <div style={{ fontSize: 15, lineHeight: 1.45, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{item.note}</div>
+            <div style={{ fontSize: 14, lineHeight: 1.45, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{item.note}</div>
           </DetailSection>
         )}
 
@@ -170,13 +200,32 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
           {item && <button type="button" onClick={() => onEdit(item)} style={{ ...ghostBtn(), flex: 1 }}>Edit Details</button>}
           {item && <button type="button" onClick={remove} style={{ ...ghostBtn(), flex: 1, color: "var(--danger)" }}>Remove</button>}
         </div>
-        <div style={{ fontSize: 11.5, color: "var(--ink-faint)", textAlign: "center", lineHeight: 1.4, padding: "14px 24px calc(22px + var(--safe-bottom))" }}>
+        <div style={{ fontSize: 11, color: "var(--ink-faint)", textAlign: "center", lineHeight: 1.4, padding: "14px 24px calc(22px + var(--safe-bottom))" }}>
           {[tmdbId && "Details from TMDB", providersFor(d) && "Streaming data from JustWatch", air?.id && (
             <React.Fragment key="tvmaze">Schedule from <a href={air.url} target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>TVmaze</a> (CC BY-SA)</React.Fragment>
           ), ani && "Anime data from AniList", wiki?.id && "Facts from Wikidata", trakt?.slug && "Stats from Trakt"].filter(Boolean).flatMap((x, i) => (i ? [" · ", x] : [x]))}
         </div>
       </div>
+      {bigArt && <PosterFull art={art} onClose={() => setBigArt(false)} />}
+      {ep && (
+        <EpisodeSheet key={`${ep.s}:${ep.e}`} at={ep} title={title} item={item} d={d} tmdbId={tmdbId} tmdbKey={tmdbKey} hide={hideSpoilers}
+          onSee={(s, e) => onSeen(item.id, s, e)} onUnsee={(s, e) => onNotSeen(item.id, s, e)} onStars={onStars} onTimes={onTimes}
+          onAgain={onEpisodeAgain} onRewatchFrom={onRewatchFrom} onClose={() => setEp(null)} />
+      )}
     </ModalFrame>
+  );
+}
+
+/* The poster on its own, as big as the screen allows. Tap to put it back. */
+function PosterFull({ art, onClose }) {
+  const { ref, closing, close } = useModalDismiss(onClose);
+  const w = Math.round(Math.min(window.innerWidth, (window.innerHeight * 0.86) / 1.5, 640));
+  return ReactDOM.createPortal(
+    <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`${art.title} poster`} onClick={close} className={"tvt-poster-full" + (closing ? " is-closing" : "")}>
+      <Poster item={art} size={w} ratio={1.5} radius={w < window.innerWidth ? 14 : 0} />
+      <button type="button" onClick={close} aria-label="Close" className="tvt-glass-btn" style={{ top: "calc(var(--safe-top) + 12px)", right: 16, width: 44, height: 44 }}><XIcon size={14} /></button>
+    </div>,
+    document.body,
   );
 }
 
@@ -189,7 +238,7 @@ function infoCells(tv, d, top, date, year, loading) {
   const votes = d ? d.votes : top.votes || 0;
   const future = date && Date.parse(date) > Date.now();
   const cells = [
-    { label: "Rating", value: votes ? <>{vote.toFixed(1)}<span style={{ color: "var(--star)", marginLeft: 3, display: "inline-flex", verticalAlign: "1px" }}><StarIcon size={14} filled /></span></> : dash, sub: votes ? `${fmtCount(votes)} ratings` : "on TMDB" },
+    { label: "Rating", value: votes ? <>{vote.toFixed(1)}<span style={{ color: "var(--star)", marginLeft: 3, display: "inline-flex", verticalAlign: "-1px" }}><StarIcon size={14} filled /></span></> : dash, sub: votes ? `${fmtCount(votes)} ratings` : "on TMDB" },
     { label: tv ? "First aired" : future ? "Coming" : "Released", value: year || dash, sub: date ? fmtDate(date, DATE_SHORT) : "" },
     { label: tv ? "Episode" : "Duration", value: d?.rt ? fmtRuntime(d.rt) : dash, sub: d?.rt ? (tv ? "per episode" : `${d.rt} minutes`) : "" },
   ];
@@ -207,9 +256,9 @@ function InfoStrip({ cells, flat }) {
     <div className="tvt-strip" role="list" style={{ display: "flex", overflowX: "auto", margin: flat ? 0 : "20px 0 0", padding: "12px 4px", borderTop: flat ? "none" : "1px solid var(--line-soft)", borderBottom: flat ? "none" : "1px solid var(--line-soft)" }}>
       {cells.map((c, i) => (
         <div key={c.label} role="listitem" style={{ flex: "1 0 auto", textAlign: "center", padding: "0 8px", borderLeft: i ? "1px solid var(--line-soft)" : "none" }}>
-          <div style={{ fontSize: 12.5, color: "var(--ink-faint)", whiteSpace: "nowrap" }}>{c.label}</div>
-          <div className="mono" style={{ fontSize: 20, fontWeight: 500, letterSpacing: "-0.02em", marginTop: 3, whiteSpace: "nowrap" }}>{c.value}</div>
-          <div style={{ fontSize: 11.5, color: "var(--ink-dim)", marginTop: 3, whiteSpace: "nowrap" }}>{c.sub || " "}</div>
+          <div style={{ fontSize: 12, color: "var(--ink-faint)", whiteSpace: "nowrap" }}>{c.label}</div>
+          <div className="mono" style={{ fontSize: 17, fontWeight: 500, letterSpacing: "-0.02em", marginTop: 3, whiteSpace: "nowrap" }}>{c.value}</div>
+          <div style={{ fontSize: 11, color: "var(--ink-dim)", marginTop: 3, whiteSpace: "nowrap" }}>{c.sub || " "}</div>
         </div>
       ))}
     </div>
@@ -226,8 +275,8 @@ function StatusTiles({ status, busy, onPick }) {
         const on = s.v === status;
         return (
           <button key={s.v} type="button" role="radio" aria-checked={on} disabled={busy} onClick={() => onPick(s.v)} style={{
-            display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "14px 4px 12px",
-            borderRadius: 24, border: "none", cursor: "pointer", fontSize: 13.5, fontWeight: 500,
+            display: "flex", flexDirection: "column", alignItems: "center", gap: 5, padding: "11px 4px 9px",
+            borderRadius: 14, border: "none", cursor: "pointer", fontSize: 13, fontWeight: 500,
             background: on ? "var(--btn)" : "var(--fill)", color: on ? "var(--btn-ink)" : "var(--ink)",
             transition: "background-color 0.2s ease, color 0.2s ease, opacity 0.2s ease, var(--press)",
             opacity: busy ? 0.5 : 1,
@@ -255,11 +304,11 @@ function WhereToWatch({ d, region }) {
   return (
     <DetailSection title="Where to Watch">
       {p.region !== region && (
-        <div style={{ fontSize: 12.5, color: "var(--ink-dim)", lineHeight: 1.4, marginBottom: 10 }}>
+        <div style={{ fontSize: 12, color: "var(--ink-dim)", lineHeight: 1.4, marginBottom: 10 }}>
           JustWatch has nothing listed for {regionName(region)}, so this is {regionName(p.region)}. A VPN or a local service may differ.
         </div>
       )}
-      <div style={{ background: "var(--bg-2)", borderRadius: 20, padding: "2px 14px" }}>
+      <div style={{ background: "var(--bg-2)", borderRadius: 12, padding: "2px 14px" }}>
         {rows.map((k, i) => (
           <div key={k} style={{ padding: "11px 0", borderTop: i ? "1px solid var(--line-soft)" : "none" }}>
             <div className="label">{PROVIDER_LABELS[k]}</div>
@@ -276,7 +325,7 @@ function WhereToWatch({ d, region }) {
           </div>
         ))}
       </div>
-      <div style={{ fontSize: 12, color: "var(--ink-faint)", marginTop: 8 }}>
+      <div style={{ fontSize: 11.5, color: "var(--ink-faint)", marginTop: 8 }}>
         In {regionName(p.region)} · from JustWatch{p.link && <> · <a href={p.link} target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent)", textDecoration: "none" }}>All options</a></>}
       </div>
     </DetailSection>
@@ -286,7 +335,7 @@ function WhereToWatch({ d, region }) {
 function DetailSection({ title, children }) {
   return (
     <section style={{ padding: "24px 20px 0" }}>
-      <h3 style={{ margin: "0 0 10px", fontSize: 19, fontWeight: 500, letterSpacing: "-0.02em" }}>{title}</h3>
+      <h3 style={{ margin: "0 0 9px", fontSize: 16, fontWeight: 600, letterSpacing: "-0.015em" }}>{title}</h3>
       {children}
     </section>
   );
@@ -311,8 +360,8 @@ function ProgressSection({ item: saved, d, onAdvance, onPatch, onCatchUp }) {
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="label">{info.line === "All caught up" ? "Caught up" : "Up next"}</div>
-          <div key={info.line} className="mono tvt-pop" style={{ fontSize: 28, fontWeight: 450, letterSpacing: "-0.03em", marginTop: 1 }}>{info.line}</div>
-          <div style={{ fontSize: 13.5, color: "var(--ink-dim)", marginTop: 2 }}>{info.sub}</div>
+          <div key={info.line} className="mono tvt-pop" style={{ fontSize: 21, fontWeight: 450, letterSpacing: "-0.03em", marginTop: 1 }}>{info.line}</div>
+          <div style={{ fontSize: 13, color: "var(--ink-dim)", marginTop: 2 }}>{info.sub}</div>
         </div>
         {info.canTick && (
           <button type="button" onClick={() => onAdvance(item.id)} style={{ ...accentBtn(), display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
@@ -324,7 +373,7 @@ function ProgressSection({ item: saved, d, onAdvance, onPatch, onCatchUp }) {
       {aired > 0 && (
         <div style={{ marginTop: 12 }}>
           <ProgressBar value={watched / aired} height={6} />
-          <div className="mono" style={{ fontSize: 13, color: "var(--ink-dim)", marginTop: 8 }}>{Math.min(watched, aired)} of {plural(aired, "episode")} watched</div>
+          <div className="mono" style={{ fontSize: 12.5, color: "var(--ink-dim)", marginTop: 8 }}>{Math.min(watched, aired)} of {plural(aired, "episode")} watched</div>
         </div>
       )}
       </div>
@@ -376,9 +425,9 @@ function Overview({ text }) {
   const long = text.length > 220;
   return (
     <div>
-      <div className={open || !long ? undefined : "tvt-clamp-4"} style={{ fontSize: 14.5, lineHeight: 1.45 }}>{text}</div>
+      <div className={open || !long ? undefined : "tvt-clamp-4"} style={{ fontSize: 13.5, lineHeight: 1.45 }}>{text}</div>
       {long && !open && (
-        <button type="button" onClick={() => setOpen(true)} style={{ background: "none", border: "none", padding: "4px 0", color: "var(--accent)", fontSize: 14.5, cursor: "pointer" }}>More</button>
+        <button type="button" onClick={() => setOpen(true)} style={{ background: "none", border: "none", padding: "4px 0", color: "var(--accent)", fontSize: 13.5, cursor: "pointer" }}>More</button>
       )}
     </div>
   );

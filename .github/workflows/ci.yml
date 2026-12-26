@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 jobs:
@@ -15,3 +16,37 @@ jobs:
       - run: npm install --no-save --no-package-lock @babel/standalone@7.29.0
       - run: node check.js
       - run: node sync.test.js
+      - run: node import.test.js
+
+  # The app in Safari's engine at an iPhone 15 Pro's size, with a made-up
+  # library, on each pull request: tests over it, and pictures of it ("after") and of main
+  # ("before") to compare, in the run's artifacts.
+  screens:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [after, before]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: .before
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save --no-package-lock playwright@1.55.0
+      - run: npx playwright install --with-deps webkit
+      - if: matrix.side == 'after'
+        run: node screens.test.js . screens
+      - if: matrix.side == 'before'
+        run: node screens.test.js .before screens --pictures-only
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens-${{ matrix.side }}
+          path: screens
+          retention-days: 14

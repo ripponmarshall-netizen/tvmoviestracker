@@ -4,6 +4,7 @@
    - Calendar: a heatmap of the days you watched, 26 weeks at a time, with
      your streaks and busiest day.
    - When You Watch: by day of the week, or by hour of the day.
+   - Hall of Fame: your records, and the sort of viewer you are.
    - Coming Up: a month calendar of new episodes of shows you're watching
      and releases on your lists, from TMDB.
    - Your Eras: the decades your shows and movies come from.
@@ -12,7 +13,7 @@
    Days and hours are the device's own (local time), so a 1 a.m. episode
    counts on the day it was 1 a.m. where you are. Charts take a tap: the
    line above each one reads out the bar or day you tapped. */
-const { useState: useStateA, useMemo: useMemoA } = React;
+const { useState: useStateA, useMemo: useMemoA, useEffect: useEffectA } = React;
 
 const ACT_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const ACT_DAYS_LONG = ["Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"];
@@ -83,7 +84,7 @@ function activityStats(all, now = Date.now()) {
     rewatches: all.filter((e) => e.again).length, logged: all.length };
 }
 
-function ActivitySection({ items, tmdbKey, onOpenItem, onImportCsv }) {
+function ActivitySection({ items, tmdbKey, rewatched = 0, onOpenItem, onImportCsv }) {
   const { events, version, ready } = useWatchLog();
   const stats = useMemoA(() => activityStats(events), [version, events.length]);
   // Release dates for titles on your lists, for Coming Up.
@@ -94,10 +95,10 @@ function ActivitySection({ items, tmdbKey, onOpenItem, onImportCsv }) {
       {stats.total ? (
         <>
           <ActivityCalendar stats={stats} />
-          <div className="tvt-tiles" style={{ marginBottom: 10 }}>
+          <div className="tvt-stats" style={{ marginBottom: 10 }}>
             <StatTile label="Current streak" value={`${stats.current}d`} color="var(--accent)" icon={<FlameIcon size={15} />} />
             <StatTile label="Longest streak" value={`${stats.longest}d`} color="var(--accent)" icon={<TrophyIcon size={15} />} />
-            <StatTile label="Rewatches" value={stats.rewatches.toLocaleString("en-GB")} color="var(--accent)" icon={<RepeatIcon size={15} />} />
+            <StatTile label="Rewatches" value={Math.max(stats.rewatches, rewatched).toLocaleString("en-GB")} color="var(--accent)" icon={<RepeatIcon size={15} />} />
             <StatTile label="Watches logged" value={stats.logged.toLocaleString("en-GB")} color="var(--accent)" icon={<PlayIcon size={14} />} />
           </div>
           <WhenYouWatch stats={stats} />
@@ -105,14 +106,15 @@ function ActivitySection({ items, tmdbKey, onOpenItem, onImportCsv }) {
       ) : ready && (
         <Card style={{ marginBottom: 10, textAlign: "center", padding: "22px 20px" }}>
           <div style={{ fontSize: 16, fontWeight: 500 }}>Your watch history starts here</div>
-          <div style={{ fontSize: 13.5, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 14px", maxWidth: 320 }}>
+          <div style={{ fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 14px", maxWidth: 320 }}>
             Tick episodes in Watching, or import a watch history with dates (TV Time's watches.csv, a Letterboxd diary), and
             your calendar, streaks and viewing hours show up here.
           </div>
           <button type="button" onClick={onImportCsv} style={ghostBtn()}>Import CSV</button>
         </Card>
       )}
-      <ComingUp items={items} onOpenItem={onOpenItem} />
+      <HallOfFame items={items} stats={stats} events={events} onOpenItem={onOpenItem} />
+      <ComingUp items={items} tmdbKey={tmdbKey} onOpenItem={onOpenItem} />
       <YourEras items={items} />
       <YourRatings items={items} />
     </>
@@ -164,10 +166,10 @@ function ActivityCalendar({ stats }) {
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="label">Calendar</div>
-          <div style={{ fontSize: 15, fontWeight: 500, marginTop: 2, minHeight: 20 }}>
+          <div style={{ fontSize: 14, fontWeight: 500, marginTop: 2, minHeight: 20 }}>
             {picked ? `${fmtDay(picked.d)}: ${countLine(picked.c.tv, picked.c.movie)}` : `${plural(sum.days, "day")} watched · ${countLine(sum.tv, sum.movie)}`}
           </div>
-          <div style={{ fontSize: 12.5, color: "var(--ink-faint)", marginTop: 1 }}>{range}</div>
+          <div style={{ fontSize: 12, color: "var(--ink-faint)", marginTop: 1 }}>{range}</div>
         </div>
         <button type="button" disabled={!canBack} onClick={() => { setBack((b) => b + 1); setPick(null); }} aria-label="Earlier"
           style={{ ...iconBtn(34), opacity: canBack ? 1 : 0.35 }}><ChevronIcon dir="left" size={12} /></button>
@@ -179,7 +181,7 @@ function ActivityCalendar({ stats }) {
         <span />
         {Array.from({ length: CAL_WEEKS }, (_, w) => {
           const m = months.find((x) => x.w === w);
-          return <span key={w} style={{ fontSize: 10.5, color: "var(--ink-faint)", whiteSpace: "nowrap", overflow: "visible", height: 14 }}>{m ? m.l : ""}</span>;
+          return <span key={w} style={{ fontSize: 10, color: "var(--ink-faint)", whiteSpace: "nowrap", overflow: "visible", height: 14 }}>{m ? m.l : ""}</span>;
         })}
       </div>
       <div role="grid" aria-label={`Days watched, ${range}`} style={{
@@ -208,10 +210,10 @@ function ActivityCalendar({ stats }) {
         Less{HEAT.map((c, i) => <span key={i} style={{ width: 10, height: 10, borderRadius: 2, background: c, marginLeft: i ? 0 : 4 }} />)}<span style={{ marginLeft: 4 }}>More</span>
       </div>
       {stats.busiest && (
-        <div style={{ fontSize: 12.5, color: "var(--ink-dim)", marginTop: 8, borderTop: "1px solid var(--line-soft)", paddingTop: 8 }}>
+        <div style={{ fontSize: 12, color: "var(--ink-dim)", marginTop: 8, borderTop: "1px solid var(--line-soft)", paddingTop: 8 }}>
           Busiest day: <b style={{ color: "var(--ink)" }}>{fmtDay(stats.busiest.date, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</b>, {stats.busiest.n} watched
           {stats.bulk > 0 && (
-            <div style={{ fontSize: 12, color: "var(--ink-faint)", marginTop: 4, lineHeight: 1.4 }}>
+            <div style={{ fontSize: 11.5, color: "var(--ink-faint)", marginTop: 4, lineHeight: 1.4 }}>
               {stats.bulk.toLocaleString("en-GB")} marked in bulk (several a minute, as when a tracker marks a whole show watched) aren't counted here.
             </div>
           )}
@@ -249,7 +251,7 @@ function ColumnChart({ bars, colors, height = 120, picked, onPick, label }) {
       </div>
       <div aria-hidden style={{ display: "flex", gap: 2, marginTop: 5 }}>
         {bars.map((b) => (
-          <span key={b.label} style={{ flex: 1, minWidth: 0, fontSize: 10.5, color: "var(--ink-faint)", textAlign: "center", whiteSpace: "nowrap", overflow: "visible" }}>{b.tick || ""}</span>
+          <span key={b.label} style={{ flex: 1, minWidth: 0, fontSize: 10, color: "var(--ink-faint)", textAlign: "center", whiteSpace: "nowrap", overflow: "visible" }}>{b.tick || ""}</span>
         ))}
       </div>
     </div>
@@ -264,12 +266,12 @@ function ChartCard({ caption, readout, sub, action, children, legend }) {
       <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="label">{caption}</div>
-          <div style={{ fontSize: 15, fontWeight: 500, marginTop: 2 }}>{readout}</div>
-          {sub && <div style={{ fontSize: 12.5, color: "var(--ink-faint)", marginTop: 1 }}>{sub}</div>}
+          <div style={{ fontSize: 14, fontWeight: 500, marginTop: 2 }}>{readout}</div>
+          {sub && <div style={{ fontSize: 12, color: "var(--ink-faint)", marginTop: 1 }}>{sub}</div>}
         </div>
         {action}
       </div>
-      {legend && <div style={{ display: "flex", gap: 14, margin: "10px 0 0", fontSize: 12, color: "var(--ink-dim)" }}>{legend}</div>}
+      {legend && <div style={{ display: "flex", gap: 14, margin: "10px 0 0", fontSize: 11.5, color: "var(--ink-dim)" }}>{legend}</div>}
       <div style={{ marginTop: 14 }}>{children}</div>
     </Card>
   );
@@ -308,7 +310,11 @@ function WhenYouWatch({ stats }) {
    New episodes of the shows you're watching (TMDB's next episode) and
    release dates of titles you're watching or have on your Watchlist, on a
    month calendar. */
-function ComingUp({ items, onOpenItem }) {
+function ComingUp({ items, tmdbKey, onOpenItem }) {
+  // The season each show's next episode is in, for the ones after it: a
+  // season that lands all at once is one line, "S2 · E1–E8".
+  const airing = items.filter((i) => i.kind === "tv" && i.status === "watching" && !i.stopped && i.tmdbId && cachedDetails("tv", i.tmdbId)?.next?.date).slice(0, 40);
+  useUpcomingSeasons(airing, tmdbKey);
   const [month, setMonth] = useStateA(0); // months from this one
   const [pick, setPick] = useStateA(null);
   const today = dayStart(Date.now());
@@ -327,7 +333,12 @@ function ComingUp({ items, onOpenItem }) {
     if (i.status === "watched" || !i.tmdbId) continue;
     const d = cachedDetails(i.kind, i.tmdbId);
     if (!d) continue;
-    if (i.kind === "tv" && i.status === "watching" && d.next?.date) add(d.next.date, { item: i, kind: "tv", what: `S${d.next.s} · E${d.next.e}` });
+    if (i.kind === "tv" && i.status === "watching" && !i.stopped && d.next?.date) {
+      const later = (cachedSeason(i.tmdbId, d.next.s)?.eps || []).filter((x) => x.date && (x.n > d.next.e || (x.n === d.next.e && x.date >= d.next.date)));
+      const dates = new Map([[d.next.date, [d.next.e]]]);
+      for (const x of later) if (x.n !== d.next.e) dates.set(x.date, [...(dates.get(x.date) || []), x.n]);
+      for (const [date, ns] of dates) add(date, { item: i, kind: "tv", n: ns.length, what: `S${d.next.s} · E${ns[0]}${ns.length > 1 ? `–E${ns[ns.length - 1]}` : ""}` });
+    }
     else if (i.kind === "movie" && d.date) add(d.date, { item: i, kind: "movie", what: "Release" });
     else if (i.kind === "tv" && i.status === "watchlist" && d.date) add(d.date, { item: i, kind: "tv", what: "Premiere" });
   }
@@ -335,7 +346,7 @@ function ComingUp({ items, onOpenItem }) {
   const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
   const lead = weekdayIx(first);
   const inMonth = [...byDay.entries()].filter(([k]) => { const [y, m] = k.split("-").map(Number); return y === first.getFullYear() && m === first.getMonth() + 1; });
-  const count = inMonth.reduce((a, [, l]) => a + l.length, 0);
+  const count = inMonth.reduce((a, [, l]) => a + l.reduce((n, x) => n + (x.n || 1), 0), 0);
   // The tapped day, else the next day with something on.
   const nextKey = [...byDay.keys()].map((k) => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); }).sort((a, b) => a - b)[0];
   const shownKey = pick || (month === 0 && nextKey ? dayKeyOf(nextKey) : inMonth.length ? inMonth.map(([k]) => k).sort((a, b) => { const p = (k) => k.split("-").map(Number); const [, , da] = p(a), [, , db] = p(b); return da - db; })[0] : null);
@@ -348,15 +359,15 @@ function ComingUp({ items, onOpenItem }) {
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="label">Coming Up</div>
-          <div style={{ fontSize: 15, fontWeight: 500, marginTop: 2 }}>{first.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</div>
-          <div style={{ fontSize: 12.5, color: "var(--ink-faint)", marginTop: 1 }}>{count ? `${count} new episode${count === 1 ? "" : "s"} and releases` : "Nothing out yet"}</div>
+          <div style={{ fontSize: 14, fontWeight: 500, marginTop: 2 }}>{first.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</div>
+          <div style={{ fontSize: 12, color: "var(--ink-faint)", marginTop: 1 }}>{count ? `${count} new episode${count === 1 ? "" : "s"} and releases` : "Nothing out yet"}</div>
         </div>
         <button type="button" disabled={!month} onClick={() => { setMonth((m) => m - 1); setPick(null); }} aria-label="Previous month"
           style={{ ...iconBtn(34), opacity: month ? 1 : 0.35 }}><ChevronIcon dir="left" size={12} /></button>
         <button type="button" disabled={month >= 5} onClick={() => { setMonth((m) => m + 1); setPick(null); }} aria-label="Next month"
           style={{ ...iconBtn(34), opacity: month < 5 ? 1 : 0.35 }}><ChevronIcon dir="right" size={12} /></button>
       </div>
-      <div style={{ display: "flex", gap: 14, margin: "10px 0 0", fontSize: 12, color: "var(--ink-dim)" }}>
+      <div style={{ display: "flex", gap: 14, margin: "10px 0 0", fontSize: 11.5, color: "var(--ink-dim)" }}>
         <LegendKey color="var(--chart-tv)" label="Episodes" /><LegendKey color="var(--chart-movie)" label="Movies" />
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 4, marginTop: 10, textAlign: "center" }}>
@@ -378,7 +389,7 @@ function ComingUp({ items, onOpenItem }) {
                 display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, font: "inherit",
                 boxShadow: isToday ? "inset 0 0 0 1.5px var(--accent)" : "none",
               }}>
-              <span className="mono" style={{ fontSize: 13.5, fontWeight: list.length ? 700 : 400 }}>{i + 1}</span>
+              <span className="mono" style={{ fontSize: 13, fontWeight: list.length ? 700 : 400 }}>{i + 1}</span>
               <span style={{ display: "flex", gap: 2, height: 6 }}>
                 {list.slice(0, 3).map((x, j) => <span key={j} style={{ width: 6, height: 6, borderRadius: 999, background: x.kind === "movie" ? "var(--chart-movie)" : "var(--chart-tv)" }} />)}
               </span>
@@ -388,19 +399,113 @@ function ComingUp({ items, onOpenItem }) {
       </div>
       {shown.length > 0 && (
         <div style={{ marginTop: 10, borderTop: "1px solid var(--line-soft)", paddingTop: 8 }}>
-          <div style={{ fontSize: 12.5, color: "var(--ink-dim)", marginBottom: 4 }}>{shownKey === dayKeyOf(today) ? "Today" : fmtDay(shownDate, { weekday: "long", day: "numeric", month: "long" })}</div>
+          <div style={{ fontSize: 12, color: "var(--ink-dim)", marginBottom: 4 }}>{shownKey === dayKeyOf(today) ? "Today" : fmtDay(shownDate, { weekday: "long", day: "numeric", month: "long" })}</div>
           {shown.map((x) => (
             <button key={x.item.id} type="button" onClick={() => onOpenItem?.(x.item)} style={{
               display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "6px 0", border: "none", background: "none",
               color: "var(--ink)", font: "inherit", textAlign: "left", cursor: "pointer",
             }}>
               <span style={{ width: 8, height: 8, borderRadius: 999, flexShrink: 0, background: x.kind === "movie" ? "var(--chart-movie)" : "var(--chart-tv)" }} />
-              <span style={{ flex: 1, minWidth: 0, fontSize: 14.5, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{x.item.title}</span>
-              <span className="mono" style={{ fontSize: 12.5, color: "var(--ink-dim)", flexShrink: 0 }}>{x.what}</span>
+              <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{x.item.title}</span>
+              <span className="mono" style={{ fontSize: 12, color: "var(--ink-dim)", flexShrink: 0 }}>{x.what}</span>
             </button>
           ))}
         </div>
       )}
+    </Card>
+  );
+}
+
+/* Fetch those seasons, a few at a time, once a day at most. */
+function useUpcomingSeasons(shows, key) {
+  useDetailsVersion();
+  const want = key ? shows.map((i) => ({ id: i.tmdbId, s: cachedDetails("tv", i.tmdbId).next.s })).filter(({ id, s }) => seasonStale(cachedSeason(id, s))) : [];
+  const sig = want.map((x) => `${x.id}:${x.s}`).join();
+  useEffectA(() => {
+    if (!want.length || navigator.onLine === false) return;
+    let live = true;
+    const queue = [...want];
+    const worker = async () => { while (live && queue.length) { const x = queue.shift(); try { await loadSeasons(x.id, [x.s], key); } catch { return; } } };
+    worker(); worker(); worker();
+    return () => { live = false; };
+    // Only when what's wanted changes, not as each one lands.
+  }, [sig.length > 0, key]);
+}
+
+/* ============ Hall of fame ============
+   Your records: the most of one show in a day, the most rewatched, the
+   longest show you've got through; and, in a line, the
+   sort of viewer that makes you. */
+function hallOfFame(items, events, stats) {
+  const { timed } = splitBulk(events);
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const out = [];
+  const days = new Map(); // "day|item" → episodes
+  for (const ev of timed) if (ev.kind === "tv" && byId.has(ev.id)) {
+    const k = `${dayKeyOf(new Date(ev.at))}|${ev.id}`;
+    days.set(k, (days.get(k) || 0) + 1);
+  }
+  let binge = null;
+  for (const [k, n] of days) if (!binge || n > binge.n) binge = { k, n };
+  if (binge && binge.n >= 3) {
+    const [day, id] = binge.k.split("|");
+    const [y, m, d] = day.split("-").map(Number);
+    out.push({ k: "binge", label: "Biggest binge", item: byId.get(id), value: `${binge.n} episodes`, sub: fmtDay(new Date(y, m - 1, d), { day: "numeric", month: "short", year: "numeric" }) });
+  }
+  const most = items.map((i) => ({ i, n: i.kind === "movie" ? movieAgain(i) : i.rewatches || 0, eps: i.kind === "tv" ? epSum(i.epAgain) : 0 }))
+    .sort((a, b) => b.n - a.n || b.eps - a.eps)[0];
+  if (most && (most.n > 0 || most.eps > 0)) out.push({ k: "again", label: "Most rewatched", item: most.i, value: most.n ? `${most.n + 1} times` : `${most.eps} episodes`, sub: most.n ? (most.i.kind === "movie" ? "Movie" : "The whole show") : "seen again" });
+  const longest = items.filter((i) => i.kind === "tv" && i.status !== "watchlist").map((i) => ({ i, n: Math.min(episodesWatched(i, cachedDetails("tv", i.tmdbId)), airedEpisodes(cachedDetails("tv", i.tmdbId)) || Infinity) })).sort((a, b) => b.n - a.n)[0];
+  if (longest?.n >= 20) out.push({ k: "long", label: "Longest haul", item: longest.i, value: `${longest.n} episodes`, sub: fmtRuntime(longest.n * (cachedDetails("tv", longest.i.tmdbId)?.rt || EST_EPISODE_MIN)) });
+  return out;
+}
+/* The viewer you are, from when and how you watch. The first that fits. */
+function viewerType(stats, items) {
+  if (stats.total < 40) return null;
+  const share = (list) => list.reduce((a, h) => a + stats.hour[h], 0) / stats.total;
+  const days = [...stats.days.values()];
+  const big = days.filter((c) => c.tv >= 4).length / Math.max(1, days.length);
+  const tv = days.reduce((a, c) => a + c.tv, 0) / stats.total;
+  const weekend = (stats.weekday[4] + stats.weekday[5] + stats.weekday[6]) / stats.total;
+  const rewatched = items.filter((i) => i.rewatches || i.epAgain).length;
+  if (share([23, 0, 1, 2, 3, 4]) > 0.35) return ["The Night Shift", `${Math.round(share([23, 0, 1, 2, 3, 4]) * 100)}% of what you watch is after 11 pm`];
+  if (big > 0.25) return ["One More Episode", `${Math.round(big * 100)}% of your viewing days run to four episodes or more`];
+  if (share([5, 6, 7, 8, 9, 10]) > 0.3) return ["Early Screening", `${Math.round(share([5, 6, 7, 8, 9, 10]) * 100)}% of what you watch is before 11 am`];
+  if (tv < 0.4) return ["Film First", `${Math.round((1 - tv) * 100)}% of what you log is movies`];
+  if (weekend > 0.6) return ["Weekend Regular", `${Math.round(weekend * 100)}% of what you watch falls Friday to Sunday`];
+  if (rewatched >= 10) return ["Old Favourites", `You've gone back to ${rewatched} titles`];
+  return ["Steady Hand", "A little most days, at no hour in particular"];
+}
+function HallOfFame({ items, stats, events, onOpenItem }) {
+  useDetailsVersion();
+  const rows = useMemoA(() => hallOfFame(items, events, stats), [items, events, stats]);
+  const type = viewerType(stats, items);
+  if (!rows.length && !type) return null;
+  return (
+    <Card style={{ marginBottom: 10 }}>
+      <div className="label">Hall of Fame</div>
+      {type && (
+        <div style={{ margin: "4px 0 6px" }}>
+          <div style={{ fontSize: 17, fontWeight: 500, letterSpacing: "-0.02em" }}>{type[0]}</div>
+          <div style={{ fontSize: 12.5, color: "var(--ink-dim)", marginTop: 1 }}>{type[1]}</div>
+        </div>
+      )}
+      {rows.map((r, i) => (
+        <button key={r.k} type="button" className="tvt-wide-btn" onClick={() => onOpenItem?.(r.item)} style={{
+          width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "9px 0", minHeight: 56, margin: 0, background: "none", border: "none",
+          borderTop: i || type ? "1px solid var(--line-soft)" : "none", color: "inherit", font: "inherit", textAlign: "left", cursor: "pointer",
+        }}>
+          <Poster item={r.item} size={32} ratio={1.5} radius={6} />
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: "block", fontSize: 12, color: "var(--ink-dim)" }}>{r.label}</span>
+            <span style={{ display: "block", fontSize: 14, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.item.title}</span>
+          </span>
+          <span style={{ textAlign: "right", flexShrink: 0 }}>
+            <span className="mono" style={{ display: "block", fontSize: 13.5, fontWeight: 600 }}>{r.value}</span>
+            <span style={{ display: "block", fontSize: 12, color: "var(--ink-dim)" }}>{r.sub}</span>
+          </span>
+        </button>
+      ))}
     </Card>
   );
 }

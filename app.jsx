@@ -3,7 +3,7 @@
 const { useState, useEffect, useMemo, useRef } = React;
 
 const APP_NAME = "Nostalgiaa";
-const APP_VERSION = "2.0.0";
+const APP_VERSION = "2.1.0";
 // The maker's tag, in the footer of Profile and in Settings → About.
 const MAKER_TAG = "Workflow Coaching and Optimization";
 
@@ -93,7 +93,8 @@ function normaliseItem(x) {
     title,
     status: pick(x.status, STATUSES, "watchlist"),
     // TV progress: the last episode watched (episode 0 = season not started).
-    season: clampInt(x.season ?? 1, 1, 999),
+    // (Some shows number their seasons by year: S2021.)
+    season: clampInt(x.season ?? 1, 1, 9999),
     episode: clampInt(x.episode ?? 0, 0, 9999),
     rating: clampRating(x.rating),
     note: cleanText(x.note, 2000),
@@ -111,9 +112,11 @@ function normaliseItem(x) {
     // not started), apart from your progress, which a rewatch leaves alone.
     // null when not rewatching.
     rewatch: kind === "tv" && x.rewatch && typeof x.rewatch === "object"
-      ? { season: clampInt(x.rewatch.season ?? 1, 1, 999), episode: clampInt(x.rewatch.episode ?? 0, 0, 9999) } : null,
+      ? { season: clampInt(x.rewatch.season ?? 1, 1, 9999), episode: clampInt(x.rewatch.episode ?? 0, 0, 9999) } : null,
     // Rewatches finished (a show watched through again, a movie watched again).
     rewatches: clampInt(x.rewatches ?? 0, 0, 999),
+    // Its lists, and a show's stars and counts for each episode (episodes.jsx).
+    ...trackFields(x, kind),
     // A book's author, pages, Open Library link and cover (books.jsx).
     ...(kind === "book" ? bookFields(x) : {}),
   };
@@ -145,7 +148,8 @@ function stampWatch(before, after, { log = true } = {}) {
   // The episode or movie goes into the Activity history (watchlog.jsx).
   if (log) logWatchStep(before, after);
   const on = progressRank(after) > progressRank(before) || (after.status !== before.status && (after.status === "watching" || (after.status === "watched" && log)));
-  return on ? { ...after, lastWatched: nowIso() } : after;
+  // Watching it again takes a show you'd given up on back out of On Hold.
+  return on ? { ...after, lastWatched: nowIso(), stopped: undefined } : after;
 }
 
 function loadState() {
@@ -167,11 +171,12 @@ function loadState() {
     region: /^[A-Z]{2}$/.test(s.region || "") ? s.region : guessRegion(),
     avatar: cleanAvatar(s.avatar),
     username: cleanUsername(s.username),
+    spoilers: s.spoilers === "hide" ? "hide" : "show",
   };
 }
 /* Everything here can be fetched again: dropped to make room when the
    device's storage is full, so the list itself always saves. */
-const CACHE_KEYS = ["tvt:tmdb:v1", "tvt:lists:v1", "tvt:recs:v1", "tvt:tvmaze:v1", "tvt:wikidata:v1", "tvt:traktstats:v1", "tvt:anilist:v1"];
+const CACHE_KEYS = ["tvt:tmdb:v1", "tvt:lists:v1", "tvt:recs:v1", "tvt:seasons:v1", "tvt:tvmaze:v1", "tvt:wikidata:v1", "tvt:traktstats:v1", "tvt:anilist:v1"];
 let saveFailed = false;
 function saveState(state) {
   const data = JSON.stringify({ v: 1, ...state });
@@ -217,7 +222,10 @@ function App() {
   const [items, setItems] = useState(initial.items);
   const [theme, setTheme] = useState(initial.theme);
   const [tab, setTab] = useState(initial.tab);
-  const [list, setList] = useState(null); // a status whose list is open over the tab
+  const [list, setList] = useState(null); // a status, or { name } of one of your lists, open over the tab
+  const [spoilers, setSpoilers] = useState(initial.spoilers); // "hide" the names of episodes not seen
+  const [picking, setPicking] = useState(null); // the title whose lists are open
+  const [listEdit, setListEdit] = useState(null); // { name } of the list being edited, "" for a new one
   const [filter, setFilter] = useState(initial.filter);
   const [explore, setExplore] = useState(initial.explore);
   const [query, setQuery] = useState(""); // Explore's search
@@ -234,9 +242,10 @@ function App() {
   const [detail, setDetail] = useState(null); // the title open in the title sheet
   const [editing, setEditing] = useState(null); // the item open in the edit sheet
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [csvOpen, setCsvOpen] = useState(false);
+  const [csvOpen, setCsvOpen] = useState(false); // or "bingers"
   const [book, setBook] = useState(null); // the book open in the book sheet
   const [bookImportOpen, setBookImportOpen] = useState(false);
+  const [dateAsk, setDateAsk] = useState(null); // a season being given a date
   // The latest list, for timers (fold-away, Undo) and sync merges. Every
   // change goes through updateItems, which updates it at once rather than
   // on the next render, so a merge never works from a stale copy.
@@ -271,7 +280,7 @@ function App() {
   // Ask the browser not to clear the list to save space.
   useEffect(() => { navigator.storage?.persist?.().catch(() => {}); }, []);
 
-  useEffect(() => { saveState({ items, theme, tab, filter, explore, tmdbKey: keyText, region, avatar, username }); }, [items, theme, tab, filter, explore, keyText, region, avatar, username]);
+  useEffect(() => { saveState({ items, theme, tab, filter, explore, tmdbKey: keyText, region, avatar, username, spoilers }); }, [items, theme, tab, filter, explore, keyText, region, avatar, username, spoilers]);
 
   useEffect(() => {
     const mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
@@ -280,7 +289,7 @@ function App() {
       document.body.setAttribute("data-theme", resolved);
       // index.html sets it on <html> before first paint; keep them in step.
       document.documentElement.setAttribute("data-theme", resolved);
-      document.getElementById("theme-color-meta")?.setAttribute("content", resolved === "light" ? "#e9e7e0" : "#121214");
+      document.getElementById("theme-color-meta")?.setAttribute("content", resolved === "light" ? "#f7f6f4" : "#0b0b0d");
     };
     apply();
     if (theme === "auto" && mq) {
@@ -417,22 +426,27 @@ function App() {
     replace(touch({ ...before, rewatch: null }));
     showToast("Rewatch stopped", { action: { label: "Undo", onClick: () => replace(touch(before)) } });
   };
-  const advanceRewatch = (item) => {
+  // An episode's own count goes up with each rewatch of it (before its date
+  // is logged, which would count it too).
+  const againAt = (item, s, e, d) => withEpisodeAgain(item, s, e, episodeAgain(item, s, e) + 1, d);
+  const advanceRewatch = (before) => {
+    let item = before;
     const d = cachedDetails("tv", item.tmdbId);
     const at = { ...item, season: item.rewatch.season, episode: item.rewatch.episode };
     const n = nextEpisode(at, d);
     const end = rewatchEnd(item, d);
     const past = (e) => !e || !e.aired || (end && progressRank({ kind: "tv", ...e }) > progressRank({ kind: "tv", ...end }));
     if (past(n)) {
-      replace(touch({ ...item, rewatch: null, rewatches: item.rewatches + 1 }));
+      replace(touch({ ...item, rewatch: null, rewatches: fullRewatches(item, d) }));
       showToast(`Finished rewatching “${item.title}”`);
       return;
     }
+    item = againAt(item, n.season, n.episode, d);
     logWatches([{ key: watchKey(item, n.season, n.episode), at: nowIso() }], { live: true });
     const after = { ...item, rewatch: { season: n.season, episode: n.episode }, lastWatched: nowIso() };
     // That was the last one: the rewatch is done.
     if (past(nextEpisode({ ...after, season: n.season, episode: n.episode }, d))) {
-      replace(touch({ ...after, rewatch: null, rewatches: item.rewatches + 1 }));
+      replace(touch({ ...after, rewatch: null, rewatches: fullRewatches(after, d) }));
       showToast(`Finished rewatching “${item.title}”`);
       return;
     }
@@ -442,10 +456,142 @@ function App() {
     const before = findItem(id);
     if (!before) return;
     const at = nowIso();
+    const again = movieAgain(before) + 1;
     logWatches([{ key: watchKey(before), at }]);
-    replace(touch({ ...before, rewatches: before.rewatches + 1, lastWatched: at }));
+    replace(touch({ ...before, rewatches: again, lastWatched: at }));
     showToast(`Logged another watch of “${before.title}”`, { action: { label: "Undo", onClick: () => { unlogWatch(watchKey(before), at); replace(touch(before)); } } });
   };
+
+  /* How many times something was watched, set by hand: `again` viewings
+     beyond the first, of an episode ({ s, e }), or of a movie or a whole show.
+     Fewer than the history has dates for takes the latest dates off. */
+  const setAgain = (id, ep, again) => {
+    const before = findItem(id);
+    if (!before) return;
+    const d = cachedDetails(before.kind, before.tmdbId);
+    let undoLog = null;
+    if (ep || before.kind === "movie") {
+      const key = watchKey(before, ep?.s, ep?.e);
+      const mins = watchTimes(key);
+      if (mins.length > again + 1) undoLog = setWatchTimes([[key, mins.slice(0, again + 1)]]);
+    }
+    const after = ep ? withEpisodeAgain(before, ep.s, ep.e, again, d) : before.kind === "tv" ? withShowAgain(before, again, d) : { ...before, rewatches: again };
+    replace(touch(normaliseItem(after)));
+    if (undoLog) showToast("Took off the latest date", { action: { label: "Undo", onClick: () => { setWatchTimes(undoLog); replace(touch(before)); } } });
+  };
+  // One episode seen again, today.
+  const episodeAgainToday = (id, { s, e }) => {
+    const before = findItem(id);
+    if (!before) return;
+    const at = nowIso(), key = watchKey(before, s, e);
+    const after = againAt(before, s, e, cachedDetails("tv", before.tmdbId));
+    logWatches([{ key, at }]);
+    replace(touch(normaliseItem({ ...after, lastWatched: at })));
+    showToast(`Logged S${s} · E${e} again`, { action: { label: "Undo", onClick: () => { unlogWatch(key, at); replace(touch(before)); } } });
+  };
+  // A rewatch that starts partway: this episode is next in Up Next.
+  const rewatchFrom = (id, { s, e }) => {
+    const before = findItem(id);
+    if (!before) return;
+    replace(touch({ ...before, rewatch: { season: s, episode: e - 1 }, lastWatched: nowIso() }));
+    showToast(`Rewatching “${before.title}” from S${s} · E${e}`, { action: { label: "Undo", onClick: () => replace(touch(before)) } });
+  };
+  const rateEpisode = (id, s, e, stars) => {
+    const item = findItem(id);
+    if (item) replace(touch(normaliseItem({ ...item, epStars: epSet(item.epStars, s, e, stars * 2) })));
+  };
+  // Your place in a show, set from its episode list.
+  const seenUpTo = (id, s, e) => {
+    const before = findItem(id);
+    if (!before) return;
+    const after = normaliseItem(touch(stampWatch(before, { ...before, season: s, episode: e, status: before.status === "watchlist" ? "watching" : before.status })));
+    replace(after);
+    const d = cachedDetails("tv", before.tmdbId);
+    const skipped = episodesWatched(after, d) - episodesWatched(before, d);
+    if (skipped > 1) showToast(`Watched up to S${s} · E${e}`, { action: { label: "Undo", onClick: () => replace(touch(before)) } });
+    else if (isFinished(d) && !nextEpisode(after, d) && after.status === "watching") showToast(`That was the last episode of “${after.title}”`, { action: { label: "Mark Watched", onClick: () => moveTo(id, "watched") } });
+  };
+  const notSeen = (id, s, e) => {
+    const before = findItem(id);
+    if (!before) return;
+    // Back to the episode before it; the first of a season is its episode 0.
+    replace(normaliseItem(touch({ ...before, season: s, episode: e - 1, status: before.status === "watched" ? "watching" : before.status })));
+    showToast(`Back to before S${s} · E${e}`, { action: { label: "Undo", onClick: () => replace(touch(before)) } });
+  };
+  // The "…" on a season: `eps` its episodes, `seen` how many you've watched.
+  const seasonMenu = (id, s, eps, seen) => {
+    const item = findItem(id);
+    if (!item) return;
+    const d = cachedDetails("tv", item.tmdbId);
+    const mine = eps.slice(0, seen);
+    const out = d?.last && s === d.last[0] ? Math.min(d.last[1], eps.length) : d?.last && s > d.last[0] ? 0 : eps.length;
+    const undoable = (before, log, message) => showToast(message, { action: { label: "Undo", onClick: () => { if (log) setWatchTimes(log); replace(touch(before)); } } });
+    const setDates = (how) => {
+      const before = findItem(id);
+      // The counts first, so losing a date never loses a viewing.
+      let after = before;
+      for (const x of mine) { const n = episodeAgain(before, s, x.n); if (n > epGet(after.epAgain, s, x.n)) after = { ...after, epAgain: epSet(after.epAgain, s, x.n, n) }; }
+      const log = setWatchTimes(seasonDates(before, s, mine, how, d?.rt));
+      replace(touch(normaliseItem(after)));
+      undoable(before, log, how === "clear" ? `Cleared Season ${s}'s dates` : `Set the dates for Season ${s}`);
+    };
+    showMenu({
+      title: `Season ${s}`,
+      sub: item.title,
+      actions: [
+        seen < out && { label: "Mark Season Watched", sub: `Up to episode ${out}`, icon: <CheckCircleIcon size={18} />, run: () => seenUpTo(id, s, out) },
+        seen > 0 && { label: "Watched It All Again", sub: `Adds one to ${plural(seen, "episode")}`, icon: <RepeatIcon size={18} />, run: () => {
+          const before = findItem(id);
+          let after = before;
+          for (const x of mine) after = withEpisodeAgain(after, s, x.n, episodeAgain(before, s, x.n) + 1, d);
+          replace(touch(normaliseItem(after)));
+          undoable(before, null, `Season ${s} counted once more`);
+        } },
+        seen > 0 && { label: "Rewatch This Season", sub: "Tick it through again in Up Next", icon: <PlayIcon size={18} />, run: () => rewatchFrom(id, { s, e: 1 }) },
+        seen > 0 && eps.some((x) => x.date) && { label: "Watched the Days They Aired", sub: "Dates each episode in your Activity", icon: <CalendarIcon size={18} />, run: () => setDates("aired") },
+        seen > 0 && { label: "Watched on a Day I Choose…", icon: <CalendarIcon size={18} />, run: () => setDateAsk({ title: `Season ${s}`, sub: item.title, onPick: setDates }) },
+        seen > 0 && { label: "Clear the Dates", sub: "They stay watched, without a day", icon: <XIcon size={14} />, run: () => setDates("clear") },
+      ],
+    });
+  };
+  // Given up on a show: On Hold, whatever airs, until you tick an episode.
+  const stopWatching = (id, on) => {
+    const before = findItem(id);
+    if (!before) return;
+    replace(touch(normaliseItem({ ...before, stopped: on, rewatch: on ? null : before.rewatch })));
+    showToast(on ? `Stopped “${before.title}”: it stays in On Hold` : `Watching “${before.title}” again`, { action: { label: "Undo", onClick: () => replace(touch(before)) } });
+  };
+
+  /* ============ Lists of your own (lists.jsx) ============ */
+  const setTitleLists = (id, lists) => {
+    const item = findItem(id);
+    if (item) replace(touch(normaliseItem({ ...item, lists })));
+  };
+  // A new list, or one renamed or with other titles in it, with Undo.
+  const saveList = (was, name, ids) => {
+    const want = new Set(ids);
+    const before = new Map();
+    updateItems((prev) => prev.map((i) => {
+      if (isBook(i)) return i;
+      const had = was && inList(i, was);
+      if (!had && !want.has(i.id)) return i;
+      if (had && want.has(i.id) && was === name) return i;
+      before.set(i.id, i);
+      let next = was ? withoutList(i, was) : i;
+      if (want.has(i.id)) next = withList(next, name);
+      return normaliseItem(touch(next)) || i;
+    }));
+    if (list?.name && list.name === was) setList(want.size ? { name } : null);
+    if (before.size) showToast(want.size ? (was ? `Saved “${name}”` : `Made “${name}”`) : `Deleted “${was}”. Its titles stay in your library`, { action: { label: "Undo", onClick: () => { restore(before); } } });
+  };
+  const listMenu = (name) => showMenu({
+    title: name,
+    sub: plural(itemsRef.current.filter((i) => inList(i, name)).length, "title"),
+    actions: [
+      { label: "Edit List…", sub: "Its name and the titles in it", icon: <PencilIcon size={18} />, run: () => setListEdit({ name }) },
+      { label: "Delete List", sub: "Its titles stay in your library", danger: true, icon: <TrashIcon size={18} />, run: () => saveList(name, name, []) },
+    ],
+  });
 
   const saveItem = (draft) => {
     const before = findItem(draft.id);
@@ -529,7 +675,9 @@ function App() {
       before.set(i.id, i);
       if (ended) finished++;
       const p = ahead ? {} : { season: at.season, episode: at.episode };
-      return normaliseItem(touch({ ...i, ...p, status: ended || i.status === "watched" ? "watched" : "watching", lastWatched: now })) || i;
+      // Catching up a whole section isn't watching it all today: only one
+      // show on its own goes to the top of Watching.
+      return normaliseItem(touch({ ...i, ...p, status: ended || i.status === "watched" ? "watched" : "watching", lastWatched: linked.length === 1 ? now : i.lastWatched, stopped: undefined })) || i;
     }));
     const n = before.size;
     if (!n) {
@@ -562,13 +710,17 @@ function App() {
           label: "Rewatch from the Start", sub: "Tick it through again in Up Next; your progress stays", icon: <PlayIcon size={18} />, run: () => startRewatch(item.id),
         },
         !tv && item.status === "watched" && {
-          label: "Watched It Again", sub: item.rewatches ? `Watched ${item.rewatches + 1} times so far` : "Log another viewing, today", icon: <ForwardIcon size={18} />, run: () => watchedAgain(item.id),
+          label: "Watched It Again", sub: movieAgain(item) ? `Watched ${movieAgain(item) + 1} times so far` : "Log another viewing, today", icon: <ForwardIcon size={18} />, run: () => watchedAgain(item.id),
         },
+        { label: "Add to a List…", sub: (item.lists || []).join(", ") || null, icon: <BookmarkIcon size={18} />, run: () => setPicking(item.id) },
         tv && n?.aired && item.status !== "watched" && !item.rewatch && { label: `Mark S${n.season} · E${n.episode} watched`, icon: <CheckIcon size={18} />, run: () => advance(item.id) },
         tv && item.tmdbId && behind && { label: "I'm Caught Up", sub: latest ? `Jump to S${latest.season} · E${latest.episode}, the latest out` : "Jump to the latest episode out", icon: <ForwardIcon size={18} />, run: () => catchUp([item.id]) },
         // The title sheet's episode picker is under Your Progress, which only
         // a show on the go has; for the others, the edit sheet has it.
         tv && { label: "Choose Episode…", sub: "Pick the season and episode you're on", icon: <TvIcon size={18} />, run: () => (item.status === "watching" ? openItem(item) : setEditing(item)) },
+        tv && item.status === "watching" && (item.stopped
+          ? { label: "Carry On Watching", sub: "New episodes bring it back to Up Next", icon: <PlayIcon size={18} />, run: () => stopWatching(item.id, false) }
+          : { label: "Stop Watching", sub: "Keep it in On Hold, even when new episodes air", icon: <XIcon size={14} />, run: () => stopWatching(item.id, true) }),
         item.status !== "watched" && { label: tv ? "Finished It" : "Mark as Watched", sub: "Move to Watched", icon: <CheckCircleIcon size={18} />, run: () => moveTo(item.id, "watched") },
         item.status !== "watching" && { label: "Move to Watching", icon: <PlayIcon size={18} />, run: () => moveTo(item.id, "watching") },
         item.status !== "watchlist" && { label: "Move to Watchlist", sub: "For later", icon: <BookmarkIcon size={18} />, run: () => moveTo(item.id, "watchlist") },
@@ -605,6 +757,35 @@ function App() {
     showToast(message, { action: { label: "Undo", onClick: () => updateItems(() => prev.map(touch), { whole: true }) } });
   };
 
+  // One part of the library cleared (Settings → Start Again), with Undo.
+  const resetPart = (part) => {
+    const kind = { shows: "tv", movies: "movie", books: "book" }[part];
+    const clear = {
+      ratings: (i) => ({ ...i, rating: 0, epStars: undefined }),
+      rewatches: (i) => ({ ...i, rewatches: 0, rewatch: null, epAgain: undefined }),
+      lists: (i) => ({ ...i, lists: undefined }),
+    }[part];
+    // Counts come from the dates too, so clearing them leaves one date each.
+    const log = part === "history" ? setWatchTimes(Object.keys(watchLogData()).map((k) => [k, []]))
+      : part === "rewatches" ? setWatchTimes(Object.entries(watchLogData()).filter(([, m]) => m.length > 1).map(([k, m]) => [k, m.slice(0, 1)])) : null;
+    const before = new Map();
+    const gone = [];
+    if (kind) updateItems((prev) => prev.filter((i) => i.kind !== kind || !gone.push(i)));
+    else if (clear) updateItems((prev) => prev.map((i) => {
+      const next = normaliseItem(clear(i));
+      if (!next || JSON.stringify(next) === JSON.stringify(i)) return i;
+      before.set(i.id, i);
+      return touch(next);
+    }));
+    const n = gone.length || before.size || log?.length || 0;
+    if (!n) { showToast("Nothing there to clear"); return; }
+    showToast(kind ? `Removed ${n} ${kind === "tv" ? "show" : kind}${n === 1 ? "" : "s"}` : "Cleared", { action: { label: "Undo", onClick: () => {
+      if (log) setWatchTimes(log);
+      if (gone.length) updateItems((prev) => [...gone.map(touch), ...prev]);
+      if (before.size) restore(before);
+    } } });
+  };
+
   // CSV and Trakt imports: merged in with Undo, then titles without TMDB details are
   // matched there in the background. A match for a title already in the
   // library under another name is left out rather than make a duplicate.
@@ -622,7 +803,10 @@ function App() {
     else if (logged) showToast(`Added ${logged.toLocaleString("en-GB")} watch${logged === 1 ? "" : "es"} to Activity`);
     const started = Date.now();
     const later = (fn) => setTimeout(fn, Math.max(0, 6500 - (Date.now() - started)));
-    const thenCatchUp = () => { if (tmdbKey && plan.caughtUp.length) later(() => catchUp(plan.caughtUp, { quiet: true })); };
+    const thenCatchUp = () => {
+      settleShows(plan);
+      if (tmdbKey && plan.caughtUp.length) later(() => catchUp(plan.caughtUp, { quiet: true }));
+    };
     if (!tmdbKey || !plan.toLink.length) { thenCatchUp(); return; }
     linkWithTmdb(plan.toLink, tmdbKey, (batch) => updateItems((prev) => {
       const have = new Set(prev.filter((i) => i.tmdbId).map((i) => `${i.kind}:${i.tmdbId}`));
@@ -635,8 +819,27 @@ function App() {
     })).then((n) => {
       // After the Undo toast has had its time.
       later(() => showToast(`Matched ${n} of ${plural(plan.toLink.length, "title")} on TMDB`));
-      if (plan.caughtUp.length) setTimeout(thenCatchUp, 2400);
+      setTimeout(thenCatchUp, plan.caughtUp.length ? 2400 : 0);
     });
+  };
+  // After an import: shows whose episode numbers TMDB splits differently are
+  // put in the right place, now it's known (placeOnTmdb), and, if asked, ones
+  // that have ended and you've seen all of move to Watched.
+  const settleShows = async (plan) => {
+    if (!tmdbKey || (!plan.places?.size && !plan.finish)) return;
+    const ids = [...new Set([...(plan.places?.keys() || []), ...(plan.finish ? plan.shows : [])])];
+    const details = await fetchDetailsFor(ids.map(findItem).filter(Boolean), tmdbKey);
+    const before = new Map();
+    updateItems((prev) => prev.map((i) => {
+      const d = details.get(i.id);
+      if (!d || i.kind !== "tv" || !ids.includes(i.id)) return i;
+      const x = plan.places?.get(i.id);
+      let next = x && offMap(i, d) ? { ...i, ...placeOnTmdb(x, d) } : i;
+      const done = plan.finish && next.status === "watching" && !next.rewatch && !next.stopped && isFinished(d) && progressRank(next) > 10000 && !nextEpisode(next, d);
+      if (done) { before.set(i.id, i); next = { ...next, status: "watched" }; }
+      return next === i ? i : normaliseItem(touch(next)) || i;
+    }));
+    if (plan.finish) showToast(before.size ? `Moved ${plural(before.size, "finished show")} to Watched` : "No finished shows to move", before.size ? { action: { label: "Undo", onClick: () => restore(before) } } : undefined);
   };
 
   // Pull to refresh: sync with your account, and fetch afresh from TMDB
@@ -660,8 +863,8 @@ function App() {
   let screen;
   if (list) {
     screen = (
-      <ListView key={`list-${list}`} status={list} items={media} filter={filter} setFilter={setFilter}
-        onOpen={openItem} onQuick={applyQuick} onMore={itemMenu} onAdd={() => setEditing(blankItem(list))}
+      <ListView key={list.name ? `own-${list.name}` : `list-${list}`} status={list.name ? null : list} name={list.name} items={media} filter={filter} setFilter={setFilter}
+        onOpen={openItem} onQuick={applyQuick} onMore={itemMenu} onAdd={() => setEditing(blankItem(list))} onMenu={list.name ? () => listMenu(list.name) : null}
         back={{ label: TABS.find((t) => t.v === tab)?.l, onClick: () => setList(null) }} />
     );
   } else if (tab === "explore") {
@@ -676,12 +879,12 @@ function App() {
     );
   } else if (tab === "profile") {
     screen = (
-      <ProfileView key="profile" items={media} tmdbKey={tmdbKey} session={session} sync={sync} avatar={avatar} setAvatar={setAvatar}
-        username={username} onEditProfile={() => setProfileOpen(true)} onOpenList={setList} onSettings={openSettings} onImportCsv={() => setCsvOpen(true)} onOpenItem={openItem} />
+      <ProfileView key="profile" items={media} books={books} tmdbKey={tmdbKey} session={session} sync={sync} avatar={avatar} setAvatar={setAvatar}
+        username={username} onEditProfile={() => setProfileOpen(true)} onOpenList={setList} onSettings={openSettings} onImportCsv={() => setCsvOpen(true)} onImportBingers={() => setCsvOpen("bingers")} onNewList={() => setListEdit({ name: "" })} onOpenItem={openItem} onOpenBook={openBook} />
     );
   } else {
     screen = (
-      <WatchingView key="watching" items={media} tmdbKey={tmdbKey} onOpenItem={openItem} onOpenTile={openTile}
+      <WatchingView key="watching" items={media} settled={!detail} tmdbKey={tmdbKey} onOpenItem={openItem} onOpenTile={openTile}
         onAdvance={advance} onSeeAll={setList} onExplore={() => go("explore")} onMore={itemMenu} onBulk={bulkMenu} onSettings={openSettings} />
     );
   }
@@ -702,6 +905,18 @@ function App() {
           items={media}
           tmdbKey={tmdbKey}
           region={region}
+          hideSpoilers={spoilers === "hide"}
+          onTimes={setAgain}
+          onWatchedAgain={watchedAgain}
+          onEpisodeAgain={episodeAgainToday}
+          onRewatch={startRewatch}
+          onRewatchFrom={rewatchFrom}
+          onStopRewatch={stopRewatch}
+          onSeen={seenUpTo}
+          onNotSeen={notSeen}
+          onStars={rateEpisode}
+          onSeason={seasonMenu}
+          onLists={setPicking}
           onStatus={(t, status) => {
             const item = findInLibrary(itemsRef.current.filter((i) => !isBook(i)), t);
             if (item) moveTo(item.id, status);
@@ -746,6 +961,10 @@ function App() {
           // versions elsewhere: the backup is what you asked for.
           onImport={(list) => replaceAll(list.map(touch), `Imported ${plural(list.length, "title")}`)}
           onImportCsv={() => setCsvOpen(true)}
+          onImportBingers={() => setCsvOpen("bingers")}
+          spoilers={spoilers}
+          setSpoilers={setSpoilers}
+          onReset={resetPart}
           onImportPlan={importPlan}
           onErase={() => replaceAll([], "Everything erased")}
           onClose={() => setSettingsOpen(false)}
@@ -755,7 +974,10 @@ function App() {
         <BookSheet target={book} books={books} onAdd={addBook} onStatus={moveTo} onPatch={patchItem} onDelete={deleteItem} onClose={() => setBook(null)} />
       )}
       {bookImportOpen && <BookImportSheet books={books} onImport={importBooks} onClose={() => setBookImportOpen(false)} />}
-      {csvOpen && <CsvImportSheet items={media} tmdbKey={tmdbKey} onImport={importPlan} onClose={() => setCsvOpen(false)} />}
+      {picking && findItem(picking) && <TitleLists item={items.find((i) => i.id === picking) || findItem(picking)} items={media} onSet={setTitleLists} onClose={() => setPicking(null)} />}
+      {listEdit && <ListEditor name={listEdit.name} items={media} onSave={(name, ids) => saveList(listEdit.name, name, ids)} onClose={() => setListEdit(null)} />}
+      {dateAsk && <DateSheet title={dateAsk.title} sub={dateAsk.sub} onPick={dateAsk.onPick} onClose={() => setDateAsk(null)} />}
+      {csvOpen && <CsvImportSheet items={media} tmdbKey={tmdbKey} bingers={csvOpen === "bingers"} onImport={importPlan} onClose={() => setCsvOpen(false)} />}
       {profileOpen && (
         <ProfileSheet username={username} setUsername={setUsername} avatar={avatar} setAvatar={setAvatar}
           email={session?.user?.email} signedIn={!!session} onClose={() => setProfileOpen(false)} />
@@ -783,9 +1005,9 @@ function Header({ onSettings }) {
   return (
     <header className={"tvt-header" + (scrolled ? " is-scrolled" : "")}>
       <div className="tvt-header-inner">
-        <img src="icon.svg" alt="" width="36" height="36" style={{ display: "block", borderRadius: 11, flexShrink: 0 }} />
+        <img src="icon.svg" alt="" width="26" height="26" style={{ display: "block", borderRadius: 7, flexShrink: 0 }} />
         <h1 className="tvt-wordmark">{APP_NAME}</h1>
-        <button type="button" onClick={onSettings} aria-label="Settings" title="Settings" style={{ ...iconBtn(), background: "var(--bg-1)" }}><GearIcon size={20} /></button>
+        <button type="button" onClick={onSettings} aria-label="Settings" title="Settings" style={{ ...iconBtn(40), background: "none", marginRight: -8, color: "var(--ink-dim)" }}><GearIcon size={20} /></button>
       </div>
     </header>
   );
@@ -795,60 +1017,84 @@ function Header({ onSettings }) {
    One status's titles (Profile → Library, or See All), pushed over the
    tab with a back button: filter by kind, search, and a dropdown to sort. */
 const SORTS = [
-  { v: "recent", l: "Recently Changed", short: "Recent" },
+  { v: "watched", l: "Last Watched", short: "Watched" },
+  { v: "recent", l: "Recently Changed", short: "Changed" },
+  { v: "added", l: "Date Added", short: "Added" },
   { v: "title", l: "Title A–Z", short: "A–Z" },
   { v: "rating", l: "Your Rating", short: "Rating" },
+  { v: "tmdb", l: "TMDB Rating", short: "TMDB" },
+  { v: "again", l: "Most Rewatched", short: "Rewatched" },
   { v: "year", l: "Year, Newest First", short: "Year" },
 ];
 const foldText = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-function ListView({ status, items, filter, setFilter, onOpen, onQuick, onMore, onAdd, back }) {
-  const meta = STATUSES.find((s) => s.v === status);
-  const inStatus = items.filter((i) => i.status === status);
+function ListView({ status, name, items, filter, setFilter, onOpen, onQuick, onMore, onAdd, onMenu, back }) {
+  const meta = name ? { v: name, l: name, icon: BookmarkIcon, empty: "" } : STATUSES.find((s) => s.v === status);
+  const inStatus = items.filter((i) => (name ? inList(i, name) : i.status === status));
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState("recent");
-  // Most recently touched first, but the order is fixed while you're on
-  // the screen, so a row you tap +1 on doesn't jump to the top under your
-  // finger. Titles added meanwhile go on top.
+  // Its sort, filter and layout, as you left them.
+  const [view, setView] = useListView(name ? `own:${name.toLowerCase()}` : status, { sort: status === "watching" || status === "watched" ? "watched" : name ? "title" : "recent", only: "", grid: !!name });
+  const { sort, only, grid } = view;
+  useDetailsVersion(); // progress and genres fill in as details arrive
+  // The order is fixed while you're on the screen, so a row you tap +1 on
+  // doesn't jump to the top under your finger. Titles added meanwhile go on top.
   const orderRef = useRef(null);
   const recent = (list) => [...list].sort((a, b) => b.updated.localeCompare(a.updated)).map((i) => i.id);
   // A sync or an import that lands a batch while you're here (the first
   // sign-in on a device, say) sets the order afresh rather than leave the
   // new ones in no order at the top.
-  if (!orderRef.current || inStatus.filter((i) => !orderRef.current.includes(i.id)).length > 3) orderRef.current = recent(inStatus);
-  const rank = (id) => orderRef.current.indexOf(id);
+  if (!orderRef.current || inStatus.filter((i) => !orderRef.current.ids.has(i.id)).length > 3) {
+    orderRef.current = { ids: new Map(recent(inStatus).map((id, n) => [id, n])), watched: new Map(byWatched(inStatus).map((i, n) => [i.id, n])) };
+  }
+  const rank = (id) => orderRef.current.ids.get(id) ?? -1;
+  const rankWatched = (id) => orderRef.current.watched.get(id) ?? -1;
+  const dOf = (i) => cachedDetails(i.kind, i.tmdbId);
+  const again = (i) => (i.kind === "movie" ? movieAgain(i) : (i.rewatches || 0) * 1000 + epSum(i.epAgain));
   const by = {
+    watched: (a, b) => rankWatched(a.id) - rankWatched(b.id),
     recent: (a, b) => rank(a.id) - rank(b.id),
+    added: (a, b) => b.added.localeCompare(a.added),
     title: (a, b) => a.title.localeCompare(b.title, "en-GB", { sensitivity: "base" }),
     rating: (a, b) => b.rating - a.rating || rank(a.id) - rank(b.id),
+    tmdb: (a, b) => (dOf(b)?.vote || 0) - (dOf(a)?.vote || 0) || rank(a.id) - rank(b.id),
+    again: (a, b) => again(b) - again(a) || rank(a.id) - rank(b.id),
     year: (a, b) => (b.year || "0").localeCompare(a.year || "0") || rank(a.id) - rank(b.id),
-  }[sort];
+  }[sort] || (() => 0);
   const q = foldText(query.trim());
   const ofKind = inStatus.filter((i) => filter === "all" || i.kind === filter);
-  const shown = ofKind.filter((i) => !q || foldText(i.title).includes(q)).sort(by);
+  const genres = [...new Set(ofKind.flatMap((i) => dOf(i)?.genres || []))].sort();
+  const onlyOpts = [{ v: "", l: "Everything", short: "Filter" }, { v: "rated", l: "Rated" }, { v: "unrated", l: "Not Rated" }, { v: "again", l: "Rewatched" }, ...genres.map((g) => ({ v: `g:${g}`, l: g }))];
+  // A genre none of these has any more counts as no filter.
+  const cut = onlyOpts.some((o) => o.v === only) ? only : "";
+  const passes = (i) => !cut || (cut === "rated" ? i.rating > 0 : cut === "unrated" ? !i.rating : cut === "again" ? again(i) > 0 : (dOf(i)?.genres || []).includes(cut.slice(2)));
+  const shown = ofKind.filter((i) => passes(i) && (!q || foldText(i.title).includes(q))).sort(by);
 
   // A one-tap move to another tab folds the row shut first.
   const [isLeaving, foldAway] = useFoldAway(onQuick);
-  const quick = (item, qa) => (qa.patch.status && qa.patch.status !== item.status ? foldAway(item.id) : onQuick(item.id));
+  const quick = (item, qa) => (!name && qa.patch.status && qa.patch.status !== item.status ? foldAway(item.id) : onQuick(item.id));
 
   return (
     <main className="tvt-view tvt-push tvt-page" style={{ padding: "8px var(--pad-r) calc(120px + var(--safe-bottom)) var(--pad-l)" }}>
-      <ScreenTitle title={meta.l} detail={plural(shown.length, "title")} back={back} />
+      <ScreenTitle title={meta.l} detail={onMenu ? null : plural(shown.length, "title")} back={back} action={onMenu ? { icon: <MoreIcon size={18} />, label: `${name} options`, onClick: onMenu } : null} />
       {inStatus.length > 6 && <SearchField value={query} onChange={setQuery} placeholder={`Search ${meta.l}`} />}
-      <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <SegToggle full options={FILTERS} value={filter} onChange={setFilter} label="Filter" />
-        </div>
-        <SortPicker value={sort} onChange={setSort} />
+      <SegToggle full options={FILTERS} value={filter} onChange={setFilter} label="Filter" />
+      <div style={{ display: "flex", gap: 8, margin: "10px 0 14px" }}>
+        <PillPicker label="Sort by" value={sort} options={SORTS} onChange={(v) => setView({ sort: v })} />
+        <PillPicker label="Show only" value={cut} options={onlyOpts} on={!!cut} onChange={(v) => setView({ only: v })} />
+        <span style={{ flex: 1 }} />
+        <button type="button" onClick={() => setView({ grid: !grid })} aria-label={grid ? "Show as rows" : "Show as posters"} title={grid ? "Rows" : "Posters"} style={{ ...iconBtn(36), background: "none", boxShadow: "inset 0 0 0 1px var(--line)" }}>{grid ? <RowsIcon size={19} /> : <GridIcon size={19} />}</button>
       </div>
       {shown.length ? (
         // The rows rise in one by one, so the list itself doesn't; keyed
         // by filter and sort, so they cascade in again when either changes.
-        <div key={filter + sort} style={{ animation: "none" }}>
-          <LongList items={shown} leaving={isLeaving} step={30} render={(item) => <ItemRow item={item} onOpen={onOpen} onQuick={quick} onMore={onMore} />} />
+        <div key={filter + sort + cut + grid} style={{ animation: "none" }}>
+          {grid ? <PosterGrid items={shown} onOpen={onOpen} />
+            : <LongList items={shown} leaving={isLeaving} step={30} render={(item) => <ItemRow item={item} onOpen={onOpen} onQuick={quick} onMore={onMore} />} />}
         </div>
-      ) : q && ofKind.length ? (
-        <div style={{ fontSize: 13.5, color: "var(--ink-dim)", padding: "6px 4px 20px" }}>Nothing in {meta.l} matches “{query.trim()}”.</div>
+      ) : (q || cut) && ofKind.length ? (
+        <div style={{ fontSize: 13, color: "var(--ink-dim)", padding: "6px 4px 20px" }}>Nothing in {meta.l} matches{q ? ` “${query.trim()}”` : " that filter"}.</div>
+      ) : name ? (
+        <div style={{ fontSize: 13, color: "var(--ink-dim)", padding: "6px 4px 20px" }}>No {filter === "tv" ? "shows" : "movies"} in {name}.</div>
       ) : (
         <EmptyState meta={meta} filter={filter} onAdd={onAdd} />
       )}
@@ -856,21 +1102,50 @@ function ListView({ status, items, filter, setFilter, onOpen, onQuick, onMore, o
   );
 }
 
-/* A small pill with the sort order and a chevron; the real <select> lies
-   invisibly on top, so a tap opens the iPhone's picker. */
-function SortPicker({ value, onChange }) {
-  const cur = SORTS.find((o) => o.v === value) || SORTS[0];
+/* Titles as posters, three across on a phone, each with how far along it is. */
+function PosterGrid({ items, onOpen }) {
+  const [n, setN] = useState(60);
+  const ref = useRef(null);
+  const [w, setW] = useState(112);
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const across = Math.max(3, Math.floor((el.clientWidth + 12) / 142));
+      setW(Math.floor((el.clientWidth - (across - 1) * 12) / across));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <>
+      <div ref={ref} style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: "18px 12px" }}>
+        {items.slice(0, n).map((i) => <PosterCard key={i.id} tile={i} width={w} onOpen={onOpen} progress={progressOf(i)} sub={i.rating ? starText(i.rating) : progressLabel(i) || i.year || " "} />)}
+      </div>
+      {items.length > n && <button type="button" onClick={() => setN((x) => x + 90)} style={{ ...ghostBtn(), width: "100%", marginTop: 18, background: "var(--bg-1)" }}>Show More · {items.length - n} left</button>}
+    </>
+  );
+}
+
+/* A small pill with the choice and a chevron; the real <select> lies
+   invisibly on top, so a tap opens the iPhone's picker. `on`: filled in, for
+   a filter that's hiding something. */
+function PillPicker({ label, value, options, onChange, on }) {
+  const cur = options.find((o) => o.v === value) || options[0];
   return (
     <div className="tvt-picker" style={{
-      position: "relative", flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 5, padding: "0 14px 0 16px",
-      borderRadius: 999, background: "var(--bg-1)", color: "var(--ink)", fontSize: 14, fontWeight: 500,
+      position: "relative", minWidth: 0, display: "inline-flex", alignItems: "center", gap: 5, minHeight: 36, padding: "0 12px 0 14px",
+      borderRadius: 999, boxShadow: on ? "none" : "inset 0 0 0 1px var(--line)", background: on ? "var(--btn)" : "transparent", color: on ? "var(--btn-ink)" : "var(--ink)", fontSize: 13.5, fontWeight: 500,
     }}>
-      <span key={cur.v} className="tvt-pop">{cur.short}</span>
-      <span aria-hidden style={{ display: "inline-flex", color: "var(--ink-dim)" }}><ChevronIcon dir="down" size={12} /></span>
-      <select aria-label="Sort by" value={value} onChange={(e) => onChange(e.target.value)} style={{
+      <span key={cur.v} className="tvt-pop" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{cur.short || cur.l}</span>
+      <span aria-hidden style={{ display: "inline-flex", opacity: 0.7 }}><ChevronIcon dir="down" size={12} /></span>
+      <select aria-label={label} value={cur.v} onChange={(e) => onChange(e.target.value)} style={{
         position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, fontSize: 16, cursor: "pointer", appearance: "none", WebkitAppearance: "none",
       }}>
-        {SORTS.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
+        {options.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
       </select>
     </div>
   );
@@ -881,11 +1156,7 @@ function ItemRow({ item, onOpen, onQuick, onMore }) {
   const progress = progressLabel(item);
   const press = useLongPress(onMore ? () => onMore(item) : null);
   return (
-    <div style={{
-      display: "flex", alignItems: "center", gap: 10,
-      background: "var(--bg-1)", border: "1px solid var(--card-edge)", borderRadius: 24,
-      padding: "10px 8px 10px 10px",
-    }}>
+    <div className="tvt-flat">
       <button type="button" className="tvt-wide-btn tvt-hold" ref={press.ref} onClick={press.guard(() => onOpen(item))} style={{
         flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12,
         background: "transparent", border: "none", padding: 0, margin: 0,
@@ -893,20 +1164,21 @@ function ItemRow({ item, onOpen, onQuick, onMore }) {
       }}>
         <Poster item={item} />
         <span style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
-          <span style={{ fontSize: 15.5, fontWeight: 500, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.title}</span>
-          <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 13, color: "var(--ink-dim)" }}>
+          <span style={{ fontSize: 14.5, fontWeight: 500, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.title}</span>
+          <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 12.5, color: "var(--ink-dim)" }}>
             <KindChip kind={item.kind} anime={item.tmdbId && cachedDetails(item.kind, item.tmdbId)?.anime} />
             {item.year && !progress && <span className="mono">{item.year}</span>}
             {/* Keyed by its text, so it pops each time an episode is ticked. */}
             {progress && <span key={progress} className="mono tvt-pop">{progress}</span>}
             <Stars value={item.rating} />
+            <TimesBadge n={item.kind === "movie" && item.status === "watched" ? movieAgain(item) + 1 : item.rewatches ? item.rewatches + 1 : 0} />
           </span>
         </span>
       </button>
       {q && (
         <button type="button" onClick={() => onQuick(item, q)} style={{
           ...(q.accent ? accentBtn() : ghostBtn()),
-          padding: "8px 14px", minHeight: 40, fontSize: 13.5, flexShrink: 0,
+          padding: "8px 14px", minHeight: 40, fontSize: 13, flexShrink: 0,
         }}>{q.label}</button>
       )}
       {onMore && <MoreButton onClick={() => onMore(item)} label={`${item.title} options`} size={34} style={{ background: "transparent", marginRight: -4 }} />}
@@ -925,11 +1197,11 @@ function titleHue(title) {
    hue comes from the title), which is all that shows when there's no
    poster or it can't load (offline).
    `item` is anything with a title, kind and poster (an item or a tile). */
-function Poster({ item, size = 48, ratio = 1.45, radius = 14 }) {
+function Poster({ item, size = 48, ratio = 1.5, radius = 8 }) {
   const hue = useMemo(() => titleHue(item.title), [item.title]);
   const [failed, setFailed] = useState("");
   // A TMDB poster, else a cover by URL (a card from AniList).
-  const src = item.poster ? posterUrl(item.poster, size > 150 ? "w500" : size > 60 ? "w342" : "w185") : item.img || "";
+  const src = item.poster ? posterUrl(item.poster, size > 260 ? "w780" : size > 150 ? "w500" : size > 60 ? "w342" : "w185") : item.img || "";
   const words = item.title.replace(/^(the|a|an)\s+/i, "").split(/\s+/).filter(Boolean);
   const initials = words.slice(0, 2).map((w) => Array.from(w)[0]).join("").toUpperCase();
   return (
@@ -956,7 +1228,7 @@ function KindChip({ kind, anime }) {
   const c = anime ? "var(--anime)" : kind === "tv" ? "var(--tv)" : "var(--movie)";
   const label = anime ? (kind === "movie" ? "Anime Movie" : "Anime") : KINDS.find((k) => k.v === kind)?.l;
   return (
-    <span style={{ fontSize: 12, fontWeight: 500, padding: "2px 9px", borderRadius: 999, color: c, background: `color-mix(in oklab, ${c} 13%, transparent)`, whiteSpace: "nowrap" }}>
+    <span style={{ fontWeight: 500, color: c, whiteSpace: "nowrap" }}>
       {label}
     </span>
   );
@@ -987,7 +1259,7 @@ function EmptyState({ meta, filter, onAdd }) {
         <Icon size={26} />
       </span>
       <div style={{ fontSize: 16, fontWeight: 500 }}>No {what} here yet</div>
-      <div style={{ fontSize: 13.5, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 16px", maxWidth: 300 }}>{meta.empty}</div>
+      <div style={{ fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 16px", maxWidth: 300 }}>{meta.empty}</div>
       <button type="button" onClick={onAdd} style={accentBtn()}>Add a title</button>
     </Card>
   );
@@ -1009,7 +1281,7 @@ function ItemSheet({ item, isNew: isNewProp, tmdbKey, onSave, onDelete, onClose 
     setSearching(false);
   };
   const unlink = () => setDraft((d) => ({ ...d, tmdbId: null, poster: "", year: "" }));
-  const hint = { fontSize: 12.5, color: "var(--ink-faint)", marginTop: 8, lineHeight: 1.4 };
+  const hint = { fontSize: 12, color: "var(--ink-faint)", marginTop: 8, lineHeight: 1.4 };
   const canSave = draft.title.trim().length > 0;
   const save = (e) => {
     e.preventDefault();
@@ -1030,7 +1302,7 @@ function ItemSheet({ item, isNew: isNewProp, tmdbKey, onSave, onDelete, onClose 
           {!searching && draft.tmdbId && (
             <div className="tvt-pop" style={{ ...hint, display: "flex", gap: 8 }}>
               <span>From TMDB{draft.year && ` · ${draft.year}`}</span>
-              <button type="button" onClick={unlink} style={{ background: "none", border: "none", padding: 0, color: "var(--ink-dim)", fontSize: 12.5, textDecoration: "underline", textUnderlineOffset: 3, cursor: "pointer" }}>Unlink</button>
+              <button type="button" onClick={unlink} style={{ background: "none", border: "none", padding: 0, color: "var(--ink-dim)", fontSize: 12, textDecoration: "underline", textUnderlineOffset: 3, cursor: "pointer" }}>Unlink</button>
             </div>
           )}
           {!tmdbKey && isNew && <div style={hint}>Add a TMDB key in Settings to search titles and get posters.</div>}
@@ -1146,7 +1418,7 @@ function RatingInput({ value, onChange }) {
             <span key={n} style={{ display: "flex", justifyContent: "center", color: on ? "var(--star)" : "var(--ink-faint)" }}>
               <span key={on ? `on${shown}` : "off"} className={on && preview == null ? "tvt-check-pop" : undefined}
                 style={{ display: "inline-flex", animationDelay: `${(n - 1) * 40}ms`, animationFillMode: "backwards", opacity: on ? 1 : 0.45 }}>
-                <StarIcon size={42} filled={lit} half={half} />
+                <StarIcon size={34} filled={lit} half={half} />
               </span>
             </span>
           );
@@ -1155,11 +1427,11 @@ function RatingInput({ value, onChange }) {
       <div style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 36, marginTop: 8 }}>
         {shown ? (
           <span style={{ flex: 1, display: "flex", alignItems: "baseline", gap: 6 }}>
-            <span key={shown} className="mono tvt-pop" style={{ fontSize: 20, fontWeight: 600 }}>{fmtRating(shown)}</span>
-            <span style={{ fontSize: 13.5, color: "var(--ink-dim)" }}>out of 5</span>
+            <span key={shown} className="mono tvt-pop" style={{ fontSize: 17, fontWeight: 600 }}>{fmtRating(shown)}</span>
+            <span style={{ fontSize: 13, color: "var(--ink-dim)" }}>out of 5</span>
           </span>
         ) : (
-          <span style={{ flex: 1, fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.4 }}>Tap or slide to rate. A star's left side gives a half.</span>
+          <span style={{ flex: 1, fontSize: 12.5, color: "var(--ink-dim)", lineHeight: 1.4 }}>Tap or slide to rate. A star's left side gives a half.</span>
         )}
         {value > 0 && <button type="button" onClick={() => onChange(0)} style={{ ...ghostBtn(), padding: "7px 14px", borderRadius: 999 }}>Clear</button>}
       </div>
@@ -1188,14 +1460,14 @@ async function saveBackup(items) {
 }
 
 /* ============ Settings ============ */
-function SettingsSheet({ theme, setTheme, tmdbKey, keyText, setKeyText, region, setRegion, avatar, username, onEditProfile, session, sync, items, media, getItems, onImport, onImportCsv, onImportPlan, onErase, onClose }) {
+function SettingsSheet({ theme, setTheme, tmdbKey, keyText, setKeyText, region, setRegion, avatar, username, onEditProfile, session, sync, items, media, getItems, onImport, onImportCsv, onImportBingers, onImportPlan, spoilers, setSpoilers, onReset, onErase, onClose }) {
   const { ref, closing, close } = useModalDismiss(onClose);
   const fileRef = useRef(null);
   const [testing, setTesting] = useState(false);
   const signedIn = !!session;
   // Fixed at open, so signing in doesn't fold the result away.
   const [accountOpen] = useState(!signedIn);
-  const note = { fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.5, marginBottom: 10 };
+  const note = { fontSize: 12.5, color: "var(--ink-dim)", lineHeight: 1.5, marginBottom: 10 };
 
   const testKey = () => {
     setTesting(true);
@@ -1233,6 +1505,22 @@ function SettingsSheet({ theme, setTheme, tmdbKey, keyText, setKeyText, region, 
     if (ok) { onImport(list); mergeWatchLog(log); close(); }
   };
 
+  const RESETS = [
+    { v: "ratings", l: "Your ratings", what: "Every star you've given, titles and episodes" },
+    { v: "rewatches", l: "Rewatch counts", what: "How many times you've watched things, and rewatches under way" },
+    { v: "history", l: "Watch dates", what: "The history behind Activity, on this device" },
+    { v: "lists", l: "Your lists", what: "The lists; their titles stay" },
+    { v: "shows", l: "All shows", what: "Every show, with its progress" },
+    { v: "movies", l: "All movies", what: "Every movie" },
+    { v: "books", l: "All books", what: "Every book" },
+  ];
+  const [part, setPart] = useState("ratings");
+  const clearPart = async () => {
+    const r = RESETS.find((x) => x.v === part);
+    const ok = await askConfirm({ title: `Clear ${r.l.toLowerCase()}?`, body: `${r.what} will be cleared${signedIn && part !== "history" ? ", here and in your account" : ""}. The rest stays. You can undo straight after.`, confirmLabel: "Clear", danger: true });
+    if (ok) { onReset(part); close(); }
+  };
+
   const erase = async () => {
     const ok = await askConfirm({
       title: "Erase everything?",
@@ -1260,8 +1548,8 @@ function SettingsSheet({ theme, setTheme, tmdbKey, keyText, setKeyText, region, 
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <Avatar src={avatar} name={username} email={email} size={44} />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 15, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{username || "No username yet"}</div>
-              <div style={{ fontSize: 12.5, color: "var(--ink-dim)", marginTop: 2 }}>{avatar ? "Profile picture set" : "No profile picture"}</div>
+              <div style={{ fontSize: 14, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{username || "No username yet"}</div>
+              <div style={{ fontSize: 12, color: "var(--ink-dim)", marginTop: 2 }}>{avatar ? "Profile picture set" : "No profile picture"}</div>
             </div>
             <button type="button" onClick={onEditProfile} style={ghostBtn()}>Edit</button>
           </div>
@@ -1286,7 +1574,7 @@ function SettingsSheet({ theme, setTheme, tmdbKey, keyText, setKeyText, region, 
               autoComplete="off" autoCapitalize="off" spellCheck={false} style={{ ...fieldStyle(), flex: 1, minWidth: 0 }} />
             <button type="button" onClick={testKey} disabled={!tmdbKey || testing} style={{ ...ghostBtn(), opacity: tmdbKey ? 1 : 0.4 }}>{testing ? "Testing…" : "Test"}</button>
           </div>
-          {keyText && !tmdbKey && <div style={{ fontSize: 13, color: "var(--danger)", marginTop: 8, lineHeight: 1.4 }}>That isn't a whole key yet. An API key is 32 characters, 0–9 and a–f; the longer read access token starts with eyJ.</div>}
+          {keyText && !tmdbKey && <div style={{ fontSize: 12.5, color: "var(--danger)", marginTop: 8, lineHeight: 1.4 }}>That isn't a whole key yet. An API key is 32 characters, 0–9 and a–f; the longer read access token starts with eyJ.</div>}
         </SettingsGroup>
         <SettingsGroup id="region" icon={<PlayIcon size={18} />} tint="var(--star)" title="Where to Watch" summary={regionName(region)}>
           <div style={note}>
@@ -1302,6 +1590,13 @@ function SettingsSheet({ theme, setTheme, tmdbKey, keyText, setKeyText, region, 
         </SettingsGroup>
       </SettingsSection>
 
+      <SettingsSection title="Watching">
+        <SettingsGroup id="spoilers" icon={<TvIcon size={18} />} tint="var(--movie)" title="Spoilers" summary={spoilers === "hide" ? "Hidden" : "Shown"}>
+          <div style={note}>Keep the names, pictures and stories of episodes you haven't watched out of sight until you tap to see them.</div>
+          <SegToggle full options={[{ v: "show", l: "Show" }, { v: "hide", l: "Hide" }]} value={spoilers} onChange={setSpoilers} label="Spoilers" />
+        </SettingsGroup>
+      </SettingsSection>
+
       <SettingsSection title="Your Data">
         <SettingsGroup id="backup" icon={<ArchiveIcon size={18} />} tint="var(--ink-dim)" title="Backup & Import" summary={plural(items.length, "title")}>
           <div style={note}>
@@ -1312,14 +1607,20 @@ function SettingsSheet({ theme, setTheme, tmdbKey, keyText, setKeyText, region, 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button type="button" onClick={() => saveBackup(items)} style={ghostBtn()}>Export Backup</button>
             <button type="button" onClick={() => fileRef.current?.click()} style={ghostBtn()}>Restore Backup</button>
+            <button type="button" onClick={onImportBingers} style={ghostBtn()}>Import from Bingers</button>
             <button type="button" onClick={onImportCsv} style={ghostBtn()}>Import CSV</button>
             <input ref={fileRef} type="file" accept="application/json,.json" onChange={importJson} hidden />
           </div>
-          <div style={{ ...note, fontSize: 12.5, color: "var(--ink-faint)", margin: "8px 0 0" }}>
+          <div style={{ ...note, fontSize: 12, color: "var(--ink-faint)", margin: "8px 0 0" }}>
             Import CSV merges ratings, library, watched, list and episode-history exports, such as another tracker's, into your list.
           </div>
         </SettingsGroup>
-        <SettingsGroup id="reset" icon={<TrashIcon size={18} />} tint="var(--danger)" title="Erase Everything">
+        <SettingsGroup id="reset" icon={<TrashIcon size={18} />} tint="var(--danger)" title="Start Again">
+          <div style={note}>Clear one part of your library and keep the rest.</div>
+          <div style={{ display: "flex", gap: 8, marginBottom: 18 }}>
+            <Picker label="Clear" value={part} options={RESETS} onChange={setPart} style={{ flex: 1 }} />
+            <button type="button" onClick={clearPart} style={{ ...ghostBtn(), color: "var(--danger)" }}>Clear</button>
+          </div>
           <div style={note}>Removes every title{signedIn ? ", here and in your account" : ""}. Your settings stay. You can undo straight after.</div>
           <button type="button" onClick={erase} disabled={!items.length} style={{ ...ghostBtn(), color: "var(--danger)", opacity: items.length ? 1 : 0.4 }}>Erase {plural(items.length, "title")}</button>
         </SettingsGroup>
@@ -1340,8 +1641,8 @@ function SettingsSheet({ theme, setTheme, tmdbKey, keyText, setKeyText, region, 
 
       <div style={{ textAlign: "center", marginTop: 22 }}>
         <img src="icon.svg" alt="" width="36" height="36" style={{ display: "block", margin: "0 auto 8px", borderRadius: 9 }} />
-        <div className="tvt-wordmark" style={{ fontSize: 15 }}>{APP_NAME}</div>
-        <div className="mono" style={{ fontSize: 11.5, color: "var(--ink-faint)", marginTop: 3 }}>v{APP_VERSION} · {plural(items.length, "title")}</div>
+        <div className="tvt-wordmark" style={{ fontSize: 14 }}>{APP_NAME}</div>
+        <div className="mono" style={{ fontSize: 11, color: "var(--ink-faint)", marginTop: 3 }}>v{APP_VERSION} · {plural(items.length, "title")}</div>
         <div style={{ marginTop: 12 }}><MakerTag /></div>
       </div>
       {/* TMDB's terms ask apps using its API to say this where it can be seen. */}
@@ -1426,24 +1727,24 @@ function Credits() {
   );
   const rule = { borderTop: "1px solid var(--line-soft)", paddingTop: 10, marginTop: 10 };
   return (
-    <div style={{ fontSize: 13, lineHeight: 1.45 }}>
+    <div style={{ fontSize: 12.5, lineHeight: 1.45 }}>
       {CREDITS.map((c, i) => (
         <div key={c.name} style={i ? rule : undefined}>
-          <div style={{ fontSize: 15, fontWeight: 500 }}>{link(c.name, c.href, { color: "var(--ink)" })}</div>
+          <div style={{ fontSize: 14, fontWeight: 500 }}>{link(c.name, c.href, { color: "var(--ink)" })}</div>
           <div style={{ color: "var(--ink-dim)", marginTop: 2 }}>{c.what}</div>
-          {c.terms && <div style={{ color: "var(--ink-faint)", fontSize: 12.5, marginTop: 4 }}>{c.terms}</div>}
-          {c.links && <div style={{ display: "flex", gap: 14, fontSize: 12.5, marginTop: 4 }}>{c.links.map(([l, h]) => link(l, h))}</div>}
+          {c.terms && <div style={{ color: "var(--ink-faint)", fontSize: 12, marginTop: 4 }}>{c.terms}</div>}
+          {c.links && <div style={{ display: "flex", gap: 14, fontSize: 12, marginTop: 4 }}>{c.links.map(([l, h]) => link(l, h))}</div>}
         </div>
       ))}
       <div style={rule}>
-        <div style={{ fontSize: 15, fontWeight: 500 }}>Open source</div>
+        <div style={{ fontSize: 14, fontWeight: 500 }}>Open source</div>
         {OPEN_SOURCE.map(([name, licence, href]) => (
           <div key={name} style={{ display: "flex", gap: 10, alignItems: "baseline", marginTop: 4 }}>
             <span style={{ flex: 1, minWidth: 0 }}>{link(name, href, { color: "var(--ink-dim)" })}</span>
-            <span style={{ fontSize: 12, color: "var(--ink-faint)", flexShrink: 0 }}>{licence}</span>
+            <span style={{ fontSize: 11.5, color: "var(--ink-faint)", flexShrink: 0 }}>{licence}</span>
           </div>
         ))}
-        <div style={{ color: "var(--ink-faint)", fontSize: 12.5, marginTop: 6 }}>Icons are drawn for {APP_NAME}.</div>
+        <div style={{ color: "var(--ink-faint)", fontSize: 12, marginTop: 6 }}>Icons are drawn for {APP_NAME}.</div>
       </div>
     </div>
   );
@@ -1471,8 +1772,8 @@ function SettingsGroup({ id, icon, tint, title, summary, defaultOpen = false, ch
         background: "none", border: "none", textAlign: "left", color: "inherit", font: "inherit", cursor: "pointer",
       }}>
         <span aria-hidden className="tvt-settings-icon" style={{ "--tint": tint }}>{icon}</span>
-        <span style={{ flex: 1, minWidth: 0, fontSize: 15.5, fontWeight: 500, letterSpacing: "-0.01em" }}>{title}</span>
-        {summary && <span style={{ fontSize: 13.5, color: "var(--ink-faint)", maxWidth: "45%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{summary}</span>}
+        <span style={{ flex: 1, minWidth: 0, fontSize: 14.5, fontWeight: 500, letterSpacing: "-0.01em" }}>{title}</span>
+        {summary && <span style={{ fontSize: 13, color: "var(--ink-faint)", maxWidth: "45%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{summary}</span>}
         <span aria-hidden style={{ display: "inline-flex", color: "var(--ink-faint)", opacity: 0.7, transform: open ? "rotate(180deg)" : "none", transition: "transform 0.3s var(--ease-snappy)" }}>
           <ChevronIcon dir="down" size={13} />
         </span>
@@ -1492,12 +1793,13 @@ function Taskbar({ tab, onTab, counts }) {
     <nav aria-label="Main" className="tvt-tabbar">
       <div className="tvt-dock" style={{ maxWidth: 440, margin: "0 auto", padding: "0 var(--pad-r) 12px var(--pad-l)", pointerEvents: "auto" }}>
         <div role="tablist" style={{
-          height: 62, borderRadius: 999, padding: 5,
-          background: "var(--float)", boxShadow: "var(--shadow-float)",
+          height: 56, borderRadius: 18, padding: 5,
+          background: "var(--float)", border: "1px solid var(--glass-edge)", boxShadow: "var(--shadow-float)",
+          WebkitBackdropFilter: "blur(22px) saturate(180%)", backdropFilter: "blur(22px) saturate(180%)",
           display: "grid", gridTemplateColumns: `repeat(${n}, 1fr)`,
           position: "relative", isolation: "isolate",
         }}>
-          {/* One ink pill that glides to the open tab: each column is
+          {/* One soft pill that glides to the open tab: each column is
               (100% − padding) / n wide, so moving by its own width lands it
               on the next one. */}
           {activeIndex >= 0 && (
@@ -1505,7 +1807,7 @@ function Taskbar({ tab, onTab, counts }) {
               position: "absolute", top: 5, bottom: 5, left: 5, zIndex: -1,
               width: `calc((100% - 10px) / ${n})`,
               transform: `translateX(${activeIndex * 100}%)`,
-              borderRadius: 999, background: "var(--btn)",
+              borderRadius: 13, background: "color-mix(in oklab, var(--ink) 8%, transparent)",
             }} />
           )}
           {TABS.map((t) => {
@@ -1516,13 +1818,13 @@ function Taskbar({ tab, onTab, counts }) {
               <button key={t.v} type="button" role="tab" aria-selected={active} onClick={() => onTab(t.v)} style={{
                 display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2,
                 padding: 0, border: "none", borderRadius: 999, background: "transparent",
-                color: active ? "var(--btn-ink)" : "var(--ink-dim)", cursor: "pointer", position: "relative",
+                color: active ? "var(--ink)" : "var(--ink-faint)", cursor: "pointer", position: "relative",
                 transition: "color 0.18s, var(--press)",
               }}>
                 {/* Keyed by state, so the icon squashes and springs back
                     each time its tab is picked. */}
-                <span key={active ? "on" : "off"} className={active ? "tvt-tab-pop" : undefined} style={{ display: "inline-flex" }}><Icon size={21} /></span>
-                <span style={{ fontSize: 11.5, fontWeight: 500 }}>{t.l}</span>
+                <span key={active ? "on" : "off"} className={active ? "tvt-tab-pop" : undefined} style={{ display: "inline-flex" }}><Icon size={20} /></span>
+                <span style={{ fontSize: 10.5, fontWeight: active ? 600 : 500 }}>{t.l}</span>
                 {count > 0 && !active && (
                   // Keyed by the count, so it pops when a title moves here.
                   <span key={count} className="mono tvt-pop" style={{
