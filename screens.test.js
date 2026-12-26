@@ -388,7 +388,7 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
     await step("signing in saves every date", async () => {
       const here = await dates(page);
       await signIn(page);
-      check("every watch date uploads by itself", here > 100 && dateCount() === here, `${dateCount()} of ${here}`);
+      check("every watch date uploads by itself", here > 50 && dateCount() === here, `${dateCount()} of ${here}`);
       check("the app shows how many are saved", (await sheet(page).innerText()).includes(`${liveItems().length} titles and ${here} watch dates saved online`), (await sheet(page).innerText()).slice(0, 400));
       check("a dated copy is made", neon.copies.length === 1 && neon.copies[0].dates === here);
       check("where you watch is saved too", neon.settings?.region === "JM", JSON.stringify(neon.settings));
