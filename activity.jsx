@@ -452,7 +452,10 @@ function hallOfFame(items, events, stats) {
     const [y, m, d] = day.split("-").map(Number);
     out.push({ k: "binge", label: "Biggest binge", item: byId.get(id), value: `${binge.n} episodes`, sub: fmtDay(new Date(y, m - 1, d), { day: "numeric", month: "short", year: "numeric" }) });
   }
-  const most = items.map((i) => ({ i, n: i.kind === "movie" ? movieAgain(i) : i.rewatches || 0, eps: i.kind === "tv" ? epSum(i.epAgain) : 0 }))
+  // A show's episodes seen again: the counts on it or the dates, whichever has more.
+  const again = new Map();
+  for (const ev of events) if (ev.kind === "tv" && ev.again) again.set(ev.id, (again.get(ev.id) || 0) + 1);
+  const most = items.map((i) => ({ i, n: i.kind === "movie" ? movieAgain(i) : i.rewatches || 0, eps: i.kind === "tv" ? Math.max(epSum(i.epAgain), again.get(i.id) || 0) : 0 }))
     .sort((a, b) => b.n - a.n || b.eps - a.eps)[0];
   if (most && (most.n > 0 || most.eps > 0)) out.push({ k: "again", label: "Most rewatched", item: most.i, value: most.n ? `${most.n + 1} times` : `${most.eps} episodes`, sub: most.n ? (most.i.kind === "movie" ? "Movie" : "The whole show") : "seen again" });
   const longest = items.filter((i) => i.kind === "tv" && i.status !== "watchlist").map((i) => ({ i, n: Math.min(episodesWatched(i, cachedDetails("tv", i.tmdbId)), airedEpisodes(cachedDetails("tv", i.tmdbId)) || Infinity) })).sort((a, b) => b.n - a.n)[0];
@@ -477,8 +480,8 @@ function viewerType(stats, items) {
   return ["Steady Hand", "A little most days, at no hour in particular"];
 }
 function HallOfFame({ items, stats, events, onOpenItem }) {
-  useDetailsVersion();
-  const rows = useMemoA(() => hallOfFame(items, events, stats), [items, events, stats]);
+  const details = useDetailsVersion(); // episode counts come with them
+  const rows = useMemoA(() => hallOfFame(items, events, stats), [items, events, stats, details]);
   const type = viewerType(stats, items);
   if (!rows.length && !type) return null;
   return (

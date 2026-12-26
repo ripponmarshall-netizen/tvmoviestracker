@@ -313,6 +313,22 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       await page.keyboard.press("Escape");
       await page.waitForTimeout(400);
     });
+    await step("an episode not watched after all", async () => {
+      const had = await page.evaluate(() => window.watchLogCount());
+      const times = () => page.evaluate(() => window.watchTimes("t:show102:1:7").length);
+      await page.getByText("Harbour Lights").first().click();
+      await page.waitForTimeout(900);
+      await sheet(page).getByText("The Long Way Home").first().click();
+      await page.waitForTimeout(500);
+      await page.getByRole("button", { name: "I Haven't Watched This One Yet" }).click();
+      await page.waitForTimeout(600);
+      check("an episode marked not watched loses its date, and only its own", (await times()) === 0 && (await page.evaluate(() => window.watchLogCount())) === had - 1);
+      await page.getByRole("button", { name: "Undo" }).click();
+      await page.waitForTimeout(300);
+      check("and Undo puts it back", (await times()) === 1 && (await saved("show102")).episode === 7);
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(400);
+    });
     await step("an episode ticked off", async () => {
       const card = page.locator(".tvt-wide").first(), on = await card.locator(".tvt-wide-tick").boundingBox(), pic = await card.locator(".tvt-wide-pic").boundingBox();
       check("a wide card's tick is on its picture", on.x > pic.x && on.x + on.width < pic.x + pic.width && on.y > pic.y && on.y + on.height < pic.y + pic.height, JSON.stringify([on, pic]));
