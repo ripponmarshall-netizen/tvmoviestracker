@@ -238,7 +238,7 @@ function infoCells(tv, d, top, date, year, loading) {
   const votes = d ? d.votes : top.votes || 0;
   const future = date && Date.parse(date) > Date.now();
   const cells = [
-    { label: "Rating", value: votes ? <>{vote.toFixed(1)}<span style={{ color: "var(--star)", marginLeft: 3, display: "inline-flex", verticalAlign: "1px" }}><StarIcon size={14} filled /></span></> : dash, sub: votes ? `${fmtCount(votes)} ratings` : "on TMDB" },
+    { label: "Rating", value: votes ? <>{vote.toFixed(1)}<span style={{ color: "var(--star)", marginLeft: 3, display: "inline-flex", verticalAlign: "-1px" }}><StarIcon size={14} filled /></span></> : dash, sub: votes ? `${fmtCount(votes)} ratings` : "on TMDB" },
     { label: tv ? "First aired" : future ? "Coming" : "Released", value: year || dash, sub: date ? fmtDate(date, DATE_SHORT) : "" },
     { label: tv ? "Episode" : "Duration", value: d?.rt ? fmtRuntime(d.rt) : dash, sub: d?.rt ? (tv ? "per episode" : `${d.rt} minutes`) : "" },
   ];

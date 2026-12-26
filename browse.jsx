@@ -63,16 +63,17 @@ function animeMeta(t) {
 /* How far along a show is, for the bar along a poster's foot: amber while
    you're watching it, green once you're caught up, blue when it has ended and
    you've seen it all, red if you've stopped. null for one not started, a
-   movie, or a show TMDB hasn't details for. */
+   movie, or a show TMDB hasn't details for. The colours are the same in both
+   themes: the bar always sits on artwork. */
 function progressOf(item) {
   if (item.kind !== "tv" || item.status === "watchlist") return null;
   const d = cachedDetails("tv", item.tmdbId);
   const aired = airedEpisodes(d);
   const v = item.status === "watched" ? 1 : aired ? Math.min(1, episodesWatched(item, d) / aired) : 0;
   if (!v) return null;
-  if (item.stopped) return { v, c: "var(--danger)", l: "Stopped" };
-  if (v < 1) return { v, c: "var(--star)", l: `${Math.round(v * 100)}% watched` };
-  return item.status === "watched" || isFinished(d) ? { v, c: "var(--tv)", l: "Finished" } : { v, c: "var(--ok)", l: "Caught up" };
+  if (item.stopped) return { v, c: "#ff8d80", l: "Stopped" };
+  if (v < 1) return { v, c: "#f3c061", l: `${Math.round(v * 100)}% watched` };
+  return item.status === "watched" || isFinished(d) ? { v, c: "#7fb0f5", l: "Finished" } : { v, c: "#8fd695", l: "Caught up" };
 }
 
 /* A poster card for a shelf: tap to open the title's sheet. */

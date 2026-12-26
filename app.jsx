@@ -1122,7 +1122,7 @@ function PosterGrid({ items, onOpen }) {
   }, []);
   return (
     <>
-      <div ref={ref} style={{ display: "flex", flexWrap: "wrap", gap: "18px 12px" }}>
+      <div ref={ref} style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: "18px 12px" }}>
         {items.slice(0, n).map((i) => <PosterCard key={i.id} tile={i} width={w} onOpen={onOpen} progress={progressOf(i)} sub={i.rating ? starText(i.rating) : progressLabel(i) || i.year || " "} />)}
       </div>
       {items.length > n && <button type="button" onClick={() => setN((x) => x + 90)} style={{ ...ghostBtn(), width: "100%", marginTop: 18, background: "var(--bg-1)" }}>Show More · {items.length - n} left</button>}
