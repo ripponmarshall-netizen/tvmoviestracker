@@ -243,10 +243,56 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       await page.keyboard.press("Escape");
       await page.waitForTimeout(400);
     });
+    await step("an episode ticked off", async () => {
+      await page.getByRole("button", { name: /Mark Harbour Lights S1 · E8 watched/ }).click();
+      await page.waitForTimeout(400);
+      check("ticking an episode moves the show on", (await saved("show102")).episode === 8);
+    });
+    await step("a list as posters, filtered", async () => {
+      await tab(page, "Profile");
+      await page.getByRole("button", { name: /^Watched/ }).last().click();
+      await page.waitForTimeout(300);
+      await page.getByRole("button", { name: "Show as posters" }).click();
+      await page.getByLabel("Show only").selectOption({ label: "Rewatched" });
+      await page.waitForTimeout(300);
+      check("the filter keeps the rewatched ones", (await page.locator("main").innerText()).includes("3 titles"));
+      await page.getByLabel("Show only").selectOption({ label: "Everything" });
+      await shoot(page, "posters");
+      await tab(page, "Profile");
+      await page.getByText("Films for Christmas").first().click();
+      await shoot(page, "own-list");
+      check("your own list opens with its titles", (await page.locator("main").innerText()).includes("Midnight Ferry"));
+      await tab(page, "Profile");
+    });
+    await step("a movie's times watched", async () => {
+      await tab(page, "Watching");
+      await page.getByRole("button", { name: /A Quiet Tide/ }).last().click();
+      await page.waitForTimeout(900);
+      await sheet(page).evaluate((el) => { el.scrollTop = 520; });
+      await shoot(page, "movie");
+      await page.getByRole("button", { name: "Watched It Again Today" }).click();
+      await page.waitForTimeout(300);
+      check("a movie watched again counts one more", (await saved("film201")).rewatches === 3);
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(400);
+    });
+    await step("spoilers hidden", async () => {
+      await page.getByRole("button", { name: "Settings" }).first().click();
+      await page.getByText("Spoilers", { exact: true }).click();
+      await page.getByRole("radio", { name: "Hide" }).click();
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(400);
+      await page.getByText("The Lantern Coast").first().click();
+      await page.waitForTimeout(900);
+      const text = await sheet(page).innerText();
+      check("the names of episodes not seen are hidden", text.includes("Low Water") && !text.includes("Stormglass"));
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(400);
+    });
     await step("Recent Activity", async () => {
       await tab(page, "Profile");
       const box = page.locator("section", { has: page.getByRole("heading", { name: "Recent Activity" }) }).last();
-      check("Recent Activity lists the newest show first", (await box.locator(".tvt-line-title").first().innerText()) === "The Lantern Coast");
+      check("Recent Activity lists the newest show first", (await box.locator(".tvt-line-title").first().innerText()) === "Harbour Lights");
       await box.getByRole("radio", { name: "Movies" }).click();
       check("its Movies tab lists movies", (await box.locator(".tvt-line-title").first().innerText()) === "A Quiet Tide");
       await box.getByRole("radio", { name: "Books" }).click();

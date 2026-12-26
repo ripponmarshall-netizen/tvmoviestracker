@@ -437,7 +437,7 @@ function App() {
     const end = rewatchEnd(item, d);
     const past = (e) => !e || !e.aired || (end && progressRank({ kind: "tv", ...e }) > progressRank({ kind: "tv", ...end }));
     if (past(n)) {
-      replace(touch({ ...item, rewatch: null, rewatches: item.rewatches + 1 }));
+      replace(touch({ ...item, rewatch: null, rewatches: fullRewatches(item, d) }));
       showToast(`Finished rewatching “${item.title}”`);
       return;
     }
@@ -446,7 +446,7 @@ function App() {
     const after = { ...item, rewatch: { season: n.season, episode: n.episode }, lastWatched: nowIso() };
     // That was the last one: the rewatch is done.
     if (past(nextEpisode({ ...after, season: n.season, episode: n.episode }, d))) {
-      replace(touch({ ...after, rewatch: null, rewatches: item.rewatches + 1 }));
+      replace(touch({ ...after, rewatch: null, rewatches: fullRewatches(after, d) }));
       showToast(`Finished rewatching “${item.title}”`);
       return;
     }
@@ -765,7 +765,9 @@ function App() {
       rewatches: (i) => ({ ...i, rewatches: 0, rewatch: null, epAgain: undefined }),
       lists: (i) => ({ ...i, lists: undefined }),
     }[part];
-    const log = part === "history" ? setWatchTimes(Object.keys(watchLogData()).map((k) => [k, []])) : null;
+    // Counts come from the dates too, so clearing them leaves one date each.
+    const log = part === "history" ? setWatchTimes(Object.keys(watchLogData()).map((k) => [k, []]))
+      : part === "rewatches" ? setWatchTimes(Object.entries(watchLogData()).filter(([, m]) => m.length > 1).map(([k, m]) => [k, m.slice(0, 1)])) : null;
     const before = new Map();
     const gone = [];
     if (kind) updateItems((prev) => prev.filter((i) => i.kind !== kind || !gone.push(i)));

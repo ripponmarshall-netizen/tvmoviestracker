@@ -226,6 +226,13 @@ function TimesBadge({ n }) {
     }}><RepeatIcon size={11} />{n}×</span>
   );
 }
+/* How many times the whole show has been rewatched, by its least rewatched
+   episode: a rewatch that began partway isn't one of the whole show. */
+function fullRewatches(item, d) {
+  const eps = seenEpisodes(item, d);
+  return eps.length ? Math.max(item.rewatches || 0, Math.min(...eps.map(([s, e]) => episodeAgain(item, s, e)))) : item.rewatches || 0;
+}
+
 const fmtLogged = (min) => new Date(min * 60000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 /* The dates behind a count: the logged ones, newest first, and how many
    viewings have none. */
@@ -615,6 +622,6 @@ function seasonDates(item, s, eps, how, rt = 45) {
 }
 
 Object.assign(window, {
-  cleanEpMap, epGet, epSet, epMax, epSum, trackFields, epSeen, episodeAgain, movieAgain, showAgain, seenEpisodes, withShowAgain, withEpisodeAgain,
+  cleanEpMap, epGet, epSet, epMax, epSum, trackFields, epSeen, episodeAgain, movieAgain, showAgain, seenEpisodes, withShowAgain, fullRewatches, withEpisodeAgain,
   cachedSeason, seasonStale, loadSeasons, useSeasons, airsIn, Stepper, TimesBadge, TimesWatched, EpisodesSection, EpisodeSheet, EpisodeRatings, DateSheet, seasonDates,
 });

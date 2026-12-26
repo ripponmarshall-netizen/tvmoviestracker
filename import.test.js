@@ -13,7 +13,7 @@ const Babel = require("@babel/standalone");
 const html = fs.readFileSync("index.html", "utf8");
 const files = [...html.matchAll(/<script type="text\/babel" src="([^"?]+)/g)].map((m) => m[1]);
 const code = files.map((f) => Babel.transform(fs.readFileSync(f, "utf8"), { presets: ["react"], filename: f }).code).join("\n;\n");
-const WANT = "normaliseItem,bingersRecords,readBingers,readImportFiles,unzipCsv,planImport,logWatches,watchTimes,episodeAgain,movieAgain,showAgain,withShowAgain,withEpisodeAgain,epGet,epSet,cleanEpMap,placeOnTmdb,byWatched,watchingGroup,recentActivity,epRuns,detailsAll,watchKey,allLists,hallOfFame,activityStats,airsIn";
+const WANT = "normaliseItem,bingersRecords,readBingers,readImportFiles,unzipCsv,planImport,logWatches,watchTimes,episodeAgain,movieAgain,showAgain,withShowAgain,withEpisodeAgain,fullRewatches,epGet,epSet,cleanEpMap,placeOnTmdb,byWatched,watchingGroup,recentActivity,epRuns,detailsAll,watchKey,allLists,hallOfFame,activityStats,airsIn";
 const none = () => {};
 const el = { setAttribute: none, addEventListener: none, removeEventListener: none, classList: { add: none, remove: none }, style: {} };
 const store = {};
@@ -116,6 +116,14 @@ test("rewatch counts take the larger record, never the sum", () => {
   s = app.withEpisodeAgain(s, 1, 1, 1, d);
   assert.deepStrictEqual([s.rewatches, app.episodeAgain(s, 1, 1), app.episodeAgain(s, 1, 2), app.episodeAgain(s, 1, 3)], [1, 1, 2, 3]);
   assert.strictEqual(app.showAgain(s, 4, 3), 8);
+});
+test("a rewatch that began partway isn't one of the whole show", () => {
+  const d = { seasons: { 1: 2, 2: 2 }, last: [2, 2] };
+  let s = title("p", { season: 2, episode: 2 });
+  for (const e of [1, 2]) s = app.withEpisodeAgain(s, 2, e, 1, d);
+  assert.strictEqual(app.fullRewatches(s, d), 0);
+  for (const e of [1, 2]) s = app.withEpisodeAgain(s, 1, e, 1, d);
+  assert.strictEqual(app.fullRewatches(s, d), 1);
 });
 test("episode maps stay small and clean", () => {
   assert.deepStrictEqual(app.cleanEpMap({ 1: "0a0", x: "11", 2: "000", 3: 5 }), { 1: "0a" });
