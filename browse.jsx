@@ -318,7 +318,7 @@ function WatchingView({ items, tmdbKey, settled, onOpenItem, onOpenTile, onAdvan
 
       {unstarted.length > 0 && (
         <FoldSection id="watching:unstarted" title="Not Started" count={unstarted.length} defaultOpen={!hero} onMenu={bulk("unstarted", unstarted)}
-          note="No episode ticked yet. Tick the first one, or ••• to pick the episode you're on or mark a show caught up. Settings → Trakt brings in where you are from your Trakt history.">
+          note="No episode ticked yet. Tick the first one, or ••• to pick the episode you're on or mark a show caught up. Settings → Services → Trakt brings in where you are from your Trakt history.">
           <LongList items={unstarted} leaving={isLeaving} render={row("unstarted")} />
         </FoldSection>
       )}
@@ -456,12 +456,13 @@ const EXPLORE = {
   },
 };
 
-function ExploreView({ items, tmdbKey, kind, setKind, query, setQuery, onOpen, onAdd, onSettings }) {
+function ExploreView({ items, tmdbKey, kind, setKind, searching: open, query, setQuery, onOpen, onAdd, onSettings }) {
   const lib = useLibraryIndex(items);
   const [attempt, setAttempt] = useStateB(0);
   const anime = kind === "anime";
-  const searching = query.trim().length >= 2;
-  // The pictures give way to the results, so start them at the top.
+  // On the search screen, results take the shelves' place once there's
+  // something to look for.
+  const searching = open && query.trim().length >= 2;
   React.useLayoutEffect(() => { if (searching) window.scrollTo(0, 0); }, [searching]);
   // Anime searches AniList (it knows romaji names); the rest, TMDB.
   const tmdbSearch = useTmdbSearch(query, tmdbKey, searching && !anime, 20);
@@ -494,7 +495,7 @@ function ExploreView({ items, tmdbKey, kind, setKind, query, setQuery, onOpen, o
   if (!tmdbKey && !anime) {
     return (
       <main className="tvt-view tvt-page" style={{ padding: PAGE_PAD }}>
-        <ScreenTitle title="Explore" />
+        <ScreenTitle title={open ? "Search" : "Explore"} />
         {toggle}
         <Card style={{ textAlign: "center", padding: "30px 20px" }}>
           <span className="tvt-pop" style={{ width: 56, height: 56, borderRadius: 999, background: "var(--fill)", color: "var(--ink-dim)", display: "inline-flex", alignItems: "center", justifyContent: "center", marginBottom: 12, animationDelay: "0.2s" }}>
@@ -515,10 +516,10 @@ function ExploreView({ items, tmdbKey, kind, setKind, query, setQuery, onOpen, o
 
   return (
     <main className="tvt-view tvt-page" style={{ padding: PAGE_PAD }}>
-      {searching ? <ScreenTitle title="Explore" />
+      {open ? <ScreenTitle title="Search" />
         : anime ? <AnimeFeatures key={"anime" + attempt} statusOf={statusOf} onOpen={onOpen} onAdd={quickAdd} />
         : <TmdbFeatures key={kind + attempt} plan={plan} tmdbKey={tmdbKey} statusOf={statusOf} onOpen={onOpen} onAdd={quickAdd} />}
-      <SearchField value={query} onChange={setQuery} placeholder={anime ? "Anime, in English or Japanese" : undefined} />
+      {open && <SearchField value={query} onChange={setQuery} placeholder={anime ? "Anime, in English or Japanese" : undefined} />}
       {toggle}
       {searching ? (
         <SearchList key={anime ? "anime" : "tmdb"} state={search} kind={anime ? "all" : kind} source={anime ? "AniList" : "TMDB"} statusOf={statusOf} onOpen={onOpen} onAdd={quickAdd} />

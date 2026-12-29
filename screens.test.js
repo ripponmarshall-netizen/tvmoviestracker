@@ -91,11 +91,13 @@ const episode = (id, s, n) => {
   const back = (ls - s) * 200 + (le - n) * 7;
   return { season_number: s, episode_number: n, name: ["The Signal", "Low Water", "What the Map Left Out", "Two Lamps", "A Borrowed Boat", "Stormglass", "The Long Way Home", "Landfall", "Undertow", "First Light"][(n - 1) % 10], air_date: date(back > 0 ? back : back * 1 - (x[5] ? x[5] - 7 : 0)), runtime: 42 + (n % 9), vote_average: 7.2 + ((n * 7 + s * 3) % 24) / 10, vote_count: 120, still_path: `/b${id}${n}.jpg`, overview: blurb };
 };
+const LOGOS = { 103: "k", 302: "k", 303: "b", 304: "s" };
 function tmdb(url) {
   const p = url.pathname.replace(/^\/3/, "");
   // Posters without writing; Harbour Lights has none, so its still stands in.
   const pics = p.match(/^\/(?:tv|movie)\/(\d+)\/images$/);
-  if (pics) return { posters: pics[1] === "102" ? [] : [{ iso_639_1: null, file_path: `/a${pics[1]}.jpg`, width: 2000, height: 3000 }] };
+  // Logos: white, black, one that's a solid box, only an SVG, and none.
+  if (pics) return { logos: pics[1] === "102" ? [] : [{ iso_639_1: "ja", file_path: `/lja${pics[1]}.png`, width: 900, height: 300 }, { iso_639_1: "en", file_path: `/l${LOGOS[pics[1]] || "w"}${pics[1]}.${LOGOS[pics[1]] === "s" ? "svg" : "png"}`, width: 1000, height: 320 }], posters: pics[1] === "102" ? [] : [{ iso_639_1: null, file_path: `/a${pics[1]}.jpg`, width: 2000, height: 3000 }] };
   const m = p.match(/^\/(tv|movie)\/(\d+)(?:\/season\/(\d+))?$/);
   if (m) {
     const id = Number(m[2]), tv = m[1] === "tv";
@@ -119,8 +121,42 @@ function tmdb(url) {
   if (/^\/(trending|tv|movie|discover|search)\//.test(p)) return { results: [...EXTRA, ...(tv ? SHOWS : MOVIES)].map((x) => tile(x, tv || x[0] < 200)) };
   return {};
 }
+/* ---- TVmaze's, Wikidata's and Trakt's answers, for a title's More ---- */
+function facts(u) {
+  if (u.hostname === "api.tvmaze.com") {
+    const imdb = u.searchParams.get("imdb"), id = Number((imdb || u.pathname).match(/(\d{3})(?!\d)/)?.[1] || 0);
+    const row = SHOWS.find((x) => x[0] === id);
+    if (!row) return null;
+    if (imdb) return { id };
+    const ep = (s, n, days) => ({ season: s, number: n, name: episode(id, s, n).name, airdate: date(days), airtime: "21:00", airstamp: iso(days), summary: `<p>${blurb}</p>` });
+    if (/episodebynumber/.test(u.pathname)) return ep(Number(u.searchParams.get("season")), Number(u.searchParams.get("number")), 9);
+    return { id, url: `https://www.tvmaze.com/shows/${id}`, status: row[5] ? "Running" : "Ended", network: { name: "Channel Nine" }, schedule: { days: ["Thursday"] }, _embedded: { previousepisode: ep(row[4][0], row[4][1], 4), ...(row[5] ? { nextepisode: ep(row[4][0], row[4][1] + 1, -row[5]) } : {}) } };
+  }
+  if (u.hostname === "query.wikidata.org") {
+    const v = (value) => ({ value }), item = v("http://www.wikidata.org/entity/Q100"), article = v("https://en.wikipedia.org/wiki/Example");
+    return { results: { bindings: [
+      { item, article, k: v("award"), vLabel: v("Harbour Festival Award for Best Drama"), when: v("2024-05-01") }, { item, article, k: v("award"), vLabel: v("Island Critics Prize"), when: v("2025-05-01") },
+      { item, article, k: v("filmed"), vLabel: v("Port Antonio") }, { item, article, k: v("creator"), vLabel: v("June Alder") }, { item, article, k: v("based"), vLabel: v("a novel of the same name") },
+    ] } };
+  }
+  if (/trakt\.tv$/.test(u.hostname)) {
+    if (/stats$/.test(u.pathname)) return { watchers: 48210, plays: 391400, lists: 6120 };
+    const type = u.searchParams.get("type");
+    return [{ type, [type]: { ids: { slug: "example" }, rating: 8.1, votes: 5230 } }];
+  }
+  return undefined;
+}
+/* A drawn logo: its title in white, in black, or black in a white box. */
+function logo(name) {
+  const id = Number(name.replace(/\D/g, "").slice(0, 3)), how = name[1];
+  const title = ([...SHOWS, ...MOVIES, ...EXTRA].find((x) => x[0] === id) || [id, ""])[1].replace("&", "&amp;").toUpperCase();
+  const cut = title.split(" ").length > 1 ? title.lastIndexOf(" ") : title.length, lines = [title.slice(0, cut), title.slice(cut + 1)].filter(Boolean);
+  const ink = how === "k" || how === "b" ? "#111" : "#fff";
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="500" height="160" viewBox="0 0 500 160">${how === "b" ? '<rect width="500" height="160" fill="#fff"/>' : ""}${lines.map((l, i) => `<text x="250" y="${lines.length > 1 ? 66 + i * 76 : 106}" text-anchor="middle" textLength="${Math.min(470, l.length * 44)}" lengthAdjust="spacingAndGlyphs" font-family="Georgia,serif" font-weight="700" font-style="italic" font-size="${i ? 82 : 60}" fill="${ink}">${l}</text>`).join("")}</svg>`;
+}
 /* A drawn poster (or, wide, a still): sky, sun, hills and the title. */
 function art(name) {
+  if (name.startsWith("l")) return logo(name);
   const wide = name.startsWith("b"), plain = name.startsWith("a");
   const id = Number(name.replace(/\D/g, "").slice(0, 3)), extra = Number(name.replace(/\D/g, "").slice(3) || 0);
   const row = [...SHOWS, ...MOVIES, ...EXTRA].find((x) => x[0] === id) || [id, ""];
@@ -204,17 +240,19 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
   const browser = await webkit.launch();
   const errors = [];
   const PHONE = { width: 393, height: 852 };
-  const open = async (scheme, { list = items, history = log, size = PHONE } = {}) => {
+  const open = async (scheme, { list = items, history = log, size = PHONE, key = "0".repeat(32) } = {}) => {
     const signedIn = { on: false };
     const ctx = await browser.newContext({ viewport: size, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: scheme, locale: "en-GB", timezoneId: "America/Jamaica", reducedMotion: "reduce", serviceWorkers: "block" });
     await ctx.route((u) => u.hostname !== "localhost", (route) => {
       const u = new URL(route.request().url());
       if (u.hostname === "api.themoviedb.org") { const b = tmdb(u); return route.fulfill({ status: b ? 200 : 404, json: b || {}, headers: { "access-control-allow-origin": "*" } }); }
-      if (u.hostname === "image.tmdb.org") return route.fulfill({ contentType: "image/svg+xml", body: art(u.pathname.split("/").pop()) });
+      if (u.hostname === "image.tmdb.org") return route.fulfill({ headers: { "access-control-allow-origin": "*" }, contentType: "image/svg+xml", body: art(u.pathname.split("/").pop()) });
       if (/\.neon\.tech$/.test(u.hostname)) return neonAnswer(route, u, signedIn);
+      const more = facts(u);
+      if (more !== undefined) return route.fulfill({ status: more ? 200 : 404, json: more || {}, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" } });
       return route.abort();
     });
-    await ctx.addInitScript(([list, key]) => { if (!localStorage.getItem("tvt:v1")) localStorage.setItem("tvt:v1", JSON.stringify({ items: list, theme: "auto", tab: "watching", tmdbKey: key, region: "JM", username: "Sample" })); }, [list, "0".repeat(32)]);
+    await ctx.addInitScript(([list, key]) => { if (!localStorage.getItem("tvt:v1")) localStorage.setItem("tvt:v1", JSON.stringify({ items: list, theme: "auto", tab: "watching", tmdbKey: key, region: "JM", username: "Sample" })); localStorage.setItem("tvt:trakt:v1", JSON.stringify({ id: "sample" })); }, [list, key]);
     const page = await ctx.newPage();
     page.on("pageerror", (e) => errors.push(String(e.message || e)));
     page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|access control|due to|Fetch API/i.test(m.text())) errors.push(m.text().slice(0, 300)); });
@@ -251,6 +289,7 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       await page.waitForTimeout(1200);
       await shoot(page, n("show"));
       for (const [i, y] of [650, 1300, 1950].entries()) { await sheet(page).evaluate((el, t) => { el.scrollTop = t; }, y); await shoot(page, n(`show-${i + 2}`)); }
+      console.log(`  the page of a show is ${await sheet(page).evaluate((el) => el.scrollHeight)}px long`);
       await page.getByRole("button", { name: "Close" }).last().click();
       await page.waitForTimeout(400);
     });
@@ -263,6 +302,35 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       await page.getByRole("button", { name: "Settings" }).first().click();
       await page.waitForTimeout(500);
       await shoot(page, n("settings"));
+      for (const name of ["Services", "Your Data", "About"]) {
+        await page.getByRole("button", { name: new RegExp(`^${name}`) }).last().click();
+        await page.waitForTimeout(300);
+        await shoot(page, n(`settings-${name.split(" ").pop().toLowerCase()}`));
+        await page.getByRole("button", { name: "Back to Settings" }).click();
+        await page.waitForTimeout(300);
+      }
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(400);
+    });
+    await step("the logging sheet, More and search", async () => {
+      await tab(page, "Watching");
+      await page.getByText("The Lantern Coast").first().click();
+      await page.waitForTimeout(900);
+      await page.locator(".tvt-log-row").click();
+      await page.waitForTimeout(500);
+      await shoot(page, n("log"));
+      await page.getByRole("button", { name: "Done" }).click();
+      await page.waitForTimeout(300);
+      await page.locator(".tvt-more").click();
+      await page.locator(".tvt-more").evaluate((el) => el.scrollIntoView());
+      await sheet(page).evaluate((el) => { el.scrollTop -= 70; });
+      await shoot(page, n("more"));
+      await page.locator(".tvt-more").click();
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(400);
+      await page.getByRole("button", { name: "Search", exact: true }).click();
+      await page.waitForTimeout(400);
+      await shoot(page, n("search"));
     });
     await page.context().close();
   }
@@ -295,6 +363,26 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       const x = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       check("nothing runs off the side of the screen", x <= 0, String(x));
     });
+    await step("a title's logo", async () => {
+      const name = (p, title) => p.locator(".tvt-key-title", { hasText: title }).first();
+      const looks = (loc) => loc.evaluate((el) => ({ logo: el.classList.contains("is-logo"), white: !!el.querySelector(".is-white"), src: el.querySelector("img")?.src || "", text: el.innerText }));
+      const open = async (title) => { await page.getByText(title).first().click(); await page.waitForTimeout(1000); const l = await looks(name(sheet(page), title)); await page.keyboard.press("Escape"); await page.waitForTimeout(300); return l; };
+      const hero = await looks(name(page, "The Lantern Coast"));
+      check("a title's own logo stands in for its name, in English", hero.logo && !hero.white && /w500\/lw101\.png/.test(hero.src), JSON.stringify(hero));
+      const black = await open("Midnight Ferry");
+      check("a black logo is turned white", black.logo && black.white, JSON.stringify(black));
+      const none = await open("Harbour Lights");
+      check("a title with no logo keeps its name in type", !none.logo && none.text === "Harbour Lights", JSON.stringify(none));
+      await tab(page, "Explore");
+      await page.locator(".tvt-key-pages").evaluate((el) => { el.scrollLeft = el.clientWidth * 2; });
+      await page.waitForTimeout(1200);
+      const box = await looks(name(page, "Low Season")), svg = await looks(name(page, "Hummingbird Hotel"));
+      check("a logo that's a solid box isn't used", !box.logo && box.text === "Low Season", JSON.stringify(box));
+      check("an SVG logo is asked for as a PNG", svg.logo && /ls304\.png/.test(svg.src), JSON.stringify(svg));
+      const dark = await page.locator(".tvt-key-line").first().evaluate((el) => getComputedStyle(el).color);
+      check("words over the artwork are white in light mode too", /^rgba?\(255, 255, 255/.test(dark), dark);
+      await tab(page, "Watching");
+    });
     await step("episode stars and rewatches", async () => {
       await page.getByText("The Lantern Coast").first().click();
       await page.waitForTimeout(1200);
@@ -302,7 +390,11 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       const p = await sheet(page).boundingBox();
       check("a title fills the screen, its artwork edge to edge", p.width === 393 && p.height >= 852 && w.width === 393 && w.height > 540, JSON.stringify([p, w]));
       check("the artwork is a poster without writing on it", /\/w780\/a101/.test(await sheet(page).locator(".tvt-key-art img").first().getAttribute("src")));
+      await page.locator(".tvt-log-row").click();
+      await page.waitForTimeout(400);
       await page.getByRole("button", { name: "One more" }).first().click();
+      await page.waitForTimeout(300);
+      await page.getByRole("button", { name: "Done" }).click();
       await page.waitForTimeout(300);
       check("a full rewatch is counted", (await saved("show101")).rewatches === 1);
       await sheet(page).getByText("Low Water").first().click();
@@ -369,6 +461,76 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       await page.waitForTimeout(400);
       check("and so does the button", (await opened()) === 0);
     });
+    await step("More", async () => {
+      await page.getByText("The Lantern Coast").first().click();
+      await page.waitForTimeout(1200);
+      const more = page.locator(".tvt-more"), text = () => sheet(page).innerText();
+      check("schedule, facts, Trakt and IMDb are folded under More", /Schedule · Did you know · Trakt · IMDb/.test(await more.innerText()) && !/Next to air|On Trakt|See It on IMDb/.test(await text()), await more.innerText());
+      await more.click();
+      await page.waitForTimeout(500);
+      const all = await text();
+      check("and all there when it's opened", ["Next to air", "Did You Know", "Island Critics Prize", "On Trakt", "See It on IMDb"].every((t) => all.includes(t)));
+      await more.click();
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(400);
+    });
+    await step("search", async () => {
+      await page.getByRole("button", { name: "Search", exact: true }).click();
+      const on = () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") || "");
+      check("search is one tap from Watching, ready to type", (await on()) === "Shows, Movies and More", await on());
+      await page.keyboard.type("wind");
+      await page.waitForTimeout(1200);
+      check("and finds titles", (await page.locator("main").innerText()).includes("Windward"));
+      await shoot(page, "search-results");
+      await tab(page, "Explore");
+      check("Explore opens on its pictures, not the search", (await page.locator(".tvt-key-row").count()) === 1 && (await page.locator(".tvt-search").count()) === 0);
+      await tab(page, "Books");
+      await page.getByRole("button", { name: "Search", exact: true }).click();
+      check("on Books, it searches books", (await on()) === "Title, author or ISBN", await on());
+      await tab(page, "Watching");
+    });
+    await step("Settings", async () => {
+      const at = () => sheet(page).locator("h2").first().innerText();
+      const go = async (name) => { await sheet(page).getByRole("button", { name }).last().click(); await page.waitForTimeout(300); };
+      await page.getByRole("button", { name: "Settings" }).first().click();
+      await page.waitForTimeout(400);
+      check("Settings is seven rows", (await sheet(page).locator(".tvt-set-row").count()) === 7, String(await sheet(page).locator(".tvt-set-row").count()));
+      check("nothing on it unfolds, and TMDB's notice is there", (await sheet(page).locator("[aria-expanded]").count()) === 0 && (await sheet(page).innerText()).includes("not endorsed or certified by TMDB"));
+      await sheet(page).getByLabel("Country").selectOption("GB");
+      await sheet(page).getByRole("radio", { name: "Dark" }).click();
+      const state = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("tvt:v1")); return [s.region, s.theme, document.body.dataset.theme]; });
+      check("country and appearance change right there", state.join() === "GB,dark,dark", state.join());
+      await sheet(page).getByLabel("Country").selectOption("JM");
+      await sheet(page).getByRole("radio", { name: "Auto" }).click();
+      await go(/^Services/); await go(/^Trakt/);
+      check("a page goes back one at a time", (await at()) === "Trakt");
+      await go("Back to Services"); await go("Back to Settings");
+      await go(/^About/);
+      const about = await sheet(page).innerText();
+      check("the version and maker's tag are there once", about.split("Workflow Coaching").length === 2 && about.split(/Version 2/).length === 2 && /Open source/.test(about));
+      await go("Back to Settings");
+      await go(/^Your Data/);
+      const had = await page.evaluate(() => JSON.parse(localStorage.getItem("tvt:v1")).items.length);
+      const count = () => page.evaluate(() => JSON.parse(localStorage.getItem("tvt:v1")).items.length);
+      await go("Erase Everything");
+      check("erasing asks first", (await page.getByRole("alertdialog").count()) === 1 && (await count()) === had);
+      await page.getByRole("button", { name: "Erase", exact: true }).click();
+      await page.waitForTimeout(500);
+      const left = await count();
+      await page.getByRole("button", { name: "Undo" }).click();
+      await page.waitForTimeout(400);
+      check("and Undo brings it all back", left === 0 && (await count()) === had, `${left}, ${await count()} of ${had}`);
+      const bare = await open("light", { key: "" });
+      await bare.getByRole("button", { name: "Settings" }).first().click();
+      await bare.waitForTimeout(400);
+      const text = await sheet(bare).innerText();
+      check("without a key or an account, Settings points to both", text.includes("Add a TMDB key") && text.includes("Sign in to save your list online"));
+      await shoot(bare, "settings-new");
+      await sheet(bare).getByRole("button", { name: /^Services/ }).click();
+      await bare.waitForTimeout(300);
+      check("and goes straight to the key", (await sheet(bare).getByLabel("TMDB API key").count()) === 1);
+      await bare.context().close();
+    });
     await step("a list as posters, filtered", async () => {
       await tab(page, "Profile");
       await page.getByRole("button", { name: /^Watched/ }).last().click();
@@ -389,9 +551,13 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       await tab(page, "Watching");
       await page.getByRole("button", { name: /A Quiet Tide/ }).last().click();
       await page.waitForTimeout(900);
-      await sheet(page).evaluate((el) => { el.scrollTop = 520; });
       await shoot(page, "movie");
+      await page.locator(".tvt-log-row").click();
+      await page.waitForTimeout(400);
+      await shoot(page, "movie-log");
       await page.getByRole("button", { name: "Watched It Again Today" }).click();
+      await page.waitForTimeout(300);
+      await page.getByRole("button", { name: "Done" }).click();
       await page.waitForTimeout(300);
       check("a movie watched again counts one more", (await saved("film201")).rewatches === 3);
       await page.keyboard.press("Escape");
@@ -399,8 +565,7 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
     });
     await step("spoilers hidden", async () => {
       await page.getByRole("button", { name: "Settings" }).first().click();
-      await page.getByText("Spoilers", { exact: true }).click();
-      await page.getByRole("radio", { name: "Hide" }).click();
+      await page.getByRole("switch", { name: "Hide Spoilers" }).click();
       await page.keyboard.press("Escape");
       await page.waitForTimeout(400);
       await page.getByText("The Lantern Coast").first().click();
@@ -428,6 +593,39 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       await page.waitForTimeout(600);
       check("and shuts again", (await box.boundingBox()).height < 80);
     });
+    await step("the logging sheet", async () => {
+      await tab(page, "Watching");
+      await page.getByText("Salt & Cedar").first().click();
+      await page.waitForTimeout(900);
+      await page.locator(".tvt-log-row").click();
+      await page.waitForTimeout(400);
+      const stars = await sheet(page).getByRole("slider", { name: "Rating" }).boundingBox();
+      await page.mouse.click(stars.x + stars.width * 0.79, stars.y + stars.height / 2);
+      await sheet(page).getByRole("checkbox", { name: "Favourites" }).click();
+      await sheet(page).getByRole("radio", { name: "Watchlist" }).click();
+      await page.waitForTimeout(300);
+      const it = await saved("show104");
+      check("one sheet sets the stars, the lists and the status", it.rating === 4 && it.lists?.join() === "Favourites" && it.status === "watchlist", JSON.stringify([it.rating, it.lists, it.status]));
+      await sheet(page).getByRole("radio", { name: "Watching" }).click();
+      await sheet(page).getByRole("checkbox", { name: "Favourites" }).click();
+      await page.getByRole("button", { name: "Done" }).click();
+      await page.waitForTimeout(400);
+      check("and the row on the page says so", /Watching/.test(await page.locator(".tvt-log-row").innerText()) && !(await saved("show104")).lists?.length);
+      await sheet(page).getByText("Blue Mahoe").first().click();
+      await page.waitForTimeout(900);
+      await page.locator(".tvt-log-row").click();
+      await page.waitForTimeout(400);
+      check("a title you haven't got has only its statuses", (await sheet(page).getByRole("slider").count()) === 0);
+      await sheet(page).getByRole("radio", { name: /Watchlist/ }).click();
+      await page.waitForTimeout(600);
+      check("picking one adds it and shows the rest", (await sheet(page).getByRole("slider").count()) === 1 && (await page.evaluate(() => JSON.parse(localStorage.getItem("tvt:v1")).items.some((i) => i.title === "Blue Mahoe" && i.status === "watchlist"))));
+      await page.getByRole("button", { name: "Undo" }).click();
+      await page.waitForTimeout(300);
+      await page.getByRole("button", { name: "Done" }).click();
+      await page.waitForTimeout(300);
+      await page.getByRole("button", { name: "Close" }).last().click();
+      await page.waitForTimeout(400);
+    });
     for (const round of [1, 2]) await step(`Bingers import, time ${round}`, async () => {
       await tab(page, "Profile");
       await page.getByRole("button", { name: /Import from Bingers/ }).click();
@@ -452,8 +650,8 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       await tab(p, "Profile");
       await p.getByRole("button", { name: "Settings" }).first().click();
       await p.waitForTimeout(400);
-      const row = p.getByRole("button", { name: /^Account & Sync/ });
-      if ((await row.getAttribute("aria-expanded")) === "false") await row.click();
+      await p.getByRole("button", { name: /Sign in to save your list online/ }).last().click();
+      await p.waitForTimeout(300);
       await p.getByRole("radio", { name: "Sign In" }).click();
       await p.getByLabel("Email", { exact: true }).fill("sample@example.com");
       await p.getByLabel("Password", { exact: true }).fill("made-up-password");

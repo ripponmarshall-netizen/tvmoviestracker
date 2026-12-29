@@ -10,7 +10,7 @@
      season, popular and top rated, straight from AniList, and anime search.
      A title opened from there is matched to its TMDB show (for posters,
      episodes and tracking) when there's a TMDB key.
-   - Settings → AniList: your public AniList list brought into the library.
+   - Settings → Services → AniList: your public AniList list brought into the library.
      AniList splits a show into one entry per season (or cour); TMDB keeps
      one show with seasons. Each entry is matched to its TMDB show, by its
      own name or else its prequel's, and your progress through the entries
@@ -796,7 +796,7 @@ function AnilistSettings({ getItems, tmdbKey, onImport }) {
       </div>
       {step && <div className="tvt-pop" role="status" style={{ fontSize: 12, color: "var(--ink-dim)", marginTop: 8 }}>{step}</div>}
       <div style={{ fontSize: 12, color: "var(--ink-faint)", lineHeight: 1.5, marginTop: 8 }}>
-        {!tmdbKey ? "Importing needs the TMDB key (above), to find each anime's show and seasons. " : ""}
+        {!tmdbKey ? "Importing needs your TMDB key (in Services), to find each anime's show and seasons. " : ""}
         Your list must be public. Specials and OVAs are left out.
         {conf.imported > 0 && !step && ` Last imported ${fmtAgo(conf.imported)}.`}
       </div>
