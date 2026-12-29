@@ -3,15 +3,17 @@
    Explore, and the wide cards for shelves.
 
    On a phone the picture is a poster with no writing on it, which TMDB has
-   for most titles (KeyArt puts the title over it in the app's own type);
-   failing that, and on anything wider, it's the title's 16:9 still. */
+   for most titles; failing that, and on anything wider, it's the title's
+   16:9 still. Over it goes the title's own logo (TitleName), or its name in
+   the app's type where TMDB hasn't a logo that would read there. */
 const { useState: useStateKa, useEffect: useEffectKa, useRef: useRefKa } = React;
 
-/* ============ Posters without writing ============
-   kind:id → { at, p }: the path, or "" where TMDB hasn't one. */
+/* ============ Posters without writing, and logos ============
+   kind:id → { at, p, l }: the paths, or "" where TMDB hasn't one. */
 const ART_STORE = "tvt:art:v1";
 const ART_MAX = 500;
 const ART_FRESH_MS = 30 * DAY_MS;
+const NO_ART = { p: "", l: "" };
 let artMem = null;
 const artInflight = new Set(), artFailed = new Set();
 function artAll() {
@@ -21,28 +23,100 @@ function artAll() {
 /* TMDB lists its images best-voted first; ones too small or an odd shape
    for a phone's width are passed over. */
 const plainPoster = (posters) => (posters || []).find((p) => !p.iso_639_1 && p.file_path && p.width >= 700 && Math.abs(p.width / p.height - 2 / 3) < 0.05)?.file_path || "";
-function keepArt(k, p) {
+/* The English logo. TMDB draws one kept as an SVG as a PNG if asked. */
+function titleLogo(logos) {
+  const en = (logos || []).filter((l) => l.iso_639_1 === "en" && l.file_path && l.width > l.height * 0.7);
+  return (en.find((l) => !/\.svg$/i.test(l.file_path)) || en[0])?.file_path.replace(/\.svg$/i, ".png") || "";
+}
+function keepArt(k, p, l) {
   const all = artAll();
-  all[k] = { at: Date.now(), p };
+  all[k] = { at: Date.now(), p, l };
   const keys = Object.keys(all);
   if (keys.length > ART_MAX) keys.sort((a, b) => all[a].at - all[b].at).slice(0, keys.length - ART_MAX).forEach((x) => delete all[x]);
   try { localStorage.setItem(ART_STORE, JSON.stringify(all)); } catch { try { localStorage.removeItem(ART_STORE); } catch {} }
 }
-/* The path, "" for none, or undefined while it's being looked for. */
-function usePlainPoster(kind, id, key) {
+/* { p, l }, each the path, "" for none, or undefined while it's being
+   looked for (up to 2.3 only `p` was kept, so `l` is fetched once more). */
+function useArt(kind, id, key) {
   useDetailsVersion();
   const k = id && key ? `${kind}:${id}` : "";
   const c = k ? artAll()[k] : null;
   useEffectKa(() => {
-    if (!k || artInflight.has(k) || (c && Date.now() - c.at < ART_FRESH_MS)) return;
+    if (!k || artInflight.has(k) || (c && c.l !== undefined && Date.now() - c.at < ART_FRESH_MS)) return;
     artInflight.add(k);
     artFailed.delete(k);
-    tmdbGet(`/${kind}/${id}/images`, { include_image_language: "null" }, key)
-      .then((r) => keepArt(k, plainPoster(r.posters)))
+    tmdbGet(`/${kind}/${id}/images`, { include_image_language: "en,null" }, key)
+      .then((r) => keepArt(k, plainPoster(r.posters), titleLogo(r.logos)))
       .catch(() => artFailed.add(k))
       .finally(() => { artInflight.delete(k); notifyDetails(); });
   }, [k]);
-  return c ? c.p : k && !artFailed.has(k) ? undefined : "";
+  if (!k) return NO_ART;
+  return artFailed.has(k) ? { ...NO_ART, ...c } : c || {};
+}
+
+/* ============ A title's name over its artwork ============
+   Its logo, once it's known to read on dark artwork: one drawn in black is
+   redrawn in white, and one that's a solid box isn't used. The name in type
+   stands in where there's no logo, or if finding it takes over a second (so
+   it never swaps under your eyes). */
+const LOGO_WAIT_MS = 1200;
+const logoLook = new Map(); // address → "plain", "none" or the white one as a data: URL
+function judgeLogo(img) {
+  try {
+    const w = 96, h = Math.max(1, Math.round((w * img.naturalHeight) / img.naturalWidth));
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const g = c.getContext("2d", { willReadFrequently: true });
+    g.drawImage(img, 0, 0, w, h);
+    const px = g.getImageData(0, 0, w, h).data;
+    let ink = 0, dark = 0, light = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      if (px[i + 3] < 128) continue;
+      const y = (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255;
+      ink++;
+      if (y < 0.24) dark++; else if (y > 0.6) light++;
+    }
+    if (!ink || ink > w * h * 0.94) return "none";
+    // Light letters on a dark plate read as they are.
+    return dark > ink * 0.5 && light < ink * 0.12 ? whiteLogo(img) : "plain";
+  } catch { return "plain"; }
+}
+/* The same shape in white. Not a CSS filter: one on these pictures crashes
+   Safari's engine (WebKit 26 on Linux, where the tests run). */
+function whiteLogo(img) {
+  const c = document.createElement("canvas");
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const g = c.getContext("2d");
+  g.drawImage(img, 0, 0, c.width, c.height);
+  g.globalCompositeOperation = "source-in";
+  g.fillStyle = "#fff";
+  g.fillRect(0, 0, c.width, c.height);
+  return c.toDataURL("image/png");
+}
+function TitleName({ title, kind, id, tmdbKey, as: Tag = "span" }) {
+  const path = useArt(kind, id, tmdbKey).l;
+  const src = path ? posterUrl(path, "w500") : "";
+  const [, redraw] = useStateKa(0);
+  const [late, setLate] = useStateKa(false);
+  const look = path === undefined ? "" : src ? logoLook.get(src) || "" : "none";
+  const waiting = !look && !late;
+  useEffectKa(() => {
+    if (!waiting) return;
+    const t = setTimeout(() => setLate(true), LOGO_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [waiting, title]);
+  const settle = (how) => { logoLook.set(src, how); redraw((n) => n + 1); };
+  const white = look.startsWith("data:");
+  const logo = !late && (look === "plain" || white);
+  return (
+    <Tag className={"tvt-key-title" + (logo ? " is-logo" : waiting ? " is-waiting" : "")}>
+      <span className={logo ? "sr-only" : undefined}>{title}</span>
+      {src && look !== "none" && !late && (
+        <img key={white ? "white" : src} src={white ? look : src} alt="" crossOrigin="anonymous" decoding="async" className={"tvt-key-logo" + (white ? " is-white" : "")}
+          onLoad={(e) => { if (!look) settle(judgeLogo(e.currentTarget)); }} onError={() => settle("none")} />
+      )}
+    </Tag>
+  );
 }
 
 /* Is the screen a phone's, held upright? */
@@ -59,7 +133,7 @@ function useTall() {
 
 /* The picture itself, filling its (positioned) parent. */
 function KeyArt({ kind, id, tmdbKey, title, backdrop, banner, poster, img, tall }) {
-  const plain = usePlainPoster(kind, tall ? id : null, tmdbKey);
+  const plain = useArt(kind, tall ? id : null, tmdbKey).p;
   const [failed, setFailed] = useStateKa("");
   const wide = backdrop ? backdropUrl(backdrop, "w1280") : banner || (poster ? posterUrl(poster, "w780") : img || "");
   // Nothing until it's known which, rather than one and then the other.
@@ -106,7 +180,7 @@ function UpNextHero({ item, d, tmdbKey, onOpen, onTick, onMore }) {
         <span aria-hidden className="tvt-key-shade" />
         <span className="tvt-key-text" style={{ paddingBottom: info.canTick ? 74 : 16 }}>
           <span className="tvt-key-eyebrow">{kindLine}</span>
-          <span className="tvt-key-title">{item.title}</span>
+          <TitleName key={item.id} title={item.title} kind={item.kind} id={item.tmdbId} tmdbKey={tmdbKey} />
           <span key={info.line} className="tvt-key-line tvt-pop"><span className="mono" style={{ fontWeight: 600 }}>{info.line}</span>{info.sub && ` · ${info.sub}`}</span>
           {info.progress != null && <ProgressBar value={info.progress} height={3} style={{ width: 150, maxWidth: "60%", marginTop: 10 }} />}
         </span>
@@ -186,7 +260,7 @@ function FeatureRow({ tiles, label, tmdbKey, statusOf, onOpen, onAdd }) {
                 <span aria-hidden className="tvt-key-shade" />
                 <span className="tvt-key-text" style={{ paddingBottom: 88 }}>
                   <span className="tvt-key-eyebrow">#{i + 1} {label}</span>
-                  <span className="tvt-key-title">{t.title}</span>
+                  <TitleName title={t.title} kind={t.kind} id={Math.abs(i - at) < 2 ? t.tmdbId : null} tmdbKey={tmdbKey} />
                   <span className="tvt-key-line">{[kind, animeMeta(t)].filter(Boolean).join(" · ")}</span>
                 </span>
               </button>
@@ -206,4 +280,4 @@ function FeatureRow({ tiles, label, tmdbKey, statusOf, onOpen, onAdd }) {
   );
 }
 
-Object.assign(window, { usePlainPoster, plainPoster, useTall, KeyArt, useOverHeader, UpNextHero, UpNextCard, StillCard, SkeletonStills, FeatureRow });
+Object.assign(window, { plainPoster, titleLogo, TitleName, useTall, KeyArt, useOverHeader, UpNextHero, UpNextCard, StillCard, SkeletonStills, FeatureRow });

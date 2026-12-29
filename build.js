@@ -24,6 +24,7 @@ const FILES = [
   "lists.jsx",
   "episodes.jsx",
   "keyart.jsx",
+  "logsheet.jsx",
   "detail.jsx",
   "browse.jsx",
   "profile.jsx",
@@ -32,6 +33,7 @@ const FILES = [
   "importcsv.jsx",
   "bingers.jsx",
   "books.jsx",
+  "settings.jsx",
   "app.jsx",
 ];
 const OUT = "build/app.js";
