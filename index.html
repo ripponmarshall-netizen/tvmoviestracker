@@ -21,7 +21,7 @@
          back to a snapshot of the page. -->
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="preload" href="vendor/figtree.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="styles.css?v=2.3.1" />
+    <link rel="stylesheet" href="styles.css?v=2.3.2" />
     <script>
       // Apply the saved theme before first paint, so light-theme users
       // don't get a flash of dark.
@@ -71,6 +71,7 @@
           var el = document.getElementById("tvt-splash-sub");
           if (el) el.textContent = text;
         };
+        var failedFile = false;
         var slow = setTimeout(function () {
           sub("Still loading… check your connection");
         }, 12000);
@@ -78,14 +79,20 @@
         var said = setTimeout(function () {
           sub("Loading…");
         }, 2500);
-        // No terminal on a phone: if a script fails to compile or crashes
-        // on start, say so on the splash instead of loading forever.
+        // No terminal on a phone: if a script can't be fetched, or crashes on
+        // start, say so on the splash instead of loading forever. One that
+        // couldn't be fetched is tried again once there's a connection.
         window.addEventListener("error", function (e) {
           if (!document.getElementById("tvt-splash")) return;
+          var file = e && e.target && e.target.tagName === "SCRIPT";
+          if (!file && e && e.target !== window) return; // a picture, say
           clearTimeout(slow);
           clearTimeout(said);
-          sub("Couldn't start: " + ((e && e.message) || "script error"));
-        });
+          if (failedFile) return;
+          failedFile = file;
+          sub(file ? "Couldn't load the app. Check your connection, then open it again" : "Couldn't start: " + ((e && e.message) || "script error"));
+          if (file) window.addEventListener("online", function () { location.reload(); });
+        }, true);
         window.tvtSplashDone = function () {
           window.tvtSplashDone = function () {};
           clearTimeout(slow);
@@ -163,34 +170,14 @@
     </div>
     <div id="root"></div>
 
-    <!-- React and Babel, kept here (not on a CDN) so the app starts with
-         nothing but its own address. Same files as unpkg's react@18.3.1,
-         react-dom@18.3.1 and @babel/standalone@7.29.0. -->
+    <!-- React, kept here (not on a CDN) so the app starts with nothing but
+         its own address: the same files as unpkg's react@18.3.1 and
+         react-dom@18.3.1. Then the app: build/app.js, which GitHub makes from
+         the .jsx files (build.js) after each change to them.
+         ?v= is APP_VERSION (app.jsx); change them together. -->
     <script src="vendor/react.production.min.js"></script>
     <script src="vendor/react-dom.production.min.js"></script>
-    <script src="vendor/babel.min.js"></script>
-    <!-- Add a new .jsx file here (before app.jsx) and to ASSETS in sw.js.
-         ?v= is APP_VERSION (app.jsx); change both together. -->
-    <script type="text/babel" src="components.jsx?v=2.3.1"></script>
-    <script type="text/babel" src="tmdb.jsx?v=2.3.1"></script>
-    <script type="text/babel" src="tvmaze.jsx?v=2.3.1"></script>
-    <script type="text/babel" src="wikidata.jsx?v=2.3.1"></script>
-    <script type="text/babel" src="trakt.jsx?v=2.3.1"></script>
-    <script type="text/babel" src="anilist.jsx?v=2.3.1"></script>
-    <script type="text/babel" src="cloud.jsx?v=2.3.1"></script>
-    <script type="text/babel" src="watchlog.jsx?v=2.3.1"></script>
-    <script type="text/babel" src="lists.jsx?v=2.3.1"></script>
-    <script type="text/babel" src="episodes.jsx?v=2.3.1"></script>
-    <script type="text/babel" src="keyart.jsx?v=2.3.1"></script>
-    <script type="text/babel" src="detail.jsx?v=2.3.1"></script>
-    <script type="text/babel" src="browse.jsx?v=2.3.1"></script>
-    <script type="text/babel" src="profile.jsx?v=2.3.1"></script>
-    <script type="text/babel" src="activity.jsx?v=2.3.1"></script>
-    <script type="text/babel" src="recent.jsx?v=2.3.1"></script>
-    <script type="text/babel" src="importcsv.jsx?v=2.3.1"></script>
-    <script type="text/babel" src="bingers.jsx?v=2.3.1"></script>
-    <script type="text/babel" src="books.jsx?v=2.3.1"></script>
-    <script type="text/babel" src="app.jsx?v=2.3.1"></script>
+    <script src="build/app.js?v=2.3.2"></script>
 
     <script>
       if (

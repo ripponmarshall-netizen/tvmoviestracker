@@ -234,11 +234,14 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
   // The loading screen, held up by keeping back the last script.
   {
     const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, colorScheme: "light", serviceWorkers: "block" });
-    await ctx.route(/\/app\.jsx/, () => {});
+    await ctx.route(/\/app\.jsx?(\?|$)/, () => {});
     const page = await ctx.newPage();
     page.goto(url).catch(() => {});
     await page.waitForTimeout(1500);
-    await page.screenshot({ path: path.join(OUT, "loading.jpg"), type: "jpeg", quality: 78 });
+    // Safari counts the fonts as loading until the page is, which it never is here.
+    process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
+    await page.screenshot({ path: path.join(OUT, "loading.jpg"), type: "jpeg", quality: 78 }).catch((e) => console.log(`– loading screen: no picture (${e.message.split("\n")[0]})`));
+    delete process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY;
     await ctx.close();
   }
   for (const scheme of ["light", "dark"]) {
