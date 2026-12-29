@@ -234,7 +234,7 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
   // The loading screen, held up by keeping back the last script.
   {
     const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, colorScheme: "light", serviceWorkers: "block" });
-    await ctx.route(/\/app\.jsx/, () => {});
+    await ctx.route(/\/app\.jsx?(\?|$)/, () => {});
     const page = await ctx.newPage();
     page.goto(url).catch(() => {});
     await page.waitForTimeout(1500);

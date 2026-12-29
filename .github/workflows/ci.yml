@@ -13,8 +13,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - run: npm install --no-save --no-package-lock @babel/standalone@7.29.0
       - run: node check.js
+      - run: node build.js
       - run: node sync.test.js
       - run: node import.test.js
 
@@ -38,6 +38,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      # The app as GitHub will build it after the merge (build.yml).
+      - run: node build.js
+      - run: if [ -f build.js ]; then node build.js; fi
+        working-directory: .before
       - run: npm install --no-save --no-package-lock playwright@1.55.0
       - run: npx playwright install --with-deps webkit
       - if: matrix.side == 'after'

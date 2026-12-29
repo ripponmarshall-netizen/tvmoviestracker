@@ -20,39 +20,19 @@ const ASSETS = [
   "./index.html",
   "./manifest.json",
   "./styles.css",
-  "./components.jsx",
-  "./tmdb.jsx",
-  "./tvmaze.jsx",
-  "./wikidata.jsx",
-  "./trakt.jsx",
-  "./anilist.jsx",
-  "./cloud.jsx",
-  "./watchlog.jsx",
-  "./lists.jsx",
-  "./episodes.jsx",
-  "./keyart.jsx",
-  "./detail.jsx",
-  "./browse.jsx",
-  "./profile.jsx",
-  "./activity.jsx",
-  "./recent.jsx",
-  "./importcsv.jsx",
-  "./bingers.jsx",
-  "./books.jsx",
-  "./app.jsx",
+  "./build/app.js",
   "./icon.svg",
   "./icon-192.png",
   "./icon-512.png",
   "./apple-touch-icon.png",
 ];
 
-// React, Babel and the font, at pinned versions. They never change under
+// React and the font, at pinned versions. They never change under
 // the same name, so they are cache-first. Calls to Neon, TMDB, TVmaze,
 // Wikidata, Trakt, AniList and Open Library pass straight through.
 const VENDOR = [
   "./vendor/react.production.min.js",
   "./vendor/react-dom.production.min.js",
-  "./vendor/babel.min.js",
   "./vendor/figtree.woff2",
 ];
 
@@ -97,6 +77,14 @@ self.addEventListener("install", (e) => {
   e.waitUntil(precache().then(() => self.skipWaiting()));
 });
 
+// Files an older version kept that this one doesn't load (up to 2.3.1, the
+// .jsx files and Babel, 4 MB). By now this version's own are all stored.
+async function dropOld() {
+  const cache = await caches.open(CACHE);
+  const want = new Set([...ASSETS, ...VENDOR].map(keyOf));
+  await Promise.all((await cache.keys()).filter((r) => !want.has(r.url)).map((r) => cache.delete(r)));
+}
+
 // Only this app's own old caches go: other apps on the same address
 // (github.io) keep theirs here too.
 self.addEventListener("activate", (e) => {
@@ -110,6 +98,7 @@ self.addEventListener("activate", (e) => {
             .map((k) => caches.delete(k)),
         ),
       )
+      .then(dropOld)
       .then(() => self.clients.claim()),
   );
 });
@@ -135,10 +124,13 @@ function appFile(request) {
   });
   const cached = caches.open(CACHE).then((c) => c.match(key)).then((hit) =>
     hit || (request.mode === "navigate" ? caches.open(CACHE).then((c) => c.match(keyOf("./index.html"))) : undefined));
+  let answered = false;
+  network.then(() => { answered = true; }, () => { answered = true; });
   const slow = new Promise((resolve) => {
     setTimeout(resolve, Date.now() < slowUntil ? 0 : SLOW_MS);
   }).then(() => cached).then((hit) => {
-    if (!hit) return network;
+    // Answered in time: not a slow signal.
+    if (!hit || answered) return network;
     slowUntil = Date.now() + 30000;
     return hit;
   });

@@ -1,11 +1,11 @@
 /* sync.test.js — the promise sync makes, checked on each push: a list is
    never emptied or overwritten by signing in, or by either side losing its
    copy. Runs the merge rules from cloud.jsx on made-up titles.
-   Run: npm install --no-save @babel/standalone@7.29.0 && node sync.test.js */
+   Run: node sync.test.js */
 "use strict";
 const fs = require("fs");
 const assert = require("assert");
-const Babel = require("@babel/standalone");
+const Babel = require("./vendor/babel.min.js");
 
 const code = Babel.transform(fs.readFileSync("cloud.jsx", "utf8"), { presets: ["react"] }).code;
 const store = {};

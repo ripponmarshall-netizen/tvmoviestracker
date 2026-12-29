@@ -3,16 +3,15 @@
    have is removed or overwritten; and the same file twice changes nothing.
    Also how episode counts, Up Next's order and Recent Activity are worked
    out. Runs the app's own code on made-up titles.
-   Run: npm install --no-save @babel/standalone@7.29.0 && node import.test.js */
+   Run: node import.test.js */
 "use strict";
 const fs = require("fs");
 const assert = require("assert");
 const zlib = require("zlib");
-const Babel = require("@babel/standalone");
+const Babel = require("./vendor/babel.min.js");
 
-const html = fs.readFileSync("index.html", "utf8");
-const files = [...html.matchAll(/<script type="text\/babel" src="([^"?]+)/g)].map((m) => m[1]);
-const code = files.map((f) => Babel.transform(fs.readFileSync(f, "utf8"), { presets: ["react"], filename: f }).code).join("\n;\n");
+const { FILES } = require("./build.js");
+const code = FILES.map((f) => Babel.transform(fs.readFileSync(f, "utf8"), { presets: ["react"], filename: f }).code).join("\n;\n");
 const WANT = "normaliseItem,bingersRecords,readBingers,readImportFiles,unzipCsv,planImport,logWatches,watchTimes,episodeAgain,movieAgain,showAgain,withShowAgain,withEpisodeAgain,fullRewatches,epGet,epSet,cleanEpMap,placeOnTmdb,byWatched,watchingGroup,recentActivity,epRuns,detailsAll,watchKey,allLists,hallOfFame,activityStats,airsIn,seasonDates,setWatchTimes,mergeWatchLog";
 const none = () => {};
 const el = { setAttribute: none, addEventListener: none, removeEventListener: none, classList: { add: none, remove: none }, style: {} };
