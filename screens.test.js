@@ -368,7 +368,7 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
     });
     await step("a title's logo", async () => {
       const name = (p, title) => p.locator(".tvt-key-title", { hasText: title }).first();
-      const looks = (loc) => loc.evaluate((el) => ({ logo: el.classList.contains("is-logo"), white: !!el.querySelector(".is-white"), src: el.querySelector("img")?.src || "", text: el.innerText }));
+      const looks = (loc) => loc.evaluate((el) => ({ logo: el.classList.contains("is-logo"), white: !!el.querySelector(".is-white"), src: (el.querySelector("img")?.src || "").slice(0, 200), text: el.innerText }));
       const open = async (title) => { await page.getByText(title).first().click(); await page.waitForTimeout(1000); const l = await looks(name(sheet(page), title)); await page.keyboard.press("Escape"); await page.waitForTimeout(300); return l; };
       const hero = await looks(name(page, "The Lantern Coast"));
       check("a title's own logo stands in for its name, in English", hero.logo && !hero.white && /w500\/lw101\.png/.test(hero.src), JSON.stringify(hero));

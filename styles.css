@@ -892,11 +892,7 @@ button:focus-visible {
   max-height: var(--logo-h, 92px);
   margin: 0 auto;
   opacity: 1;
-  filter: drop-shadow(0 1px 14px rgba(0, 0, 0, 0.45));
   animation: tvtFadeIn 0.35s ease;
-}
-.tvt-key-title.is-logo .tvt-key-logo.is-white {
-  filter: brightness(0) invert(1) drop-shadow(0 1px 14px rgba(0, 0, 0, 0.45));
 }
 .tvt-key-line {
   margin-top: 7px;

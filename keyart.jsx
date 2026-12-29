@@ -56,11 +56,11 @@ function useArt(kind, id, key) {
 
 /* ============ A title's name over its artwork ============
    Its logo, once it's known to read on dark artwork: one drawn in black is
-   turned white, and one that's a solid box isn't used. The name in type
+   redrawn in white, and one that's a solid box isn't used. The name in type
    stands in where there's no logo, or if finding it takes over a second (so
    it never swaps under your eyes). */
 const LOGO_WAIT_MS = 1200;
-const logoLook = new Map(); // address → "plain", "white" or "none"
+const logoLook = new Map(); // address → "plain", "none" or the white one as a data: URL
 function judgeLogo(img) {
   try {
     const w = 96, h = Math.max(1, Math.round((w * img.naturalHeight) / img.naturalWidth));
@@ -78,8 +78,20 @@ function judgeLogo(img) {
     }
     if (!ink || ink > w * h * 0.94) return "none";
     // Light letters on a dark plate read as they are.
-    return dark > ink * 0.5 && light < ink * 0.12 ? "white" : "plain";
+    return dark > ink * 0.5 && light < ink * 0.12 ? whiteLogo(img) : "plain";
   } catch { return "plain"; }
+}
+/* The same shape in white. Not a CSS filter: one on these pictures crashes
+   Safari's engine (WebKit 26 on Linux, where the tests run). */
+function whiteLogo(img) {
+  const c = document.createElement("canvas");
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const g = c.getContext("2d");
+  g.drawImage(img, 0, 0, c.width, c.height);
+  g.globalCompositeOperation = "source-in";
+  g.fillStyle = "#fff";
+  g.fillRect(0, 0, c.width, c.height);
+  return c.toDataURL("image/png");
 }
 function TitleName({ title, kind, id, tmdbKey, as: Tag = "span" }) {
   const path = useArt(kind, id, tmdbKey).l;
@@ -94,12 +106,13 @@ function TitleName({ title, kind, id, tmdbKey, as: Tag = "span" }) {
     return () => clearTimeout(t);
   }, [waiting, title]);
   const settle = (how) => { logoLook.set(src, how); redraw((n) => n + 1); };
-  const logo = !late && (look === "plain" || look === "white");
+  const white = look.startsWith("data:");
+  const logo = !late && (look === "plain" || white);
   return (
     <Tag className={"tvt-key-title" + (logo ? " is-logo" : waiting ? " is-waiting" : "")}>
       <span className={logo ? "sr-only" : undefined}>{title}</span>
       {src && look !== "none" && !late && (
-        <img key={src} src={src} alt="" crossOrigin="anonymous" decoding="async" className={"tvt-key-logo" + (look === "white" ? " is-white" : "")}
+        <img key={white ? "white" : src} src={white ? look : src} alt="" crossOrigin="anonymous" decoding="async" className={"tvt-key-logo" + (white ? " is-white" : "")}
           onLoad={(e) => { if (!look) settle(judgeLogo(e.currentTarget)); }} onError={() => settle("none")} />
       )}
     </Tag>
