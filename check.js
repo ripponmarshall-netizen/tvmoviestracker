@@ -1,14 +1,14 @@
-/* check.js — CI's safety net for a no-build app. Babel compiles the JSX in
-   the browser, so a typo would otherwise only show up as a stuck splash on
-   the phone. Checks that every .jsx file index.html loads exists, compiles
-   and is precached by sw.js, that no two files declare the same top-level
-   name (they share one global scope: a repeated const stops the app
-   loading, a repeated function silently replaces the other), and that the
-   JSON and service worker parse.
-   Run: npm install --no-save @babel/standalone@7.29.0 && node check.js */
+/* check.js — the safety net before the app is built (build.js) and in CI.
+   Checks that every .jsx file is in build.js's list and compiles, that no two
+   declare the same top-level name (they share one scope: a repeated const
+   stops the app loading, a repeated function silently replaces the other),
+   that what index.html loads is there and kept for offline by sw.js, that the
+   version is the same everywhere, and that the JSON and service worker parse.
+   Run: node check.js */
 "use strict";
 const fs = require("fs");
-const Babel = require("@babel/standalone");
+const Babel = require("./vendor/babel.min.js");
+const { FILES, OUT } = require("./build.js");
 
 let failed = false;
 const fail = (msg) => {
@@ -47,15 +47,9 @@ const boundNames = (node) => {
 };
 const declaredIn = new Map(); // top-level name -> first file to declare it
 
-const versions = new Set(); // the ?v= on each script and the stylesheet
-const scripts = [...html.matchAll(/<script type="text\/babel" src="([^"?]+)(?:\?v=([^"]+))?"/g)].map((m) => {
-  versions.add(m[2]);
-  return m[1];
-});
-if (!scripts.length) fail("index.html loads no .jsx files");
-for (const file of scripts) {
+for (const file of FILES) {
   if (!fs.existsSync(file)) {
-    fail(`${file} is in index.html but doesn't exist`);
+    fail(`${file} is in build.js but doesn't exist`);
     continue;
   }
   try {
@@ -72,23 +66,27 @@ for (const file of scripts) {
   } catch (e) {
     fail(`${file}: ${e.message}`);
   }
-  if (!sw.includes(`"./${file}"`)) fail(`${file} is missing from ASSETS in sw.js (needed offline)`);
 }
 
 for (const file of fs.readdirSync(".").filter((f) => f.endsWith(".jsx"))) {
-  if (!scripts.includes(file)) fail(`${file} exists but index.html doesn't load it`);
+  if (!FILES.includes(file)) fail(`${file} exists but isn't in FILES in build.js`);
 }
 
 // A release's files must never mix with the last one's in the browser's
-// cache, so every address carries the version.
-versions.add((html.match(/href="styles\.css(?:\?v=([^"]+))?"/) || [])[1]);
+// cache, so the script and the stylesheet carry the version.
 const version = (fs.readFileSync("app.jsx", "utf8").match(/APP_VERSION = "([^"]+)"/) || [])[1];
-if (versions.size === 1 && versions.has(version)) ok(`version ${version} everywhere`);
-else fail(`index.html loads ?v=${[...versions].join(", ")} but APP_VERSION in app.jsx is ${version}`);
+for (const file of [OUT, "styles.css"]) {
+  const v = (html.match(new RegExp(`(?:src|href)="${file.replace(".", "\\.")}\\?v=([^"]+)"`)) || [])[1];
+  if (!v) fail(`index.html doesn't load ${file}?v=${version}`);
+  else if (v !== version) fail(`index.html loads ${file}?v=${v} but APP_VERSION in app.jsx is ${version}`);
+  else ok(`${file} is loaded as version ${version}`);
+}
 
-for (const src of [...html.matchAll(/(?:src|href)="(vendor\/[^"]+)"/g)].map((m) => m[1])) {
-  if (!fs.existsSync(src)) fail(`${src} is in index.html but doesn't exist`);
-  if (!sw.includes(`"./${src}"`)) fail(`${src} is missing from VENDOR in sw.js (needed offline)`);
+const loaded = [...html.matchAll(/<(?:script|link)[^>]*?(?:src|href)="([^":?]+)/g)].map((m) => m[1]);
+for (const src of loaded) {
+  // build/app.js is made after this check.
+  if (src !== OUT && !fs.existsSync(src)) fail(`${src} is in index.html but doesn't exist`);
+  if (/\.(js|css|woff2)$/.test(src) && !sw.includes(`"./${src}"`)) fail(`${src} is missing from ASSETS or VENDOR in sw.js (needed offline)`);
 }
 
 if (failed) process.exit(1);

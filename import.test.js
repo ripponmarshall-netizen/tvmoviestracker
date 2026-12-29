@@ -3,17 +3,16 @@
    have is removed or overwritten; and the same file twice changes nothing.
    Also how episode counts, Up Next's order and Recent Activity are worked
    out. Runs the app's own code on made-up titles.
-   Run: npm install --no-save @babel/standalone@7.29.0 && node import.test.js */
+   Run: node import.test.js */
 "use strict";
 const fs = require("fs");
 const assert = require("assert");
 const zlib = require("zlib");
-const Babel = require("@babel/standalone");
+const Babel = require("./vendor/babel.min.js");
 
-const html = fs.readFileSync("index.html", "utf8");
-const files = [...html.matchAll(/<script type="text\/babel" src="([^"?]+)/g)].map((m) => m[1]);
-const code = files.map((f) => Babel.transform(fs.readFileSync(f, "utf8"), { presets: ["react"], filename: f }).code).join("\n;\n");
-const WANT = "normaliseItem,bingersRecords,readBingers,readImportFiles,unzipCsv,planImport,logWatches,watchTimes,episodeAgain,movieAgain,showAgain,withShowAgain,withEpisodeAgain,fullRewatches,epGet,epSet,cleanEpMap,placeOnTmdb,byWatched,watchingGroup,recentActivity,epRuns,detailsAll,watchKey,allLists,hallOfFame,activityStats,airsIn";
+const { FILES } = require("./build.js");
+const code = FILES.map((f) => Babel.transform(fs.readFileSync(f, "utf8"), { presets: ["react"], filename: f }).code).join("\n;\n");
+const WANT = "normaliseItem,bingersRecords,readBingers,readImportFiles,unzipCsv,planImport,logWatches,watchTimes,episodeAgain,movieAgain,showAgain,withShowAgain,withEpisodeAgain,fullRewatches,epGet,epSet,cleanEpMap,placeOnTmdb,byWatched,watchingGroup,recentActivity,epRuns,detailsAll,watchKey,allLists,hallOfFame,activityStats,airsIn,seasonDates,setWatchTimes,mergeWatchLog";
 const none = () => {};
 const el = { setAttribute: none, addEventListener: none, removeEventListener: none, classList: { add: none, remove: none }, style: {} };
 const store = {};
@@ -149,6 +148,30 @@ test("Recent Activity: a day's episodes in one row, titles logged elsewhere, and
   assert.deepStrictEqual(r.tv.map((x) => [x.item.id, x.line]), [["t", "S1 · E4"], ["s", "S2 · E1–3"]]);
   assert.deepStrictEqual([r.movie.length, r.book[0].line], [0, "Finished"]);
   assert.strictEqual(app.epRuns([[1, 1], [1, 3], [2, 1]]), "S1 · E1, S1 · E3 and more");
+});
+test("dating a season never loses a rewatch", () => {
+  const show = title("dated", { season: 1, episode: 4 }), min = (d) => Date.UTC(2026, 10, d, 12) / 6e4, key = (e) => app.watchKey(show, 1, e);
+  app.mergeWatchLog({ [key(1)]: [min(2), min(20)], [key(2)]: [min(2), min(4), min(9)], [key(3)]: [min(2)] });
+  const list = [1, 2, 3, 4].map((n) => ({ n, date: "2026-11-01" }));
+  const on = (d) => app.setWatchTimes(app.seasonDates(show, 1, list, new Date(min(d) * 6e4)));
+  const count = () => [1, 2, 3, 4].map((e) => app.watchTimes(key(e)).length);
+  // The 10th is after episode 2's rewatches: its dates stay as they were.
+  on(10);
+  assert.deepStrictEqual(count(), [2, 3, 1, 1]);
+  assert.deepStrictEqual(app.watchTimes(key(2)), [min(2), min(4), min(9)]);
+  assert.ok(app.watchTimes(key(1)).includes(min(20)) && !app.watchTimes(key(1)).includes(min(2)));
+  // After every rewatch, twice over: nothing with a rewatch moves.
+  on(25); on(26);
+  assert.deepStrictEqual(count(), [2, 3, 1, 1]);
+  assert.ok(app.watchTimes(key(1)).includes(min(20)));
+  app.setWatchTimes(app.seasonDates(show, 1, list, "aired"));
+  assert.deepStrictEqual(count(), [2, 3, 1, 1]);
+});
+test("Most rewatched counts a show's repeat dates, not only the counts on it", () => {
+  const ev = [1, 2, 3].map((e) => ({ kind: "tv", id: "logged", season: 1, episode: e, at: Date.UTC(2026, 10, e), again: true }));
+  const shows = [title("logged", { season: 1, episode: 5 }), title("counted", { season: 1, episode: 5, epAgain: { 1: "11" } })];
+  const top = app.hallOfFame(shows, ev, {}).find((r) => r.k === "again");
+  assert.deepStrictEqual([top.item.id, top.value], ["logged", "3 episodes"]);
 });
 
 (async () => {

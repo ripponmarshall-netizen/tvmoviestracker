@@ -786,7 +786,8 @@ function CopiesSheet({ userId, sync, onRestore, onClose }) {
   );
 }
 
-function AccountSection({ session, sync, avatar, username, count, onBackup, onRestore }) {
+/* Under your picture and name, which Settings → You draws. */
+function AccountSection({ session, sync, count, onBackup, onRestore }) {
   const [copiesOpen, setCopiesOpen] = useStateS(false);
   if (!cloudOn) return null;
   if (!session) return <SignInForm count={count} onBackup={onBackup} />;
@@ -803,17 +804,9 @@ function AccountSection({ session, sync, avatar, username, count, onBackup, onRe
     cloudSignOut();
     showToast("Signed out. Your list stays on this device");
   };
-  const line = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
   return (
     <div>
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <Avatar src={avatar} name={username} email={session.user.email} size={44} />
-        <div style={{ minWidth: 0 }}>
-          <div style={{ ...line, fontSize: 14, fontWeight: 500 }}>{username || session.user.email}</div>
-          {username && <div style={{ ...line, fontSize: 12.5, color: "var(--ink-dim)" }}>{session.user.email}</div>}
-        </div>
-      </div>
-      <div aria-live="polite" className="tvt-inset" style={{ marginTop: 12 }}>
+      <div aria-live="polite">
         <div style={{ fontSize: 14, fontWeight: 500 }}>{many(status.saved ? status.saved.titles : status.count, "title")}{status.saved ? ` and ${many(status.saved.dates, "watch date")}` : ""} saved online</div>
         <div style={{ fontSize: 12.5, color: failed ? "var(--danger)" : "var(--ink-dim)", marginTop: 2, lineHeight: 1.4 }}>{syncLabel(status)}</div>
         {status.saved && status.state === "ok" && (

@@ -3,13 +3,20 @@
 A small installable web app (PWA) for keeping track of the shows and movies you're **watching**, **want to watch** and have **watched**, and the books you're **reading**. Four tabs along the bottom:
 
 - **Watching**: the show you logged last fills the top of the screen, with its next episode (rolling on to the next season) and a button to tick it; *Up Next*, the others you've logged lately, most recent first, as wide cards you can tick; *Not Started*, shows with no episode ticked yet; *Caught Up*, shows you've seen everything out of; your watchlist, titles like your recent ones, what you've finished lately and *On Hold*, what you haven't watched in a while. Each list folds away under its header, and its **•••** menu acts on all its shows (mark all caught up, move all to Watched or the Watchlist). Every row has a **•••** menu too: tick the next episode, *I'm Caught Up* (jump to the latest episode out), choose the episode you're on, rewatch it, add it to a list, *Stop Watching* (it waits in On Hold whatever airs), move or remove it.
-- **Explore**: today's trending titles, one filling the top of the screen at a time (swipe for the next), then search and shelves of what's popular on TMDB, for shows, movies or both. **Anime** swaps in AniList's shelves (trending, airing this season with each show's next-episode countdown, next season, all-time popular, top rated, films) and searches AniList, in English or Japanese names. A **+** on any search result puts it on your Watchlist without opening it.
+- **Explore**: today's trending titles, one filling the top of the screen at a time (swipe for the next), then shelves of what's popular on TMDB, for shows, movies or both. **Anime** swaps in AniList's shelves (trending, airing this season with each show's next-episode countdown, next season, all-time popular, top rated, films) and searches AniList, in English or Japanese names. A **+** on any search result puts it on your Watchlist without opening it.
 - **Books**: what you're *Reading* (the page you're on, out of how many, with a progress bar), *Want to Read* and *Read*, with how many books and pages you've read this year. Search [Open Library](https://openlibrary.org) by title, author or ISBN; **+** puts a book on Want to Read, and one it hasn't got can be added by hand. Tap a book for its sheet: status, your page (with −10/+10/+25/+50 and *I've Finished It*), rating, note, its description and its details to edit. **Import from Goodreads or StoryGraph** brings in either's CSV export.
 - **Profile**: your username and picture (the pencil edits them), with a small green tick beside the name once synced (tap it for details), library counts, *Recent Activity* (a drop-down of what you've logged lately, in tabs for shows, movies and books), total watch time split by shows and movies, *Your Lists* (any titles you like, each with a banner made from its posters), activity charts, top genres, awards for milestones, your library's lists (each with search, a sort, a filter, and rows or posters, remembered) and imports from Bingers or a CSV. Settings is the gear at the top of every screen.
 
-Tap any title and its page fills the screen: its artwork edge to edge (tap it for the poster), the title, and the one thing you'd do next, such as ticking the next episode. Close it with the ✕, by pulling down from the top, or by swiping in from the left edge. Below that: what it's about, your status, rating, dates and runtime, your progress and rating, how many times you've watched it, its lists, the season you're on as a shelf of stills, a show's episodes by season (your half stars and a count for each, dates for a whole season, names hidden until you've watched them if you turn that on in Settings), a chart of how its episodes rate, a link to IMDb, *Where to Watch* (the services with it in your country, from JustWatch), a show's schedule from TVmaze (your next episode by name, the next to air in your time zone, the latest out, and its days and channel), *Did You Know* from Wikidata (awards, box office against budget, what it's based on, who made it, where it was filmed and set, its series), *On Trakt* (Trakt's rating, watchers and plays), *On AniList* for anime (score, rank, studio, source, season, the next episode to the minute, tags, and its prequels, sequels and spin-offs, each a tap away) and more like it. Sign in to sync your list across devices. Pull down on any screen to refresh: it syncs and fetches what's on screen afresh from TMDB. The look is quiet, so the artwork is the colour on the screen: big pictures that fade into a neutral page, small type, plain rows split by hairlines, and a sunset accent for where you are, light and dark, with spring animations and sheets you can pull down to close. The loading screen is the logo and the name, and fades to the app the moment it's ready.
+The round button beside the tabs is **search**, one tap from anywhere: shows, movies and anime, or, on Books, books.
 
-There's no build step and nothing loads from a CDN: React, Babel and the font are in `vendor/`, and the `.jsx` files are compiled in the browser, so you can edit any file on GitHub (even from a phone) and the change is live once Pages redeploys. The `?v=` on each address in `index.html` is `APP_VERSION` in `app.jsx`; change both together (`check.js` checks) so a release never mixes with the last one's files.
+Tap any title and its page fills the screen: its artwork edge to edge (tap it for the poster) with the title's own logo over it, and the one thing you'd do next, such as ticking the next episode. Close it with the ✕, by pulling down from the top, or by swiping in from the left edge. Below that: what it's about, a row with your status, stars and lists, its rating, dates and runtime, your progress, the season you're on as a shelf of stills, a show's episodes by season (your half stars and a count for each, dates for a whole season, names hidden until you've watched them if you turn that on in Settings), a chart of how its episodes rate, *Where to Watch* (the services with it in your country, from JustWatch) and more like it.
+
+- **Log** (on that row) opens one sheet for logging it: the status, your stars, how many times you've watched it and when, and its lists. Each change saves as you make it.
+- **More**, at the foot of the page, unfolds the rest: a show's schedule from TVmaze (your next episode by name, the next to air in your time zone, the latest out, and its days and channel), *On AniList* for anime (score, rank, studio, source, season, the next episode to the minute, tags, and its prequels, sequels and spin-offs, each a tap away), *Did You Know* from Wikidata (awards, box office against budget, what it's based on, who made it, where it was filmed and set, its series), *On Trakt* (Trakt's rating, watchers and plays) and a link to IMDb.
+
+Sign in to sync your list across devices. Pull down on any screen to refresh: it syncs and fetches what's on screen afresh from TMDB. The look is quiet, so the artwork is the colour on the screen: big pictures, dark in both themes so logos and white type read on them, over a neutral page, small type, plain rows split by hairlines, and a sunset accent for where you are, light and dark, with spring animations and sheets you can pull down to close. The loading screen is the logo and the name, and fades to the app the moment it's ready.
+
+Nothing loads from a CDN and there's nothing to install. You edit the `.jsx` files on GitHub (even from a phone), and GitHub does the rest: `.github/workflows/build.yml` checks them, joins them into `build/app.js`, the one script the app loads, saves it to `main` and publishes it, a minute or two after your commit. If a change doesn't compile it stops there and the live app stays as it was; the **Actions** tab says why. Don't edit `build/app.js` itself: the next build replaces it, and a pull request can leave it alone. The `?v=` on `build/app.js` and `styles.css` in `index.html` is `APP_VERSION` in `app.jsx`; change them in one commit (`check.js` checks) so a release never mixes with the last one's files.
 
 ## Run it
 
@@ -20,19 +27,19 @@ There's no build step and nothing loads from a CDN: React, Babel and the font ar
 ### Title search and posters (TMDB)
 
 1. Make a free account at [themoviedb.org](https://www.themoviedb.org), then **Settings → API** and request a key (personal use).
-2. In the app: **Settings → Title search**, paste the *API Key* (or the longer *API Read Access Token*) and tap **Test**.
+2. In the app: **Settings → Services → TMDB**, paste the *API Key* (or the longer *API Read Access Token*) and tap **Test**.
 
 Explore, the title sheet's facts, Up Next's season roll-over and the watch-time stats all need the key; without it the app still tracks your list.
 
 ### Schedules (TVmaze)
 
-Nothing to set up: [TVmaze](https://www.tvmaze.com/api) is free and needs no key. A show is found by its IMDb or TVDB id (from TMDB's details), else by name and year. Its data is licensed CC BY-SA 4.0, so the title sheet links to TVmaze and **Settings → About → Credits** lists it, with TMDB, Neon and the open-source code the app uses.
+Nothing to set up: [TVmaze](https://www.tvmaze.com/api) is free and needs no key. A show is found by its IMDb or TVDB id (from TMDB's details), else by name and year. Its data is licensed CC BY-SA 4.0, so the title sheet links to TVmaze and **Settings → About** lists it, with TMDB, Neon and the open-source code the app uses.
 
 The key is stored on the device and, once you're signed in, in your profile, so other devices pick it up. It never goes in the repo.
 
 ### Where to Watch (JustWatch)
 
-JustWatch has no public API, so the data comes the licensed way: TMDB's `/watch/providers`, which is JustWatch's, in the same request as the title's details (so it needs the TMDB key). **Settings → Where to Watch** picks the country; it starts as Jamaica on a phone set to Jamaica's time zone. Where JustWatch lists nothing for your country, the sheet says so and shows the US. Tapping a service opens TMDB's page for the title, which links on to each one.
+JustWatch has no public API, so the data comes the licensed way: TMDB's `/watch/providers`, which is JustWatch's, in the same request as the title's details (so it needs the TMDB key). **Settings → Country** picks the country; it starts as Jamaica on a phone set to Jamaica's time zone. Where JustWatch lists nothing for your country, the sheet says so and shows the US. Tapping a service opens TMDB's page for the title, which links on to each one.
 
 ### Did You Know (Wikidata)
 
@@ -42,7 +49,7 @@ Nothing to set up: [Wikidata](https://www.wikidata.org) is free and needs no key
 
 Nothing to set up for the title sheet or Explore → Anime: [AniList](https://anilist.co)'s GraphQL API (`graphql.anilist.co`) is free, needs no key and answers any origin. A title counts as anime when TMDB has it as Animation in Japanese (`anime` in its details); its AniList entry is found by its Japanese name, then English, of the same type and year. A card opened from AniList is matched to its TMDB title (by its English, romaji or Japanese name against TMDB's name and original name, animated only, within a year), or, for a sequel AniList names "Season 2", its prequel's; that needs the TMDB key, and without one it's tracked as a title typed in. Links both ways are kept on the device (`tvt:anilist:v1`).
 
-**Settings → AniList → Import** brings in a public AniList list by username (needs the TMDB key). AniList has one entry per season or cour; TMDB one show with seasons. Each entry goes to its TMDB show (its own match, else its prequel's), your episodes across the seasons before it on that show are added up, and the total is laid onto TMDB's seasons, so *Season 2, episode 10 of 23* after a 24-episode first season lands on S2 · E10. The furthest entry decides the status: watching, paused or dropped are Watching (old ones fall into On Hold), planning is the Watchlist, completed is Watched only once TMDB has nothing more out. Scores out of 100 become stars; a finished movie's completion date goes into Activity. Specials, OVAs and dropped movies are left out, and the confirm dialog says how many didn't match. It goes through the same merge as a CSV import, with Undo.
+**Settings → Services → AniList → Import** brings in a public AniList list by username (needs the TMDB key). AniList has one entry per season or cour; TMDB one show with seasons. Each entry goes to its TMDB show (its own match, else its prequel's), your episodes across the seasons before it on that show are added up, and the total is laid onto TMDB's seasons, so *Season 2, episode 10 of 23* after a 24-episode first season lands on S2 · E10. The furthest entry decides the status: watching, paused or dropped are Watching (old ones fall into On Hold), planning is the Watchlist, completed is Watched only once TMDB has nothing more out. Scores out of 100 become stars; a finished movie's completion date goes into Activity. Specials, OVAs and dropped movies are left out, and the confirm dialog says how many didn't match. It goes through the same merge as a CSV import, with Undo.
 
 ### Books (Open Library)
 
@@ -55,14 +62,14 @@ Books are items like any other (`kind: "book"`), so they sync, back up and undo 
 ### Trakt
 
 1. Make a free API app at [trakt.tv → Your API Apps](https://trakt.tv/oauth/applications/new). Redirect URI: `urn:ietf:wg:oauth:2.0:oob`. JavaScript (CORS) origins: your Pages address, e.g. `https://<your-user>.github.io` (without it, the browser is refused).
-2. **Settings → Trakt**: paste its *Client ID*. That's enough for *On Trakt* on the title sheet.
+2. **Settings → Services → Trakt**: paste its *Client ID*. That's enough for *On Trakt* on the title sheet.
 3. To bring in your history, paste the *Client Secret* too and tap **Connect Trakt Account**: the app shows a code to enter at trakt.tv/activate. Then **Import from Trakt**.
 
 The import goes through the same merge as a CSV import (below): each show moves to the last episode you watched on Trakt (episodes before a progress reset don't count), with when you watched it, so Up Next and On Hold are right; watched movies go to Watched, your watchlist to the Watchlist, and ratings out of 10 become stars. Nothing goes back a step and Undo puts it all back. The Client ID, secret and sign-in stay on the device (`tvt:trakt:v1`); Trakt's sign-in now lasts a day and renews itself.
 
 ### Sign-in and sync (Neon)
 
-Already set up: `cloud.jsx` points at the Neon project *Nostalgiaa (TV Tracker)*, with [`neon/schema.sql`](neon/schema.sql) applied. In the app, **Settings → Account & Sync → New Account**, then an email and a password. The list on the phone is uploaded, with every date you've watched something, and the section says how many titles and watch dates are saved online. On another device, sign in with the same email and password.
+Already set up: `cloud.jsx` points at the Neon project *Nostalgiaa (TV Tracker)*, with [`neon/schema.sql`](neon/schema.sql) applied. In the app, **Settings →** your name **→ New Account**, then an email and a password. The list on the phone is uploaded, with every date you've watched something, and the section says how many titles and watch dates are saved online. On another device, sign in with the same email and password.
 
 - **Sign-in** is Neon Auth (email and password; *Forgot password* emails a code). Its session is a cookie from another site, which Safari keeps from **iOS 26.2**; on an older version the app says so and carries on without an account. Sign-in uses a password rather than an emailed link because on iPhone a link opens in Safari, which doesn't share sign-in with the Home Screen app.
 - **The data** goes through Neon's Data API. The two URLs at the top of `cloud.jsx` are public endpoints, not secrets; row-level security lets a signed-in person reach only their own rows, and nobody reaches any without signing in.
@@ -73,7 +80,7 @@ Already set up: `cloud.jsx` points at the Neon project *Nostalgiaa (TV Tracker)*
 
 | File | What it holds |
 | --- | --- |
-| `index.html` | Theme applied before first paint, the loading screen, script tags. If a script fails, the error appears on the loading screen. |
+| `index.html` | Theme applied before first paint, the loading screen, script tags. If a script fails, or can't be fetched, the loading screen says so. |
 | `styles.css` | Colour tokens (dark and light), layout tokens (`--page-max`, the side gutters `--pad-l`/`--pad-r`, which clear the notch in landscape and widen on iPad), the responsive grids (`.tvt-stats`, `.tvt-awards`, `.tvt-hero`), the rows (`.tvt-flat`, `.tvt-line`), the font (Figtree), spring easings, and every animation. |
 | `components.jsx` | Shared building blocks: `Card`, `SegToggle`, button styles, `ScreenTitle`, `SectionHeader`, `ProgressBar`, `ModalFrame` (sheets and dialogs), `showMenu` (action sheets), `FoldSection` and `useFold` (fold-away sections), `Picker` (a dropdown), `PullToRefresh`, `showToast`, `askConfirm`, `AnimatedRow`, `Collapse`, icons. |
 | `tmdb.jsx` | TMDB search, image URLs, title details (cached on the device) with where to watch them (`providersFor`, `setWatchRegion`), the Explore lists, and the episode maths (`nextEpisode`, `episodesWatched`, `airedEpisodes`, `latestAired`). |
@@ -82,8 +89,9 @@ Already set up: `cloud.jsx` points at the Neon project *Nostalgiaa (TV Tracker)*
 | `trakt.jsx` | Trakt: settings and device sign-in (`traktDeviceCode`, `traktWaitForSignIn`, token refresh), community stats (`useTraktStats`, `TraktSection`), your history as import records (`fetchTraktLibrary`), and the Settings panel (`TraktSettings`). |
 | `tvmaze.jsx` | TVmaze: finding a show (`findTvmazeId`), its next and latest episodes and schedule (cached on the device), episode names (`useTvmaze`), and the title sheet's Schedule section (`AirSection`). |
 | `cloud.jsx` | Neon: sign-in (`cloudAuth`), the Data API (`cloudData`), the merge (`mergeRemote`, `pendingRows`, `needsFullPull`), `useCloudSync`, the profile (`useProfileSync`: TMDB key, username, picture, settings), the watch history (`syncWatches`), the dated copies (`CopiesSheet`) and the account panel. |
-| `keyart.jsx` | The big pictures: artwork that fades into the page (`KeyArt`), TMDB's posters without writing on them (`usePlainPoster`, cached on the device), Watching's opening picture and wide cards (`UpNextHero`, `UpNextCard`), and Explore's (`FeatureRow`, `StillCard`). |
-| `detail.jsx` | A title's page (`TitleSheet`): artwork, the facts strip, status tiles, progress (with `EpisodePicker`, the season and episode dropdowns), rating, the poster full screen, more like this. |
+| `keyart.jsx` | The big pictures: artwork that fades into the page (`KeyArt`), TMDB's posters without writing on them and titles' logos (`useArt`, cached on the device; `TitleName` draws the logo, turned white if it's drawn in black, or the name in type), Watching's opening picture and wide cards (`UpNextHero`, `UpNextCard`), and Explore's (`FeatureRow`, `StillCard`). |
+| `detail.jsx` | A title's page (`TitleSheet`): artwork, the facts strip, status tiles, progress (with `EpisodePicker`, the season and episode dropdowns), the poster full screen, more like this, and what folds away under More (`extras`). |
+| `logsheet.jsx` | Logging a title: the row on its page (`LogRow`) and the sheet it opens (`LogSheet`). |
 | `episodes.jsx` | A show's episodes: the packed per-episode maps (`epGet`, `epSet`, `cleanEpMap`), how many times things were watched (`episodeAgain`, `movieAgain`, `showAgain`), TMDB's seasons (`loadSeasons`, `useSeasons`), and on the title sheet the times watched, the seasons, one episode's sheet and the ratings chart. |
 | `lists.jsx` | Your own lists (`allLists`, `withList`), the sheets to pick and edit them, and how each list screen is laid out (`useListView`). |
 | `browse.jsx` | The Watching and Explore screens (`watchingGroup` decides Up Next, Not Started, Caught Up or On Hold), and the poster cards and shelves they're built from. |
@@ -94,11 +102,14 @@ Already set up: `cloud.jsx` points at the Neon project *Nostalgiaa (TV Tracker)*
 | `books.jsx` | Books: Open Library search and lookups (`olSearch`, `useOlWork`, `useBookBackfill`), the Books tab (`BooksView`), the book sheet (`BookSheet`, with `PageSection`), book fields (`bookFields`, `bookStatusPatch`), matching (`findBook`) and the Goodreads and StoryGraph import (`bookRecords`, `planBookImport`, `BookImportSheet`). |
 | `importcsv.jsx` | CSV import: the parser, column matching (`CSV_HEADS`), merging into the library (`planImport`), matching titles on TMDB afterwards, and the import sheet. |
 | `bingers.jsx` | The Bingers import: opening the .zip (`unzipCsv`), its four files as records (`bingersRecords`), and shows TMDB numbers differently (`placeOnTmdb`). |
-| `app.jsx` | The data model, routing between tabs, the "•••" menus (`itemMenu`, `bulkMenu`), catching up (`catchUp`), the list screens, add/edit sheet, settings (with `CREDITS`, the attributions) and tab bar. |
+| `app.jsx` | The data model, routing between tabs, the "•••" menus (`itemMenu`, `bulkMenu`), catching up (`catchUp`), the list screens, add/edit sheet, and the tab bar with search beside it. |
+| `settings.jsx` | Settings: its first page and the ones it opens (`SETTINGS_PAGES`), the maker's tag and the credits (`CREDITS`). |
 | `neon/schema.sql` | The tables, functions and row-level security for sync. |
-| `vendor/` | React, ReactDOM, Babel and the Figtree font, at pinned versions. |
+| `build.js` | Makes `build/app.js` from the `.jsx` files (`FILES` lists them in order). GitHub runs it; `node build.js` does it by hand. |
+| `build/app.js` | Made by `build.js`: what the app loads. Not for editing. |
+| `vendor/` | React, ReactDOM and the Figtree font, at pinned versions, and Babel, which only `build.js` and the tests use. |
 | `sw.js` | Offline support. The app's own files are network-first, so a deploy shows up on the next reload; offline, or on a signal too slow to answer in 4 seconds, the saved copy opens. TMDB posters are cache-first (the latest 600). |
-| `check.js` | CI check: every `.jsx` file compiles, is precached and declares no name another file does. Runs on each push. |
+| `check.js` | Run before each build and in CI: every `.jsx` file is in `FILES`, compiles and declares no name another file does, and the version is the same everywhere. |
 | `sync.test.js` | CI test of the sync rules: signing in, or either side losing its copy, never empties a list or loses a watch date. |
 | `import.test.js` | CI test of the imports and counts: nothing you have is removed or overwritten, the same file twice changes nothing, rewatches aren't counted twice, and what comes first on Watching. |
 | `screens.test.js` | CI test in Safari's engine at an iPhone 15 Pro's size, over a made-up library: opens each screen, runs a Bingers import, and saves pictures of the branch and of `main` to compare (the run's *screens-after* and *screens-before* artifacts). |
@@ -121,11 +132,11 @@ Everything is saved on the device first, in `localStorage` under `tvt:v1`, so th
 
 They're only caches: each is dropped first if storage runs short. Pulling down to refresh fetches the lists and titles on screen, and the shows you're watching, straight away.
 
-**Settings → Backup & Import** saves a JSON backup of your titles and Activity history (on iPhone it opens the share sheet, so you can use *Save to Files*), and restores one.
+**Settings → Your Data** saves a JSON backup of your titles and Activity history (on iPhone it opens the share sheet, so you can use *Save to Files*), and restores one.
 
 ### Importing CSV files
 
-**Settings → Backup & Import → Import CSV** takes one or more CSV files: your ratings, library, watched history and lists, from a spreadsheet or another tracker's export (Letterboxd, IMDb, Trakt- or TV Time-style). Each file is read by its column names: it needs a *Title* or *Name* column, and uses any of type, year, TMDB or IMDb id (or a TMDB/IMDb URL), rating, status, season and episode, note and date added it finds (`CSV_HEADS` in `importcsv.jsx` lists the names it knows). Comma, semicolon and tab separators all work.
+**Settings → Your Data → From a CSV File** takes one or more CSV files: your ratings, library, watched history and lists, from a spreadsheet or another tracker's export (Letterboxd, IMDb, Trakt- or TV Time-style). Each file is read by its column names: it needs a *Title* or *Name* column, and uses any of type, year, TMDB or IMDb id (or a TMDB/IMDb URL), rating, status, season and episode, note and date added it finds (`CSV_HEADS` in `importcsv.jsx` lists the names it knows). Comma, semicolon and tab separators all work.
 
 For each file you say what it holds (it guesses from the file name), which decides where titles go when the file has no status column: *Ratings* and *Watched* into Watched, *Library* and *List* into the Watchlist. With *Library*, *List* or *Watched*, a show with episodes watched goes to Watching instead. A watch history with a row per episode (a show column plus season and episode numbers, or an `S02E05`-style code) becomes one show at the furthest episode watched, with the latest watch date as when you last watched it; a file named like `watches.csv` or `history.csv` is read as one. Where an *Episode* column holds names and another holds numbers, the numbers win. Each file shows how many shows it found episode progress for. Under each file the sheet lists the columns it read, and above the Import button where the titles will land, so a status or episode column it didn't recognise shows up before anything changes.
 
@@ -137,7 +148,7 @@ Signed in, each title is also a row in `tvt_items`, with the whole item in a `da
 
 **Watch dates** are rows in `tvt_watches`, one per episode or movie, and sync by adding: every date on any device is kept, on all of them. A date goes only when you take it off yourself (or clear *Watch dates*), which is remembered with when, so an old copy on another device can't bring it back. The database does the merging as well (`tvt_merge_dates`, in a trigger), so saving a shorter history can't shrink the one online, and an empty device sends nothing and is filled.
 
-**Dated copies.** A sync also copies mistakes, so once a day while you use the app the database copies the whole account into `tvt_copies` (titles, watch dates, settings): every copy for a week, then one a week for five weeks and one a month for a year, about 25 at most. **Settings → Account & Sync → Online Copies** lists them, makes one on demand, and goes back to one: *Add Back What's Missing* only adds, *Go Back to This Copy* makes everything as it was then, after saving how it is now. The database refuses to change a copy, or delete one in its first week.
+**Dated copies.** A sync also copies mistakes, so once a day while you use the app the database copies the whole account into `tvt_copies` (titles, watch dates, settings): every copy for a week, then one a week for five weeks and one a month for a year, about 25 at most. **Settings →** your name **→ Online Copies** lists them, makes one on demand, and goes back to one: *Add Back What's Missing* only adds, *Go Back to This Copy* makes everything as it was then, after saving how it is now. The database refuses to change a copy, or delete one in its first week.
 
 | Saved in Neon | On the device only |
 | --- | --- |
@@ -174,7 +185,7 @@ Signed in, each title is also a row in `tvt_items`, with the whole item in a `da
 
 ### Importing from Bingers
 
-**Profile → Import from Bingers** (also in Settings → Backup & Import) takes the .zip Bingers exports, as it is. It's opened on the device; nothing is uploaded. Its four files (`library.csv`, `watches.csv`, `ratings.csv`, `lists.csv`) bring:
+**Profile → Import from Bingers** (also in Settings → Your Data) takes the .zip Bingers exports, as it is. It's opened on the device; nothing is uploaded. Its four files (`library.csv`, `watches.csv`, `ratings.csv`, `lists.csv`) bring:
 
 - **History**: every episode and movie with its first and last watch dates, for Activity, and each show's progress.
 - **Rewatches**: its *plays* become counts on each episode and movie. A show whose every episode was seen again counts as a full rewatch, and one whose first episodes were is a rewatch under way.
@@ -198,7 +209,7 @@ A title only keeps when you last watched it, so Activity has its own history (`w
 
 - **Rewatch from the Start** (a show's ••• menu, once it has progress or is in Watched) puts it in Up Next as *Rewatching*, on its own counter (`rewatch` on the item). Each tick logs that episode again; your progress doesn't move. It ends after the last episode out (a show in Watched) or the one you'd got to, adding one to `rewatches`. **Stop Rewatching** ends it early.
 - **Watched It Again** (a watched movie's ••• menu or sheet, or *Watched Again* on an episode's) logs another viewing today, with Undo.
-- **− and +** beside a count, on the title sheet or an episode's, are for rewatches from before the app.
+- **− and +** beside a count, on the logging sheet or an episode's, are for rewatches from before the app.
 
 A tick on an episode already logged in the last 6 hours (`CORRECTION_MIN`) moves that date rather than adding a rewatch, so tick, undo, tick doesn't count twice. Rewatched episodes and movies add to Watch Time (at their runtime) and show on Activity's *Rewatches* tile.
 
@@ -220,23 +231,24 @@ A watched movie counts its TMDB runtime. A show counts the episodes up to your p
 
 The app is drawn for iPhone first and widens on iPad: the reading column is 640px on a phone, 780px from 700px wide and 880px from 1100px, with 24px gutters on iPad. Stats go from two across to four, awards from four to eight, and Up Next's big card from 16:10 to 21:9 (3:1 on a phone in landscape). The gutters are `max(gutter, safe-area inset)`, so in landscape nothing sits under the notch or Dynamic Island. Text is Figtree (served from `vendor/`), with San Francisco standing in until it loads. Screen titles are 26px, section titles 16.5px, rows 14.5px and notes 12px; weight, not size, does the ranking. Text fields stay at 16px, or iOS zooms in on them.
 
-The footer of Profile and **Settings → About** carry the maker's tag (`MAKER_TAG` in `app.jsx`, drawn by `MakerTag`).
+The footer of Profile and **Settings → About** carry the maker's tag (`MAKER_TAG` in `app.jsx`, drawn by `MakerTag` in `settings.jsx`).
 
 ## Adding features
 
 - **A new "•••" action**: add an entry to the `actions` in `itemMenu` (one title) or `bulkMenu` (a Watching section) in `app.jsx`.
 - **A new field** (e.g. platform): give it a default in `normaliseItem`, then add an input to `ItemSheet`. Old saved data, backups and synced rows pick up the default automatically; the database needs no change.
-- **A new status** (e.g. *Dropped*): add an entry to `STATUSES`. That gives it a list screen (Profile → Library), a status tile on the title sheet and a place in the edit sheet.
+- **A new status** (e.g. *Dropped*): add an entry to `STATUSES`. That gives it a list screen (Profile → Library), a status tile on the logging sheet and a place in the edit sheet.
 - **A new tab**: add it to `TABS` in `app.jsx` and a branch where `App` picks the screen.
 - **A new award**: add an entry to `BADGES` in `profile.jsx`, with the stat it reads (`of`) and its `goal`.
-- **A new data source or library**: credit it in `CREDITS` or `OPEN_SOURCE` in `app.jsx`.
+- **A new data source or library**: credit it in `CREDITS` or `OPEN_SOURCE` in `settings.jsx`.
 - **Another Wikidata fact**: add `["key", "P-number"]` to `WD_FACTS` in `wikidata.jsx` and a line for it in `wikidataFacts`.
 - **Another country for Where to Watch**: add its code to `REGIONS` in `app.jsx`.
 - **A new Explore shelf**: add a row to `EXPLORE` in `browse.jsx` with any TMDB list path (e.g. `/discover/tv?with_networks=213`).
 - **A CSV column the import doesn't know**: add its header (lower-case, letters and digits only) to the right field in `CSV_HEADS` in `importcsv.jsx`.
 - **A new one-tap button on a row**: add a case to `quickAction`. If it moves the title to another tab, the row folds away and an Undo toast appears automatically.
-- **A new file**: add a `<script type="text/babel">` tag before `app.jsx` in `index.html` and list it in `ASSETS` in `sw.js` (CI fails if you forget). Files share one global scope, so give hooks unique names, as `components.jsx` does (`useStateC`); CI fails if two files declare the same top-level name.
+- **A new file**: add it to `FILES` in `build.js`, before `app.jsx` (the check fails if you forget). Files share one global scope, so give hooks unique names, as `components.jsx` does (`useStateC`); CI fails if two files declare the same top-level name.
 - **More from TMDB** (cast, where to stream): `tmdbGet` in `tmdb.jsx` calls any endpoint, and each linked title has its `tmdbId`. For something on the title sheet, add it to `compactDetails` (and to the `append_to_response` in `loadDetails` if it's a sub-request).
+- **A setting**: a row in a `SettingsCard` on the first page if it's one control; else a page in `SETTINGS_PAGES` with a `SettingsLink` to it.
 - **A profile setting that follows you**: add a column to `tvt_profiles` (an `alter table … add column if not exists` in `schema.sql`) and one `useProfileField(userId, "column", value, setValue)` call in `App`.
 
 ## Motion cheatsheet

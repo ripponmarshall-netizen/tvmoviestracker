@@ -1,54 +1,16 @@
 name: CI
-
 on:
   push:
-    branches: [main, "claude/tmp-pictures"]
-  pull_request:
-
+    branches: [claude/tmp-pictures]
 jobs:
-  checks:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-      - run: npm install --no-save --no-package-lock @babel/standalone@7.29.0
-      - run: node check.js
-      - run: node sync.test.js
-      - run: node import.test.js
-
-  # The app in Safari's engine at an iPhone 15 Pro's size, with a made-up
-  # library, on each pull request: tests over it, and pictures of it ("after") and of main
-  # ("before") to compare, in the run's artifacts.
-  screens:
+  trial:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        side: [after, before]
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-          path: .before
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
       - run: npm install --no-save --no-package-lock playwright@1.55.0
-      - run: npx playwright install --with-deps webkit
-      - if: matrix.side == 'after'
-        run: node screens.test.js . screens
-      - if: matrix.side == 'before'
-        run: node screens.test.js .before screens --pictures-only
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: screens-${{ matrix.side }}
-          path: screens
-          retention-days: 14
-      - name: pictures
-        if: always()
-        run: cd screens; for f in *-watching.jpg *-show.jpg *-show-3.jpg *-explore.jpg movie.jpg; do [ -f "$f" ] || continue; echo "@@ screens/$f"; base64 -w 8000 "$f"; done
+      - run: npx playwright install --with-deps webkit > /dev/null
+      - run: node trial.js

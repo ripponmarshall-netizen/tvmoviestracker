@@ -1,9 +1,9 @@
-/* app.jsx — data, routing, the list screens, the add/edit sheet, settings
-   and the tab bar */
+/* app.jsx — data, routing, the list screens, the add/edit sheet and
+   the tab bar */
 const { useState, useEffect, useMemo, useRef } = React;
 
 const APP_NAME = "Nostalgiaa";
-const APP_VERSION = "2.3.0";
+const APP_VERSION = "2.4.0";
 // The maker's tag, in the footer of Profile and in Settings → About.
 const MAKER_TAG = "Workflow Coaching and Optimization";
 
@@ -228,7 +228,8 @@ function App() {
   const [listEdit, setListEdit] = useState(null); // { name } of the list being edited, "" for a new one
   const [filter, setFilter] = useState(initial.filter);
   const [explore, setExplore] = useState(initial.explore);
-  const [query, setQuery] = useState(""); // Explore's search
+  const [query, setQuery] = useState(""); // what's typed in the search
+  const [searching, setSearching] = useState(false); // the search screen, over Explore
   // The key as typed in Settings; `tmdbKey` is it once it's whole.
   const [keyText, setKeyText] = useState(initial.tmdbKey);
   const tmdbKey = validTmdbKey(keyText) ? keyText : "";
@@ -241,7 +242,7 @@ function App() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [detail, setDetail] = useState(null); // the title open in the title sheet
   const [editing, setEditing] = useState(null); // the item open in the edit sheet
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false); // or the page to open at
   const [csvOpen, setCsvOpen] = useState(false); // or "bingers"
   const [book, setBook] = useState(null); // the book open in the book sheet
   const [bookImportOpen, setBookImportOpen] = useState(false);
@@ -309,7 +310,7 @@ function App() {
     }
   }, [theme]);
 
-  React.useLayoutEffect(() => { window.scrollTo(0, 0); }, [tab, list]);
+  React.useLayoutEffect(() => { window.scrollTo(0, 0); }, [tab, list, searching]);
   // Which way the new tab's screen slides in: from the side its tab is on.
   const tabIndex = TABS.findIndex((t) => t.v === tab);
   const lastTab = useRef(tabIndex);
@@ -320,13 +321,31 @@ function App() {
   }, [tabIndex]);
   // Tapping the current tab goes back from a list, then scrolls to the top.
   const go = (t) => {
-    if (t === tab) {
+    setSearching(false);
+    if (t === tab && !searching) {
       if (list) { setList(null); return; }
       window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
       return;
     }
     setList(null);
     setTab(t);
+  };
+
+  // The round button beside the tabs: search from anywhere, for a book on
+  // Books, else shows, movies and anime. Drawn at once, inside the tap,
+  // because iOS only brings up the keyboard for a field focused during one.
+  const search = () => {
+    const books = tab === "books" && !list;
+    ReactDOM.flushSync(() => {
+      if (books) return;
+      setList(null);
+      setTab("explore");
+      setSearching(true);
+    });
+    if (books) window.scrollTo(0, 0);
+    const field = document.querySelector("#root .tvt-search");
+    field?.focus();
+    field?.select();
   };
 
   const replace = (item) => updateItems((prev) => prev.map((i) => (i.id === item.id ? item : i)));
@@ -527,7 +546,10 @@ function App() {
     if (!before) return;
     // Back to the episode before it; the first of a season is its episode 0.
     replace(normaliseItem(touch({ ...before, season: s, episode: e - 1, status: before.status === "watched" ? "watching" : before.status })));
-    showToast(`Back to before S${s} · E${e}`, { action: { label: "Undo", onClick: () => replace(touch(before)) } });
+    // Not watched, so the day it was ticked goes from Activity. An episode
+    // with rewatches keeps its dates: that's only moving your place.
+    const log = episodeAgain(before, s, e) ? null : setWatchTimes([[watchKey(before, s, e), []]]);
+    showToast(`Back to before S${s} · E${e}`, { action: { label: "Undo", onClick: () => { if (log) setWatchTimes(log); replace(touch(before)); } } });
   };
   // The "…" on a season: `eps` its episodes, `seen` how many you've watched.
   const seasonMenu = (id, s, eps, seen) => {
@@ -542,9 +564,11 @@ function App() {
       // The counts first, so losing a date never loses a viewing.
       let after = before;
       for (const x of mine) { const n = episodeAgain(before, s, x.n); if (n > epGet(after.epAgain, s, x.n)) after = { ...after, epAgain: epSet(after.epAgain, s, x.n, n) }; }
-      const log = setWatchTimes(seasonDates(before, s, mine, how, d?.rt));
+      const dates = seasonDates(before, s, mine, how, d?.rt);
+      const kept = how instanceof Date ? mine.length - dates.length : 0;
+      const log = setWatchTimes(dates);
       replace(touch(normaliseItem(after)));
-      undoable(before, log, how === "clear" ? `Cleared Season ${s}'s dates` : `Set the dates for Season ${s}`);
+      undoable(before, log, how === "clear" ? `Cleared Season ${s}'s dates` : kept ? `${plural(kept, "episode")} kept ${kept === 1 ? "its" : "their"} dates: rewatched before that day` : `Set the dates for Season ${s}`);
     };
     showMenu({
       title: `Season ${s}`,
@@ -790,7 +814,7 @@ function App() {
     showToast(message, { action: { label: "Undo", onClick: () => { setWatchTimes(before); updateItems(() => prev.map(touch), { whole: true }); if (exact) applySettings(settings); } } });
   };
 
-  // One part of the library cleared (Settings → Start Again), with Undo.
+  // One part of the library cleared (Settings → Your Data), with Undo.
   const resetPart = (part) => {
     const kind = { shows: "tv", movies: "movie", books: "book" }[part];
     const clear = {
@@ -890,7 +914,7 @@ function App() {
   }), [media, books]);
 
   const isNew = editing && !items.some((i) => i.id === editing.id);
-  const openSettings = () => setSettingsOpen(true);
+  const openSettings = (at) => setSettingsOpen(typeof at === "string" ? at : true);
 
   // Each screen is keyed, so it rises in afresh when you switch.
   let screen;
@@ -902,8 +926,8 @@ function App() {
     );
   } else if (tab === "explore") {
     screen = (
-      <ExploreView key="explore" items={media} tmdbKey={tmdbKey} kind={explore} setKind={setExplore}
-        query={query} setQuery={setQuery} onOpen={openTile} onAdd={(t) => addTitle(t, "watchlist")} onSettings={openSettings} />
+      <ExploreView key={searching ? "search" : "explore"} items={media} tmdbKey={tmdbKey} kind={explore} setKind={setExplore}
+        searching={searching} query={query} setQuery={setQuery} onOpen={openTile} onAdd={(t) => addTitle(t, "watchlist")} onSettings={() => openSettings("tmdb")} />
     );
   } else if (tab === "books") {
     screen = (
@@ -913,12 +937,12 @@ function App() {
   } else if (tab === "profile") {
     screen = (
       <ProfileView key="profile" items={media} books={books} tmdbKey={tmdbKey} session={session} sync={sync} avatar={avatar} setAvatar={setAvatar}
-        username={username} onEditProfile={() => setProfileOpen(true)} onOpenList={setList} onSettings={openSettings} onImportCsv={() => setCsvOpen(true)} onImportBingers={() => setCsvOpen("bingers")} onNewList={() => setListEdit({ name: "" })} onOpenItem={openItem} onOpenBook={openBook} />
+        username={username} onEditProfile={() => setProfileOpen(true)} onOpenList={setList} onSettings={() => openSettings("you")} onImportCsv={() => setCsvOpen(true)} onImportBingers={() => setCsvOpen("bingers")} onNewList={() => setListEdit({ name: "" })} onOpenItem={openItem} onOpenBook={openBook} />
     );
   } else {
     screen = (
       <WatchingView key="watching" items={media} settled={!detail} tmdbKey={tmdbKey} onOpenItem={openItem} onOpenTile={openTile}
-        onAdvance={advance} onSeeAll={setList} onExplore={() => go("explore")} onMore={itemMenu} onBulk={bulkMenu} onSettings={openSettings} />
+        onAdvance={advance} onSeeAll={setList} onExplore={() => go("explore")} onMore={itemMenu} onBulk={bulkMenu} onSettings={() => openSettings("trakt")} />
     );
   }
 
@@ -930,7 +954,7 @@ function App() {
         <div className="tvt-screen" style={{ "--enter-x": `${enterFrom * 28}px` }}>{screen}</div>
       </PullToRefresh>
 
-      <Taskbar tab={tab} onTab={go} counts={counts} />
+      <Taskbar tab={searching ? null : tab} onTab={go} counts={counts} searching={searching} onSearch={search} />
 
       {detail && (
         <TitleSheet
@@ -950,6 +974,7 @@ function App() {
           onStars={rateEpisode}
           onSeason={seasonMenu}
           onLists={setPicking}
+          onSetLists={setTitleLists}
           onStatus={(t, status) => {
             const item = findInLibrary(itemsRef.current.filter((i) => !isBook(i)), t);
             if (item) moveTo(item.id, status);
@@ -975,6 +1000,7 @@ function App() {
       )}
       {settingsOpen && (
         <SettingsSheet
+          at={settingsOpen}
           theme={theme}
           setTheme={setTheme}
           tmdbKey={tmdbKey}
@@ -988,7 +1014,6 @@ function App() {
           session={session}
           sync={sync}
           items={items}
-          media={media}
           getItems={() => itemsRef.current.filter((i) => !isBook(i))}
           // Restored titles count as edited now, so they win over newer
           // versions elsewhere: the backup is what you asked for.
@@ -1497,343 +1522,16 @@ async function saveBackup(items) {
   showToast("Backup downloaded");
 }
 
-/* ============ Settings ============ */
-function SettingsSheet({ theme, setTheme, tmdbKey, keyText, setKeyText, region, setRegion, avatar, username, onEditProfile, session, sync, items, media, getItems, onImport, onImportCsv, onImportBingers, onImportPlan, spoilers, setSpoilers, onReset, onErase, onRestoreCopy, onClose }) {
-  const { ref, closing, close } = useModalDismiss(onClose);
-  const fileRef = useRef(null);
-  const [testing, setTesting] = useState(false);
-  const signedIn = !!session;
-  // Fixed at open, so signing in doesn't fold the result away.
-  const [accountOpen] = useState(!signedIn);
-  const note = { fontSize: 12.5, color: "var(--ink-dim)", lineHeight: 1.5, marginBottom: 10 };
-
-  const testKey = () => {
-    setTesting(true);
-    testTmdbKey(tmdbKey)
-      .then(() => showToast("TMDB key works"))
-      .catch((e) => showToast(e.message))
-      .finally(() => setTesting(false));
-  };
-
-  const importJson = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = ""; // so choosing the same file again still fires
-    if (!file) return;
-    let list, log;
-    try {
-      const parsed = JSON.parse(await file.text());
-      const raw = Array.isArray(parsed) ? parsed : parsed?.items;
-      if (!Array.isArray(raw)) throw new Error("no items");
-      list = cleanList(raw);
-      log = parsed.watchLog;
-      // An empty file is never what you meant to restore.
-      if (!list.length && !Object.keys(log || {}).length) throw new Error("no items");
-    } catch {
-      showToast("That file isn't a Nostalgiaa backup");
-      return;
-    }
-    // Only the Activity history in it: that's added, and your list stays.
-    if (!list.length) { mergeWatchLog(log); showToast("Activity history restored"); return; }
-    const ok = await askConfirm({
-      title: `Replace your list with ${plural(list.length, "title")}?`,
-      body: `Your current ${plural(items.length, "title")} will be swapped for the backup's. You can undo straight after.`,
-      confirmLabel: "Replace",
-      danger: true,
-    });
-    if (ok) { onImport(list); mergeWatchLog(log); close(); }
-  };
-
-  const RESETS = [
-    { v: "ratings", l: "Your ratings", what: "Every star you've given, titles and episodes" },
-    { v: "rewatches", l: "Rewatch counts", what: "How many times you've watched things, and rewatches under way" },
-    { v: "history", l: "Watch dates", what: "Every date you watched something, which Activity is made from" },
-    { v: "lists", l: "Your lists", what: "The lists; their titles stay" },
-    { v: "shows", l: "All shows", what: "Every show, with its progress" },
-    { v: "movies", l: "All movies", what: "Every movie" },
-    { v: "books", l: "All books", what: "Every book" },
-  ];
-  const [part, setPart] = useState("ratings");
-  const clearPart = async () => {
-    const r = RESETS.find((x) => x.v === part);
-    const ok = await askConfirm({ title: `Clear ${r.l.toLowerCase()}?`, body: `${r.what} will be cleared${signedIn ? ", here and in your account" : ""}. The rest stays. You can undo straight after.`, confirmLabel: "Clear", danger: true });
-    if (ok) { onReset(part); close(); }
-  };
-
-  const erase = async () => {
-    const ok = await askConfirm({
-      title: "Erase everything?",
-      body: `All ${plural(items.length, "title")} will be removed from this device${signedIn ? " and your account" : ""}. You can undo straight after.`,
-      confirmLabel: "Erase",
-      danger: true,
-    });
-    if (ok) { onErase(); close(); }
-  };
-
-  const email = session?.user?.email || "";
-  const trakt = useTraktSettings();
-  const ani = useAnilistConf();
-  const regionOpts = [...new Set([region, ...REGIONS])].map((c) => ({ v: c, l: `${regionName(c)} (${c})`, short: regionName(c) }));
-  return (
-    <ModalFrame sheet dismiss={{ ref, closing, close }} label="Settings">
-      <ModalHead title="Settings" onClose={close} />
-
-      <div style={{ marginBottom: 20 }}>
-        <SegToggle full options={THEMES} value={theme} onChange={setTheme} label="Appearance" />
-      </div>
-
-      <SettingsSection title="You">
-        <SettingsGroup id="profile" icon={<PersonIcon size={19} />} tint="var(--accent)" title="Profile" summary={username || "No username"}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <Avatar src={avatar} name={username} email={email} size={44} />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{username || "No username yet"}</div>
-              <div style={{ fontSize: 12, color: "var(--ink-dim)", marginTop: 2 }}>{avatar ? "Profile picture set" : "No profile picture"}</div>
-            </div>
-            <button type="button" onClick={onEditProfile} style={ghostBtn()}>Edit</button>
-          </div>
-        </SettingsGroup>
-        {cloudOn && (
-          <SettingsGroup id="account" icon={<CloudIcon size={18} />} tint="var(--tv)" title="Account & Sync"
-            summary={session ? syncShort(sync.status) : "Not signed in"} defaultOpen={accountOpen}>
-            <AccountSection key={session ? "in" : "out"} session={session} sync={sync} avatar={avatar} username={username}
-              count={items.length} onBackup={() => saveBackup(items)} onRestore={onRestoreCopy} />
-          </SettingsGroup>
-        )}
-      </SettingsSection>
-
-      <SettingsSection title="Services">
-        <SettingsGroup id="tmdb" icon={<KeyIcon size={18} />} tint="var(--ok)" title="Title Search" summary={tmdbKey ? "TMDB key added" : "No key"} defaultOpen={!tmdbKey}>
-          <div style={note}>
-            Paste your free TMDB API key to search titles and get posters, episode lists and Explore. Get one at{" "}
-            <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent)" }}>themoviedb.org → Settings → API</a>.
-          </div>
-          <div style={{ display: "flex", gap: 8 }}>
-            <input id="tvt-tmdb" aria-label="TMDB API key" value={keyText} onChange={(e) => setKeyText(e.target.value.trim())} placeholder="API key or read access token"
-              autoComplete="off" autoCapitalize="off" spellCheck={false} style={{ ...fieldStyle(), flex: 1, minWidth: 0 }} />
-            <button type="button" onClick={testKey} disabled={!tmdbKey || testing} style={{ ...ghostBtn(), opacity: tmdbKey ? 1 : 0.4 }}>{testing ? "Testing…" : "Test"}</button>
-          </div>
-          {keyText && !tmdbKey && <div style={{ fontSize: 12.5, color: "var(--danger)", marginTop: 8, lineHeight: 1.4 }}>That isn't a whole key yet. An API key is 32 characters, 0–9 and a–f; the longer read access token starts with eyJ.</div>}
-        </SettingsGroup>
-        <SettingsGroup id="region" icon={<PlayIcon size={18} />} tint="var(--star)" title="Where to Watch" summary={regionName(region)}>
-          <div style={note}>
-            The country whose streaming services the title sheet lists, from JustWatch (through TMDB, so it needs the TMDB key). Where JustWatch has nothing for it, the sheet shows the US.
-          </div>
-          <Picker label="Country" value={region} options={regionOpts} onChange={(v) => setRegion(String(v))} />
-        </SettingsGroup>
-        <SettingsGroup id="trakt" icon={<ActivityIcon size={18} />} tint="var(--danger)" title="Trakt" summary={trakt.token?.access ? "Connected" : trakt.id ? "Client ID added" : "Not set up"}>
-          <TraktSettings getItems={getItems} onImport={(plan) => { onImportPlan(plan); close(); }} />
-        </SettingsGroup>
-        <SettingsGroup id="anilist" icon={<AnimeIcon size={18} />} tint="var(--anime)" title="AniList" summary={ani.user ? `@${String(ani.user).trim().replace(/^@/, "")}` : "Anime"}>
-          <AnilistSettings getItems={getItems} tmdbKey={tmdbKey} onImport={(plan) => { onImportPlan(plan); close(); }} />
-        </SettingsGroup>
-      </SettingsSection>
-
-      <SettingsSection title="Watching">
-        <SettingsGroup id="spoilers" icon={<TvIcon size={18} />} tint="var(--movie)" title="Spoilers" summary={spoilers === "hide" ? "Hidden" : "Shown"}>
-          <div style={note}>Keep the names, pictures and stories of episodes you haven't watched out of sight until you tap to see them.</div>
-          <SegToggle full options={[{ v: "show", l: "Show" }, { v: "hide", l: "Hide" }]} value={spoilers} onChange={setSpoilers} label="Spoilers" />
-        </SettingsGroup>
-      </SettingsSection>
-
-      <SettingsSection title="Your Data">
-        <SettingsGroup id="backup" icon={<ArchiveIcon size={18} />} tint="var(--ink-dim)" title="Backup & Import" summary={plural(items.length, "title")}>
-          <div style={note}>
-            {signedIn
-              ? "Your titles, ratings and watch dates are saved to your account, which also keeps dated copies (Account & Sync). A backup file is still worth keeping now and then."
-              : "Your list is saved on this device only. Export a copy now and then: Safari can clear a site's data."}
-          </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button type="button" onClick={() => saveBackup(items)} style={ghostBtn()}>Export Backup</button>
-            <button type="button" onClick={() => fileRef.current?.click()} style={ghostBtn()}>Restore Backup</button>
-            <button type="button" onClick={onImportBingers} style={ghostBtn()}>Import from Bingers</button>
-            <button type="button" onClick={onImportCsv} style={ghostBtn()}>Import CSV</button>
-            <input ref={fileRef} type="file" accept="application/json,.json" onChange={importJson} hidden />
-          </div>
-          <div style={{ ...note, fontSize: 12, color: "var(--ink-faint)", margin: "8px 0 0" }}>
-            Import CSV merges ratings, library, watched, list and episode-history exports, such as another tracker's, into your list.
-          </div>
-        </SettingsGroup>
-        <SettingsGroup id="reset" icon={<TrashIcon size={18} />} tint="var(--danger)" title="Start Again">
-          <div style={note}>Clear one part of your library and keep the rest.</div>
-          <div style={{ display: "flex", gap: 8, marginBottom: 18 }}>
-            <Picker label="Clear" value={part} options={RESETS} onChange={setPart} style={{ flex: 1 }} />
-            <button type="button" onClick={clearPart} style={{ ...ghostBtn(), color: "var(--danger)" }}>Clear</button>
-          </div>
-          <div style={note}>Removes every title{signedIn ? ", here and in your account" : ""}. Your settings stay. You can undo straight after.</div>
-          <button type="button" onClick={erase} disabled={!items.length} style={{ ...ghostBtn(), color: "var(--danger)", opacity: items.length ? 1 : 0.4 }}>Erase {plural(items.length, "title")}</button>
-        </SettingsGroup>
-      </SettingsSection>
-
-      <SettingsSection title="About">
-        <SettingsGroup id="about" icon={<img src="icon.svg" alt="" width="24" height="24" style={{ borderRadius: 7 }} />} tint="var(--accent)" title={`About ${APP_NAME}`} summary={`v${APP_VERSION}`}>
-          <div style={note}>
-            Track the shows and movies you're watching, want to watch and have watched, with Up Next, your watch time and activity,
-            and the books you're reading, synced across your iPhone and iPad.
-          </div>
-          <MakerTag align="left" />
-        </SettingsGroup>
-        <SettingsGroup id="credits" icon={<InfoIcon size={18} />} tint="var(--movie)" title="Credits" summary="TMDB · AniList · Open Library">
-          <Credits />
-        </SettingsGroup>
-      </SettingsSection>
-
-      <div style={{ textAlign: "center", marginTop: 22 }}>
-        <img src="icon.svg" alt="" width="36" height="36" style={{ display: "block", margin: "0 auto 8px", borderRadius: 9 }} />
-        <div className="tvt-wordmark" style={{ fontSize: 14 }}>{APP_NAME}</div>
-        <div className="mono" style={{ fontSize: 11, color: "var(--ink-faint)", marginTop: 3 }}>v{APP_VERSION} · {plural(items.length, "title")}</div>
-        <div style={{ marginTop: 12 }}><MakerTag /></div>
-      </div>
-      {/* TMDB's terms ask apps using its API to say this where it can be seen. */}
-      <div style={{ fontSize: 11, color: "var(--ink-faint)", margin: "12px auto 0", lineHeight: 1.45, textAlign: "center", maxWidth: 340 }}>
-        This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming data from JustWatch. Schedules from TVmaze, under CC BY-SA 4.0. Facts from Wikidata (CC0). Anime data from AniList. Book data from Open Library.
-      </div>
-    </ModalFrame>
-  );
-}
-
-/* The maker's tag: a small caption over a quiet pill with the name.
-   `align` left sits it in a settings row; centred otherwise. */
-function MakerTag({ align = "center" }) {
-  return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: align === "left" ? "flex-start" : "center", gap: 5 }}>
-      <span style={{ fontSize: 10, fontWeight: 500, letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--ink-faint)" }}>Crafted by</span>
-      <span className="tvt-maker">
-        <span aria-hidden className="tvt-maker-dot" />
-        {MAKER_TAG}
-      </span>
-    </div>
-  );
-}
-
-/* Where the app's data, services and code come from, with the notices
-   and licences each one asks for. Add a row to CREDITS for anything new. */
-const CREDITS = [
-  {
-    name: "TMDB", href: "https://www.themoviedb.org",
-    what: "Titles, posters, artwork, ratings, runtimes, episode counts, recommendations and Explore.",
-    terms: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
-    links: [["API terms", "https://www.themoviedb.org/api-terms-of-use"]],
-  },
-  {
-    name: "AniList", href: "https://anilist.co",
-    what: "Anime: scores, ranks, studios, seasons, exact airing times, related titles, Explore's Anime shelves and search, and importing your AniList list.",
-    terms: "Uses the free AniList API. Not affiliated with or endorsed by AniList.",
-    links: [["API", "https://docs.anilist.co"], ["Terms", "https://anilist.co/terms"]],
-  },
-  {
-    name: "TVmaze", href: "https://www.tvmaze.com",
-    what: "Air times, episode names and synopses, and schedules on the title sheet.",
-    terms: "TVmaze data is licensed under CC BY-SA 4.0.",
-    links: [["Licence", "https://creativecommons.org/licenses/by-sa/4.0/"], ["API", "https://www.tvmaze.com/api"]],
-  },
-  {
-    name: "JustWatch", href: "https://www.justwatch.com",
-    what: "Where to watch each title in your country, through TMDB's streaming data.",
-    terms: "Streaming data from JustWatch. JustWatch has no public API; TMDB licenses its data.",
-  },
-  {
-    name: "Wikidata", href: "https://www.wikidata.org",
-    what: "Did You Know: awards, box office and budget, what it's based on, who made it, where it was filmed and set, and its series.",
-    terms: "Wikidata's data is in the public domain (CC0).",
-    links: [["Licence", "https://creativecommons.org/publicdomain/zero/1.0/"], ["Query service", "https://query.wikidata.org"]],
-  },
-  {
-    name: "Trakt", href: "https://trakt.tv",
-    what: "Community ratings and watch counts, and importing your Trakt history, watchlist and ratings.",
-    terms: "Uses the Trakt API with your own API app. Not endorsed by Trakt.",
-    links: [["API", "https://trakt.docs.apiary.io"], ["Terms", "https://trakt.tv/terms"]],
-  },
-  {
-    name: "Open Library", href: "https://openlibrary.org",
-    what: "Books: search by title, author or ISBN, covers, page counts and descriptions.",
-    terms: "Uses Open Library's free API, from the Internet Archive. Not endorsed by Open Library.",
-    links: [["API", "https://openlibrary.org/developers/api"], ["Licensing", "https://openlibrary.org/developers/licensing"]],
-  },
-  {
-    name: "Neon", href: "https://neon.com",
-    what: "Sign-in, and syncing your list and profile between devices.",
-  },
-];
-const OPEN_SOURCE = [
-  ["React and React DOM", "MIT", "https://github.com/facebook/react"],
-  ["Babel Standalone", "MIT", "https://github.com/babel/babel"],
-  ["Figtree font, by Erik Kennedy", "SIL Open Font Licence 1.1", "https://github.com/erikdkennedy/figtree"],
-];
-function Credits() {
-  const link = (label, href, style) => (
-    <a key={href} href={href} target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent)", textDecoration: "none", ...style }}>{label}</a>
-  );
-  const rule = { borderTop: "1px solid var(--line-soft)", paddingTop: 10, marginTop: 10 };
-  return (
-    <div style={{ fontSize: 12.5, lineHeight: 1.45 }}>
-      {CREDITS.map((c, i) => (
-        <div key={c.name} style={i ? rule : undefined}>
-          <div style={{ fontSize: 14, fontWeight: 500 }}>{link(c.name, c.href, { color: "var(--ink)" })}</div>
-          <div style={{ color: "var(--ink-dim)", marginTop: 2 }}>{c.what}</div>
-          {c.terms && <div style={{ color: "var(--ink-faint)", fontSize: 12, marginTop: 4 }}>{c.terms}</div>}
-          {c.links && <div style={{ display: "flex", gap: 14, fontSize: 12, marginTop: 4 }}>{c.links.map(([l, h]) => link(l, h))}</div>}
-        </div>
-      ))}
-      <div style={rule}>
-        <div style={{ fontSize: 14, fontWeight: 500 }}>Open source</div>
-        {OPEN_SOURCE.map(([name, licence, href]) => (
-          <div key={name} style={{ display: "flex", gap: 10, alignItems: "baseline", marginTop: 4 }}>
-            <span style={{ flex: 1, minWidth: 0 }}>{link(name, href, { color: "var(--ink-dim)" })}</span>
-            <span style={{ fontSize: 11.5, color: "var(--ink-faint)", flexShrink: 0 }}>{licence}</span>
-          </div>
-        ))}
-        <div style={{ color: "var(--ink-faint)", fontSize: 12, marginTop: 6 }}>Icons are drawn for {APP_NAME}.</div>
-      </div>
-    </div>
-  );
-}
-
-/* Settings is laid out as iOS draws it: small headed sections, each one
-   card of rows split by hairlines. */
-function SettingsSection({ title, children }) {
-  return (
-    <section style={{ marginBottom: 20 }}>
-      <div className="tvt-settings-label">{title}</div>
-      <div className="tvt-settings-card">{children}</div>
-    </section>
-  );
-}
-
-/* One row of Settings: a small tinted icon, its name and a summary, that
-   opens (chevron down) onto its controls. Remembered. */
-function SettingsGroup({ id, icon, tint, title, summary, defaultOpen = false, children }) {
-  const [open, toggle] = useFold(`settings:${id}`, defaultOpen);
-  return (
-    <div className="tvt-settings-row">
-      <button type="button" onClick={toggle} aria-expanded={open} className="tvt-wide-btn" style={{
-        width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "9px 14px 9px 12px", minHeight: 58, margin: 0,
-        background: "none", border: "none", textAlign: "left", color: "inherit", font: "inherit", cursor: "pointer",
-      }}>
-        <span aria-hidden className="tvt-settings-icon" style={{ "--tint": tint }}>{icon}</span>
-        <span style={{ flex: 1, minWidth: 0, fontSize: 14.5, fontWeight: 500, letterSpacing: "-0.01em" }}>{title}</span>
-        {summary && <span style={{ fontSize: 13, color: "var(--ink-faint)", maxWidth: "45%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{summary}</span>}
-        <span aria-hidden style={{ display: "inline-flex", color: "var(--ink-faint)", opacity: 0.7, transform: open ? "rotate(180deg)" : "none", transition: "transform 0.3s var(--ease-snappy)" }}>
-          <ChevronIcon dir="down" size={13} />
-        </span>
-      </button>
-      <Collapse open={open}>
-        <div style={{ padding: "2px 14px 16px" }}>{children}</div>
-      </Collapse>
-    </div>
-  );
-}
-
 /* ============ Tab bar ============ */
-function Taskbar({ tab, onTab, counts }) {
+/* The tabs, and beside them a round button for search, as in Apple's apps. */
+function Taskbar({ tab, onTab, counts, searching, onSearch }) {
   const activeIndex = TABS.findIndex((s) => s.v === tab);
   const n = TABS.length;
   return (
     <nav aria-label="Main" className="tvt-tabbar">
-      <div className="tvt-dock" style={{ maxWidth: 440, margin: "0 auto", padding: "0 var(--pad-r) 12px var(--pad-l)", pointerEvents: "auto" }}>
-        <div role="tablist" style={{
-          height: 56, borderRadius: 18, padding: 5,
-          background: "var(--float)", border: "1px solid var(--glass-edge)", boxShadow: "var(--shadow-float)",
-          WebkitBackdropFilter: "blur(22px) saturate(180%)", backdropFilter: "blur(22px) saturate(180%)",
+      <div className="tvt-dock" style={{ maxWidth: 440, margin: "0 auto", padding: "0 var(--pad-r) 12px var(--pad-l)", display: "flex", gap: 8 }}>
+        <div role="tablist" className="tvt-float" style={{
+          flex: 1, minWidth: 0, height: 56, padding: 5,
           display: "grid", gridTemplateColumns: `repeat(${n}, 1fr)`,
           position: "relative", isolation: "isolate",
         }}>
@@ -1845,7 +1543,7 @@ function Taskbar({ tab, onTab, counts }) {
               position: "absolute", top: 5, bottom: 5, left: 5, zIndex: -1,
               width: `calc((100% - 10px) / ${n})`,
               transform: `translateX(${activeIndex * 100}%)`,
-              borderRadius: 13, background: "color-mix(in oklab, var(--ink) 8%, transparent)",
+              borderRadius: 999, background: "color-mix(in oklab, var(--ink) 8%, transparent)",
             }} />
           )}
           {TABS.map((t) => {
@@ -1875,6 +1573,9 @@ function Taskbar({ tab, onTab, counts }) {
             );
           })}
         </div>
+        <button type="button" onClick={onSearch} aria-label="Search" aria-pressed={searching} title="Search" className={"tvt-float tvt-search-btn" + (searching ? " is-on" : "")}>
+          <SearchIcon size={21} />
+        </button>
       </div>
     </nav>
   );

@@ -1,8 +1,10 @@
 /* detail.jsx — a title's page, filling the screen: its artwork edge to
-   edge, the title and the one thing you'd do next over it, then what it's
-   about, your status, the facts in a strip, your progress and rating, where to watch it, its schedule, facts from Wikidata, Trakt's
-   numbers, and more like it. It opens for titles in your library and for
-   ones from Explore; picking a status adds a new one. */
+   edge, with its logo and the one thing you'd do next over it, then what
+   it's about, a row that opens the logging sheet (logsheet.jsx), the facts
+   in a strip, your progress, its episodes, where to watch it and more like
+   it. Its schedule and what AniList, Wikidata and Trakt have on it fold away
+   under More. It opens for titles in your library and for ones from Explore;
+   picking a status adds a new one. */
 const { useState: useStateD, useEffect: useEffectD, useRef: useRefD } = React;
 
 /* The library item a sheet or a card is about: by id, else by TMDB id,
@@ -16,7 +18,7 @@ function findInLibrary(items, t) {
 }
 
 function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPatch, onCatchUp, onEdit, onDelete, onClose,
-  hideSpoilers, onTimes, onWatchedAgain, onEpisodeAgain, onRewatch, onRewatchFrom, onStopRewatch, onSeen, onNotSeen, onStars, onSeason, onLists }) {
+  hideSpoilers, onTimes, onWatchedAgain, onEpisodeAgain, onRewatch, onRewatchFrom, onStopRewatch, onSeen, onNotSeen, onStars, onSeason, onLists, onSetLists }) {
   const { ref, closing, close } = useModalDismiss(onClose);
   // A title from "More Like This" opens in the same sheet; Back returns.
   const [stack, setStack] = useStateD([target]);
@@ -35,6 +37,8 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
   const [barOn, setBarOn] = useStateD(false);
   const [bigArt, setBigArt] = useStateD(false); // the poster, filling the screen
   const [ep, setEp] = useStateD(null); // { s, e } open in its own sheet
+  const [logging, setLogging] = useStateD(false);
+  const [moreOpen, toggleMore] = useFold("detail:more", false);
   const tall = useTall();
   const artRef = useRefD(null);
   useEffectD(() => {
@@ -76,6 +80,21 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
   const trakt = useTraktStats(kind, tmdbId);
   const nextUpShown = item && tv && (item.status === "watching" || item.rewatch);
   const back = () => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s));
+  // What folds away under More, in order: each only where there's something.
+  const open = (tile) => setStack((s) => [...s, tile]);
+  const extras = [
+    tv && air?.id && { l: "Schedule", el: <AirSection m={air} mine={nextUp && { s: nextUp.season, e: nextUp.episode }} hide={hideSpoilers} item={item} /> },
+    ani && { l: "AniList", el: <AnilistSection m={ani} onOpen={open} /> },
+    wiki?.id && { l: "Did you know", el: <WikidataSection w={wiki} /> },
+    trakt?.slug && (trakt.votes > 0 || trakt.watchers > 0) && { l: "Trakt", el: <TraktSection s={trakt} /> },
+    d?.imdb && { l: "IMDb", el: (
+      <div style={{ paddingTop: 22 }}>
+        <a href={`https://www.imdb.com/title/${d.imdb}/`} target="_blank" rel="noopener noreferrer" style={{ ...ghostBtn(), display: "inline-flex", alignItems: "center", gap: 8, textDecoration: "none" }}>See It on IMDb<ChevronIcon size={12} /></a>
+      </div>
+    ) },
+  ].filter(Boolean);
+  const extrasSeen = useRefD(false);
+  if (moreOpen) extrasSeen.current = true;
   // Close first: the sheet keeps what it shows while it slides away.
   const remove = () => { const { id } = item; close(); setTimeout(() => onDelete(id), prefersReducedMotion() ? 0 : 190); };
 
@@ -100,12 +119,12 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
             <span aria-hidden className="tvt-key-shade" />
           </button>
           <div className="tvt-key-text is-title">
-            <h2 className="tvt-key-title">{title}</h2>
+            <TitleName key={title} as="h2" title={title} kind={kind} id={tmdbId} tmdbKey={tmdbKey} />
             <div className="tvt-key-line">{meta}</div>
+            <MainAction item={item && atRewatch(item)} d={d} busy={match === undefined} onStatus={(s) => onStatus(addTarget, s)} onAdvance={onAdvance} />
           </div>
         </div>
         <div className="tvt-full-body">
-        <MainAction item={item && atRewatch(item)} d={d} busy={match === undefined} onStatus={(s) => onStatus(addTarget, s)} onAdvance={onAdvance} />
 
         {(overview || d?.tagline) && (
           <div style={{ padding: "18px var(--pad-r) 0 var(--pad-l)" }}>
@@ -115,8 +134,8 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
           </div>
         )}
 
-        <div style={{ padding: "20px var(--pad-r) 0 var(--pad-l)" }}>
-          <StatusTiles status={item?.status} busy={match === undefined} onPick={(s) => onStatus(addTarget, s)} />
+        <div style={{ padding: "18px var(--pad-r) 0 var(--pad-l)" }}>
+          <LogRow item={item} busy={match === undefined} onOpen={() => setLogging(true)} />
         </div>
 
         {tmdbId ? (
@@ -138,23 +157,6 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
           <ProgressSection item={item} d={d} onPatch={onPatch} onCatchUp={onCatchUp} />
         )}
 
-        {item && (
-          <DetailSection title="Your Rating">
-            <RatingInput value={item.rating} onChange={(v) => onPatch(item.id, { rating: v })} />
-          </DetailSection>
-        )}
-
-        {item && <TimesWatched item={item} d={d} onTimes={onTimes} onAgain={onWatchedAgain} onRewatch={onRewatch} onStop={onStopRewatch} />}
-
-        {item && (
-          <DetailSection title="Lists">
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              {(item.lists || []).map((l) => <span key={l} className="tvt-pop" style={{ display: "inline-flex", alignItems: "center", minHeight: 38, padding: "0 15px", borderRadius: 999, background: "var(--bg-2)", fontSize: 13.5, fontWeight: 500 }}>{l}</span>)}
-              <button type="button" onClick={() => onLists(item.id)} style={{ ...ghostBtn(), minHeight: 38, padding: "0 15px", fontSize: 13.5, display: "inline-flex", alignItems: "center", gap: 6 }}><PlusIcon size={14} />{item.lists?.length ? "Change" : "Add to a List"}</button>
-            </div>
-          </DetailSection>
-        )}
-
         {tv && d && (
           <EpisodesSection key={`e${stack.length}:${tmdbId}:${item ? item.id : ""}`} item={item} d={d} tmdbId={tmdbId} tmdbKey={tmdbKey} hide={hideSpoilers}
             onSee={(s, e) => onSeen(item.id, s, e)} onOpen={setEp} onSeason={(s, eps, seen) => onSeason(item.id, s, eps, seen)} />
@@ -162,19 +164,6 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
         {tv && d && <EpisodeRatings key={`r${tmdbId}`} item={item} d={d} tmdbId={tmdbId} tmdbKey={tmdbKey} hide={hideSpoilers} onOpen={setEp} />}
 
         <WhereToWatch d={d} region={region} />
-
-        {tv && <AirSection m={air} mine={nextUp && { s: nextUp.season, e: nextUp.episode }} hide={hideSpoilers} item={item} />}
-
-        {d?.imdb && (
-          <div style={{ padding: "18px var(--pad-r) 0 var(--pad-l)" }}>
-            <a href={`https://www.imdb.com/title/${d.imdb}/`} target="_blank" rel="noopener noreferrer" style={{ ...ghostBtn(), display: "inline-flex", alignItems: "center", gap: 8, textDecoration: "none" }}>See It on IMDb<ChevronIcon size={12} /></a>
-          </div>
-        )}
-
-        {ani && <AnilistSection m={ani} onOpen={(tile) => setStack((s) => [...s, tile])} />}
-
-        <WikidataSection w={wiki} />
-        <TraktSection s={trakt} />
 
         {item?.note && (
           <DetailSection title="Your Note">
@@ -187,13 +176,29 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
             <Shelf title="More Like This">
               {more.map((t) => (
                 <StillCard key={titleKey(t.kind, t.tmdbId)} tile={t} status={findInLibrary(items, t)?.status}
-                  onOpen={(tile) => setStack((s) => [...s, tile])} />
+                  onOpen={open} />
               ))}
             </Shelf>
           </div>
         )}
 
-        <div style={{ display: "flex", gap: 8, padding: `${more.length ? 0 : 26}px var(--pad-r) 0 var(--pad-l)` }}>
+        {extras.length > 0 && (
+          <div style={{ padding: `${more.length ? 0 : 30}px var(--pad-r) 0 var(--pad-l)`, marginBottom: 26 }}>
+            <button type="button" className="tvt-wide-btn tvt-more" onClick={toggleMore} aria-expanded={moreOpen}>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: "block", fontSize: 18, fontWeight: 700, letterSpacing: "-0.022em" }}>More</span>
+                <span className="tvt-line-sub">{extras.map((x) => x.l).join(" · ")}</span>
+              </span>
+              <FoldChevron open={moreOpen} />
+            </button>
+            <Collapse open={moreOpen}>
+              {/* Built only once opened. */}
+              {(moreOpen || extrasSeen.current) && <div style={{ "--sec-l": "0px", "--sec-r": "0px", "--sec-t": "22px" }}>{extras.map((x) => <React.Fragment key={x.l}>{x.el}</React.Fragment>)}</div>}
+            </Collapse>
+          </div>
+        )}
+
+        <div style={{ display: "flex", gap: 8, padding: `${more.length || extras.length ? 0 : 26}px var(--pad-r) 0 var(--pad-l)` }}>
           {item && <button type="button" onClick={() => onEdit(item)} style={{ ...ghostBtn(), flex: 1 }}>Edit Details</button>}
           {item && <button type="button" onClick={remove} style={{ ...ghostBtn(), flex: 1, color: "var(--danger)" }}>Remove</button>}
         </div>
@@ -204,6 +209,11 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
         </div>
         </div>
       </div>
+      {logging && (
+        <LogSheet item={item} title={title} art={art} sub={[tv ? "Show" : "Movie", year].filter(Boolean).join(" · ")} items={items} d={d} busy={match === undefined}
+          onStatus={(s) => onStatus(addTarget, s)} onRate={(v) => onPatch(item.id, { rating: v })} onTimes={onTimes} onAgain={onWatchedAgain}
+          onRewatch={onRewatch} onStop={onStopRewatch} onSetLists={onSetLists} onLists={onLists} onClose={() => setLogging(false)} />
+      )}
       {bigArt && <PosterFull art={art} onClose={() => setBigArt(false)} />}
       {ep && (
         <EpisodeSheet key={`${ep.s}:${ep.e}`} at={ep} title={title} item={item} d={d} tmdbId={tmdbId} tmdbKey={tmdbKey} hide={hideSpoilers}
@@ -279,7 +289,7 @@ function MainAction({ item, d, busy, onStatus, onAdvance }) {
   return (
     <div className="tvt-key-main">
       {act && <button type="button" className={"tvt-key-btn is-wide" + (info?.canTick ? " tvt-tick" : "")} onClick={act.run} disabled={busy}><Icon size={18} />{act.l}</button>}
-      {note && <div key={note} className="tvt-pop" style={{ display: "block", fontSize: 12.5, color: "var(--ink-dim)", marginTop: act ? 9 : 0 }}>{note}</div>}
+      {note && <div key={note} className="tvt-pop" style={{ display: "block", fontSize: 13, color: "var(--ink-dim)", marginTop: act ? 9 : 0 }}>{note}</div>}
     </div>
   );
 }
@@ -353,7 +363,7 @@ function WhereToWatch({ d, region }) {
 
 function DetailSection({ title, children }) {
   return (
-    <section style={{ padding: "28px var(--sec-r, 20px) 0 var(--sec-l, 20px)" }}>
+    <section style={{ padding: "var(--sec-t, 28px) var(--sec-r, 20px) 0 var(--sec-l, 20px)" }}>
       <h3 style={{ margin: "0 0 10px", fontSize: 18, fontWeight: 700, letterSpacing: "-0.022em" }}>{title}</h3>
       {children}
     </section>

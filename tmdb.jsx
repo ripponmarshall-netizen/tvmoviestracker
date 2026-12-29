@@ -316,12 +316,13 @@ function loadDetails(kind, id, key) {
 
 /* Re-render whenever any details (or Explore lists) arrive. */
 function useDetailsVersion() {
-  const [, setV] = useStateT(0);
+  const [v, setV] = useStateT(0);
   useEffectT(() => {
-    const fn = () => setV((v) => v + 1);
+    const fn = () => setV((n) => n + 1);
     detailsSubs.add(fn);
     return () => { detailsSubs.delete(fn); };
   }, []);
+  return v;
 }
 
 /* useTitleDetails — one title's details (cached at once, refreshed when
