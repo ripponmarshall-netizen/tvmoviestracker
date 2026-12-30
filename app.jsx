@@ -970,6 +970,7 @@ function App() {
           // Restored titles count as edited now, so they win over newer
           // versions elsewhere: the backup is what you asked for.
           onImport={(list) => replaceAll(list.map(touch), `Imported ${plural(list.filter((i) => !isBook(i)).length, "title")}`)}
+          onBooks={(list) => updateItems((now) => keepBooks([...now, ...list], now))}
           onImportCsv={() => setCsvOpen(true)}
           onImportBingers={() => setCsvOpen("bingers")}
           spoilers={spoilers}
