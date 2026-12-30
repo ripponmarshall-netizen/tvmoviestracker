@@ -289,7 +289,7 @@ function MainAction({ item, d, busy, onStatus, onAdvance }) {
   return (
     <div className="tvt-key-main">
       {act && <button type="button" className={"tvt-key-btn is-wide" + (info?.canTick ? " tvt-tick" : "")} onClick={act.run} disabled={busy}><Icon size={18} />{act.l}</button>}
-      {note && <div key={note} className="tvt-pop" style={{ display: "block", fontSize: 13, color: "var(--ink-dim)", marginTop: act ? 9 : 0 }}>{note}</div>}
+      {note && <div key={note} className="tvt-swap" style={{ fontSize: 13, color: "var(--ink-dim)", marginTop: act ? 9 : 0 }}>{note}</div>}
     </div>
   );
 }
@@ -389,7 +389,7 @@ function ProgressSection({ item: saved, d, onPatch, onCatchUp }) {
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="label">{info.line === "All caught up" ? "Caught up" : "Up next"}</div>
-          <div key={info.line} className="mono tvt-pop" style={{ fontSize: 21, fontWeight: 450, letterSpacing: "-0.03em", marginTop: 1 }}>{info.line}</div>
+          <div key={info.line} className="mono tvt-swap" style={{ fontSize: 21, fontWeight: 450, letterSpacing: "-0.03em", marginTop: 1 }}>{info.line}</div>
           <div style={{ fontSize: 13, color: "var(--ink-dim)", marginTop: 2 }}>{info.sub}</div>
         </div>
       </div>

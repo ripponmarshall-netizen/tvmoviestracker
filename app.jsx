@@ -3,7 +3,7 @@
 const { useState, useEffect, useMemo, useRef } = React;
 
 const APP_NAME = "Nostalgiaa";
-const APP_VERSION = "2.4.1";
+const APP_VERSION = "2.5.0";
 // The maker's tag, in the footer of Profile and in Settings → About.
 const MAKER_TAG = "Workflow Coaching and Optimization";
 
@@ -1420,13 +1420,18 @@ function Field({ label, htmlFor, children }) {
 /* Five big stars across the width, in half steps: tap a star's left half
    for a half star, its right half for a whole one, or slide along the
    row. Tapping the rating you have clears it. A slider to assistive tech
-   (arrow keys step by a half). The lit stars pop in a ripple once the
-   rating is set. */
+   (arrow keys step by a half). Once it's set, the stars you've added pop
+   one after another; taking it down just empties them. */
 function RatingInput({ value, onChange }) {
   const rowRef = useRef(null);
   const press = useRef(null);
   const [preview, setPreview] = useState(null); // under the finger, until it lifts
   const shown = preview ?? value;
+  // The rating before this one, so only the stars that are new to it pop.
+  const was = useRef({ v: value, from: value, n: 0 });
+  if (was.current.v !== value) was.current = { v: value, from: was.current.v, n: was.current.n + 1 };
+  const { from, n: turn } = was.current;
+  const fill = (v, n) => Math.min(1, Math.max(0, v - n + 1));
   // The half star a point along the row is over: 0.5 to 5.
   const at = (clientX) => {
     const r = rowRef.current.getBoundingClientRect();
@@ -1477,10 +1482,11 @@ function RatingInput({ value, onChange }) {
         className="tvt-rating">
         {[1, 2, 3, 4, 5].map((n) => {
           const lit = n <= shown, half = !lit && n - 0.5 <= shown, on = lit || half;
+          const added = fill(value, n) > fill(from, n);
           return (
             <span key={n} style={{ display: "flex", justifyContent: "center", color: on ? "var(--star)" : "var(--ink-faint)" }}>
-              <span key={on ? `on${shown}` : "off"} className={on && preview == null ? "tvt-check-pop" : undefined}
-                style={{ display: "inline-flex", animationDelay: `${(n - 1) * 40}ms`, animationFillMode: "backwards", opacity: on ? 1 : 0.45 }}>
+              <span key={added ? turn : 0} className={added ? "tvt-star-pop" : undefined}
+                style={{ display: "inline-flex", animationDelay: `${(n - 1 - Math.floor(from)) * 40}ms`, opacity: on ? 1 : 0.45 }}>
                 <StarIcon size={34} filled={lit} half={half} />
               </span>
             </span>
@@ -1490,7 +1496,7 @@ function RatingInput({ value, onChange }) {
       <div style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 36, marginTop: 8 }}>
         {shown ? (
           <span style={{ flex: 1, display: "flex", alignItems: "baseline", gap: 6 }}>
-            <span key={shown} className="mono tvt-pop" style={{ fontSize: 17, fontWeight: 600 }}>{fmtRating(shown)}</span>
+            <Count value={shown} format={fmtRating} style={{ fontSize: 17, fontWeight: 600 }} />
             <span style={{ fontSize: 13, color: "var(--ink-dim)" }}>out of 5</span>
           </span>
         ) : (

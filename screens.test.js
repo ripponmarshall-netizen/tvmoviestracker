@@ -240,9 +240,9 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
   const browser = await webkit.launch();
   const errors = [];
   const PHONE = { width: 393, height: 852 };
-  const open = async (scheme, { list = items, history = log, size = PHONE, key = "0".repeat(32) } = {}) => {
+  const open = async (scheme, { list = items, history = log, size = PHONE, key = "0".repeat(32), motion = "reduce" } = {}) => {
     const signedIn = { on: false };
-    const ctx = await browser.newContext({ viewport: size, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: scheme, locale: "en-GB", timezoneId: "America/Jamaica", reducedMotion: "reduce", serviceWorkers: "block" });
+    const ctx = await browser.newContext({ viewport: size, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: scheme, locale: "en-GB", timezoneId: "America/Jamaica", reducedMotion: motion, serviceWorkers: "block" });
     await ctx.route((u) => u.hostname !== "localhost", (route) => {
       const u = new URL(route.request().url());
       if (u.hostname === "api.themoviedb.org") { const b = tmdb(u); return route.fulfill({ status: b ? 200 : 404, json: b || {}, headers: { "access-control-allow-origin": "*" } }); }
@@ -738,10 +738,9 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       await p.locator(".tvt-hold").first().click();
       await p.waitForTimeout(700);
       await sheet(p).evaluate((el) => { el.scrollTop = 420; });
-      await p.waitForTimeout(400);
+      const barred = await sheet(p).locator(".tvt-sheet-top.is-barred").waitFor({ timeout: 5000 }).then(() => true, () => false);
       await shoot(p, "book-scrolled");
-      const book0 = await sheet(p).evaluate((el) => { const h = el.querySelector("h2"); return { sheet: el.getAttribute("aria-label")?.slice(0, 20), at: el.scrollTop, tall: el.scrollHeight, seen: el.clientHeight, title: h && h.getBoundingClientRect().top - el.getBoundingClientRect().top, bar: !!el.querySelector(".tvt-sheet-top.is-barred") }; });
-      check("a book's page gets a bar as it scrolls, too", book0.bar, JSON.stringify(book0));
+      check("a book's page gets a bar as it scrolls, too", barred);
       await p.keyboard.press("Escape");
       await p.waitForTimeout(400);
 
@@ -760,6 +759,28 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       await p.waitForTimeout(1200);
       const shelf = sheet(p).locator("section", { has: p.locator(".is-next") });
       check("the shelf of episodes is the season you're rewatching", /Season 1/.test(await shelf.innerText()) && /Up next · Episode 4/.test(await shelf.innerText()), (await shelf.innerText()).slice(0, 120));
+      await p.context().close();
+    });
+    /* The rest runs with motion off, so nothing is caught half way. */
+    await step("with motion on", async () => {
+      const p = await open("light", { motion: "no-preference" });
+      const cards = () => p.locator(".tvt-shelf").first().locator(".tvt-line-title").allInnerTexts();
+      const had = await cards();
+      await p.getByRole("button", { name: "Finish Midnight Ferry" }).click();
+      await p.waitForTimeout(1500);
+      check("a finished show's card goes and the next takes its place", had[1] === "Midnight Ferry" && (await cards()).join() === had.filter((t) => t !== "Midnight Ferry").join(), (await cards()).join());
+      await p.locator(".tvt-key-open").first().click();
+      await p.waitForTimeout(1500);
+      await p.locator(".tvt-log-row").click();
+      await p.waitForTimeout(900);
+      const stars = await sheet(p).getByRole("slider", { name: "Rating" }).boundingBox();
+      await p.mouse.click(stars.x + stars.width * 0.39, stars.y + stars.height / 2);
+      const pops = await sheet(p).locator(".tvt-star-pop").count();
+      await p.mouse.click(stars.x + stars.width * 0.79, stars.y + stars.height / 2);
+      check("only the stars a rating adds pop", pops === 0 && (await sheet(p).locator(".tvt-star-pop").count()) === 2, String(pops));
+      await sheet(p).getByRole("button", { name: "One more" }).click();
+      await p.waitForTimeout(900);
+      check("a count leaves nothing behind", (await sheet(p).locator(".tvt-count-out").count()) === 0 && (await sheet(p).getByRole("group", { name: "Full rewatches" }).innerText()).trim() === "1");
       await p.context().close();
     });
     check("nothing crashed", !errors.length, [...new Set(errors)].slice(0, 5).join(" / "));

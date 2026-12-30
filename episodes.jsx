@@ -211,7 +211,7 @@ function Stepper({ value, min = 0, max = 99, onChange, label }) {
   return (
     <div role="group" aria-label={label} style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
       {btn(value - 1, <MinusIcon size={18} />, "One fewer", value <= min)}
-      <span key={value} aria-live="polite" className="mono tvt-pop" style={{ minWidth: 34, textAlign: "center", fontSize: 19, fontWeight: 500, letterSpacing: "-0.03em" }}>{value}</span>
+      <Count value={value} aria-live="polite" style={{ minWidth: 34, textAlign: "center", fontSize: 19, fontWeight: 500, letterSpacing: "-0.03em" }} />
       {btn(value + 1, <PlusIcon size={18} />, "One more", value >= max)}
     </div>
   );
@@ -453,10 +453,7 @@ function EpisodeRow({ x, s, item, d, hide, isNext, onSee, onOpen }) {
         <button type="button" onClick={() => (seen ? onOpen({ s, e: x.n }) : onSee(s, x.n))} aria-label={seen ? `Season ${s} episode ${x.n}, watched` : `Watched up to season ${s} episode ${x.n}`} style={{
           ...iconBtn(40), background: "none",
         }}>
-          <span key={seen ? "on" : "off"} className={seen ? "tvt-check-pop" : undefined} style={{
-            width: 26, height: 26, borderRadius: 999, display: "inline-flex", alignItems: "center", justifyContent: "center",
-            background: seen ? "var(--btn)" : "transparent", color: "var(--btn-ink)", boxShadow: seen ? "none" : "inset 0 0 0 1.5px var(--ink-faint)",
-          }}>{seen && <CheckIcon size={14} />}</span>
+          <TickMark on={!!seen} />
         </button>
       )}
     </div>

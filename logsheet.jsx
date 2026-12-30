@@ -64,7 +64,7 @@ function LogSheet({ item, title, art, sub, items, d, busy, onStatus, onRate, onT
                   return (
                     <button key={l.name} type="button" role="checkbox" aria-checked={on} className={"tvt-chip" + (on ? " is-on" : "")}
                       onClick={() => onSetLists(item.id, (on ? withoutList(item, l.name) : withList(item, l.name)).lists || [])}>
-                      {on && <CheckIcon size={14} />}<span className="tvt-chip-name">{l.name}</span>
+                      <span aria-hidden className="tvt-chip-tick"><CheckIcon size={14} /></span><span className="tvt-chip-name">{l.name}</span>
                     </button>
                   );
                 })}

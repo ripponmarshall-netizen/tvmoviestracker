@@ -110,12 +110,14 @@ function SkeletonCards({ n = 4, width = 116 }) {
   ));
 }
 
-/* A titled row of cards that scrolls sideways, edge to edge. */
-function Shelf({ title, eyebrow, action, children }) {
+/* A titled row of cards that scrolls sideways, edge to edge. `loading`:
+   its placeholders are showing; the cards fade in where they were. */
+function Shelf({ title, eyebrow, action, loading = false, children }) {
+  const fresh = useJustLoaded(loading);
   return (
     <section style={{ marginBottom: 26 }}>
       <SectionHeader title={title} eyebrow={eyebrow} action={action} />
-      <div className="tvt-shelf">{children}</div>
+      <div className={"tvt-shelf" + (fresh ? " is-fresh" : "")}>{children}</div>
     </section>
   );
 }
@@ -377,7 +379,7 @@ function UpNextRow({ item, d, onOpen, onTick, onMore, lastWatched }) {
         </span>
         <span style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: 3 }}>
           <span style={{ fontSize: 14.5, fontWeight: 500, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.title}</span>
-          <span key={info.line} className="mono tvt-pop" style={{ fontSize: 12.5, fontWeight: 500, color: "var(--accent)" }}>{info.line}</span>
+          <span key={info.line} className="mono tvt-swap" style={{ fontSize: 12.5, fontWeight: 500, color: "var(--accent)" }}>{info.line}</span>
           <span style={{ fontSize: 12, color: "var(--ink-dim)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {lastWatched ? `Last watched ${fmtAgo(lastWatched)}` : info.sub}
           </span>
@@ -411,7 +413,7 @@ function BecauseShelf({ seed, tmdbKey, lib, onOpen }) {
   const shown = (recs || []).filter((t) => !lib.has(titleKey(t.kind, t.tmdbId))).slice(0, 15);
   if (error || (recs && !shown.length)) return null;
   return (
-    <Shelf eyebrow="Because you watched" title={seed.title}>
+    <Shelf eyebrow="Because you watched" title={seed.title} loading={!recs}>
       {recs ? shown.map((t) => <StillCard key={titleKey(t.kind, t.tmdbId)} tile={t} onOpen={onOpen} />) : <SkeletonStills />}
     </Shelf>
   );
@@ -545,14 +547,16 @@ function ExploreView({ items, tmdbKey, kind, setKind, searching: open, query, se
    can't be had (the shelves say why), the screen has its plain title. */
 function TmdbFeatures({ plan, tmdbKey, statusOf, onOpen, onAdd }) {
   const { results, error } = useTmdbList(plan.hero.path, plan.hero.kind, tmdbKey);
+  const fresh = useJustLoaded(!results);
   if (error && !results) return <ScreenTitle title="Explore" />;
-  return results?.length ? <FeatureRow tiles={results} label="today" tmdbKey={tmdbKey} statusOf={statusOf} onOpen={onOpen} onAdd={onAdd} /> : <div className="tvt-key tvt-key-row tvt-skel" />;
+  return results?.length ? <FeatureRow tiles={results} label="today" fresh={fresh} tmdbKey={tmdbKey} statusOf={statusOf} onOpen={onOpen} onAdd={onAdd} /> : <div className="tvt-key tvt-key-row tvt-skel" />;
 }
 function AnimeFeatures({ statusOf, onOpen, onAdd }) {
   const { shelves, lists, error } = useAnimeExplore();
+  const fresh = useJustLoaded(!lists);
   if (error && !lists) return <ScreenTitle title="Explore" />;
   const tiles = lists?.[shelves[0].k];
-  return tiles?.length ? <FeatureRow tiles={tiles} label="on AniList" statusOf={statusOf} onOpen={onOpen} onAdd={onAdd} /> : <div className="tvt-key tvt-key-row tvt-skel" />;
+  return tiles?.length ? <FeatureRow tiles={tiles} label="on AniList" fresh={fresh} statusOf={statusOf} onOpen={onOpen} onAdd={onAdd} /> : <div className="tvt-key tvt-key-row tvt-skel" />;
 }
 
 /* Explore → Anime: below AniList's trending titles (AnimeFeatures), this
@@ -575,7 +579,7 @@ function AnimeShelves({ statusOf, onOpen }) {
         const list = lists?.[r.k];
         if (lists && !list?.length) return null;
         return (
-          <Shelf key={r.k} title={r.title} eyebrow={r.eyebrow}>
+          <Shelf key={r.k} title={r.title} eyebrow={r.eyebrow} loading={!list}>
             {list ? list.map((t) => <PosterCard key={tileKey(t)} tile={t} status={statusOf(t)} onOpen={onOpen} sub={animeMeta(t)} />) : <SkeletonCards />}
           </Shelf>
         );
@@ -609,7 +613,7 @@ function TmdbShelf({ row, tmdbKey, statusOf, onOpen }) {
   if (st.error && !st.results) return null;
   if (st.results && !st.results.length) return null;
   return (
-    <Shelf title={row.title}>
+    <Shelf title={row.title} loading={!st.results}>
       {st.results
         ? st.results.map((t) => (row.wide ? <StillCard key={titleKey(t.kind, t.tmdbId)} tile={t} status={statusOf(t)} onOpen={onOpen} />
           : <PosterCard key={titleKey(t.kind, t.tmdbId)} tile={t} status={statusOf(t)} onOpen={onOpen} />))

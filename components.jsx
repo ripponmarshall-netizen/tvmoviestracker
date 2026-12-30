@@ -115,7 +115,7 @@ function prefersReducedMotion() {
 /* useFoldAway — remove a list row after it folds shut, so the rows below
    slide up instead of jumping. Returns [isLeaving(id), remove(id)]; a
    second tap while a row is folding is ignored. */
-function useFoldAway(onRemove, ms = 220) {
+function useFoldAway(onRemove, ms = 350) {
   const [leaving, setLeaving] = useStateC([]);
   const busy = useRefC(new Set());
   const remove = (id) => {
@@ -130,6 +130,28 @@ function useFoldAway(onRemove, ms = 220) {
     }, ms);
   };
   return [(id) => leaving.includes(id), remove];
+}
+
+/* Count — a number that changes in place: the new one comes up as the old
+   one goes, or down when it's fewer. Still until it first changes. */
+function Count({ value, format = String, style, ...rest }) {
+  const was = useRefC({ v: value, old: null, dir: 1 });
+  const [, redraw] = useStateC(0);
+  if (was.current.v !== value) was.current = { v: value, old: was.current.v, dir: value < was.current.v ? -1 : 1 };
+  const { old, dir } = was.current;
+  return (
+    <span {...rest} className="mono tvt-count" style={{ ...style, "--dir": dir }}>
+      <span key={value} className={old != null ? "tvt-count-in" : undefined}>{format(value)}</span>
+      {old != null && <span key={`was${old}`} aria-hidden className="tvt-count-out" onAnimationEnd={() => { was.current.old = null; redraw((n) => n + 1); }}>{format(old)}</span>}
+    </span>
+  );
+}
+
+/* useJustLoaded — true once what was still loading when this first drew has
+   arrived, so it can fade in over its placeholders. */
+function useJustLoaded(loading) {
+  const waited = useRefC(loading);
+  return waited.current && !loading;
 }
 
 /* AnimatedRow — one row of a list: rises in a beat after the row above it
@@ -1065,7 +1087,7 @@ function ArchiveIcon({ size }) {
 
 Object.assign(window, {
   Card, SegToggle, iconBtn, primaryBtn, ghostBtn, accentBtn, fieldStyle,
-  prefersReducedMotion, useFoldAway, AnimatedRow, Collapse,
+  prefersReducedMotion, useFoldAway, Count, useJustLoaded, AnimatedRow, Collapse,
   showToast, ToastHost, askConfirm, ConfirmHost, showMenu, MenuHost, MoreButton,
   useFold, FoldChevron, FoldSection, Picker, ScreenTitle, SectionHeader, ProgressBar,
   ModalFrame, ModalHead, springTo, useModalDismiss, PullToRefresh, downloadBlob, useLongPress,

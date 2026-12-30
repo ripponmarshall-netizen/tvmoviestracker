@@ -85,15 +85,9 @@ function YourLists({ items, onOpen, onNew }) {
 }
 
 /* ============ Sheets ============ */
-/* A round tick, on or off. */
-function TickMark({ on }) {
-  return (
-    <span aria-hidden key={on ? "on" : "off"} className={on ? "tvt-check-pop" : undefined} style={{
-      width: 26, height: 26, flexShrink: 0, borderRadius: 999, display: "inline-flex", alignItems: "center", justifyContent: "center",
-      background: on ? "var(--btn)" : "transparent", color: "var(--btn-ink)", boxShadow: on ? "none" : "inset 0 0 0 1.5px var(--ink-faint)",
-    }}>{on && <CheckIcon size={14} />}</span>
-  );
-}
+/* A round tick, on or off. The tick is always there, so it can draw itself
+   on and off again (styles.css). */
+const TickMark = ({ on }) => <span aria-hidden className={"tvt-tickmark" + (on ? " is-on" : "")}><CheckIcon size={14} /></span>;
 /* The lists one title is in: tap to add or take it out, or name a new one. */
 function TitleLists({ item, items, onSet, onClose }) {
   const { ref, closing, close } = useModalDismiss(onClose);
