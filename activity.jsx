@@ -1,5 +1,5 @@
-/* activity.jsx — Profile's Activity section: what you watched and when,
-   drawn from the watch history (watchlog.jsx) and the library.
+/* activity.jsx — what you watched and when, for Statistics and Profile, drawn
+   from the watch history (watchlog.jsx) and the library.
 
    - Calendar: a heatmap of the days you watched, 26 weeks at a time, with
      your streaks and busiest day.
@@ -84,14 +84,11 @@ function activityStats(all, now = Date.now()) {
     rewatches: all.filter((e) => e.again).length, logged: all.length };
 }
 
-function ActivitySection({ items, tmdbKey, rewatched = 0, onOpenItem, onImportCsv }) {
+function ActivitySection({ items, rewatched = 0, onOpenItem, onImportCsv }) {
   const { events, version, ready } = useWatchLog();
   const stats = useMemoA(() => activityStats(events), [version, events.length]);
-  // Release dates for titles on your lists, for Coming Up.
-  usePrefetchDetails(items.filter((i) => i.status === "watchlist" && i.tmdbId), tmdbKey);
   return (
     <>
-      <SectionHeader title="Activity" detail={stats.total ? `since ${fmtDay(new Date(stats.first), { month: "short", year: "numeric" })}` : null} />
       {stats.total ? (
         <>
           <ActivityCalendar stats={stats} />
@@ -110,13 +107,11 @@ function ActivitySection({ items, tmdbKey, rewatched = 0, onOpenItem, onImportCs
             Tick episodes in Watching, or import a watch history with dates (TV Time's watches.csv, a Letterboxd diary), and
             your calendar, streaks and viewing hours show up here.
           </div>
-          <button type="button" onClick={onImportCsv} style={ghostBtn()}>Import CSV</button>
+          <button type="button" onClick={onImportCsv} style={wideBtn()}>Import CSV</button>
         </Card>
       )}
       <HallOfFame items={items} stats={stats} events={events} onOpenItem={onOpenItem} />
-      <ComingUp items={items} tmdbKey={tmdbKey} onOpenItem={onOpenItem} />
-      <YourEras items={items} />
-      <YourRatings items={items} />
+      {stats.total > 0 && <div style={{ fontSize: 12, color: "var(--ink-faint)", textAlign: "center", marginTop: 12 }}>Logged since {fmtDay(new Date(stats.first), { month: "long", year: "numeric" })}</div>}
     </>
   );
 }
@@ -310,7 +305,17 @@ function WhenYouWatch({ stats }) {
    New episodes of the shows you're watching (TMDB's next episode) and
    release dates of titles you're watching or have on your Watchlist, on a
    month calendar. */
+function SoonView({ items, tmdbKey, back, onOpenItem }) {
+  return (
+    <main className="tvt-view tvt-push tvt-page" style={{ padding: "8px var(--pad-r) calc(120px + var(--safe-bottom)) var(--pad-l)" }}>
+      <ScreenTitle title="Coming Up" back={back} />
+      <ComingUp items={items} tmdbKey={tmdbKey} onOpenItem={onOpenItem} />
+    </main>
+  );
+}
 function ComingUp({ items, tmdbKey, onOpenItem }) {
+  // Release dates for titles on your lists.
+  usePrefetchDetails(items.filter((i) => i.status === "watchlist" && i.tmdbId), tmdbKey);
   // The season each show's next episode is in, for the ones after it: a
   // season that lands all at once is one line, "S2 · E1–E8".
   const airing = items.filter((i) => i.kind === "tv" && i.status === "watching" && !i.stopped && i.tmdbId && cachedDetails("tv", i.tmdbId)?.next?.date).slice(0, 40);
@@ -353,14 +358,13 @@ function ComingUp({ items, tmdbKey, onOpenItem }) {
   const shownKey = pick || (month === 0 && nextKey ? dayKeyOf(nextKey) : inMonth.length ? inMonth.map(([k]) => k).sort((a, b) => { const p = (k) => k.split("-").map(Number); const [, , da] = p(a), [, , db] = p(b); return da - db; })[0] : null);
   const shown = shownKey ? byDay.get(shownKey) || [] : [];
   const shownDate = shownKey ? (() => { const [y, m, d] = shownKey.split("-").map(Number); return new Date(y, m - 1, d); })() : null;
-  if (!byDay.size) return null;
+  if (!byDay.size) return <div style={{ fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.5 }}>Nothing has a date yet. New episodes of shows you're watching, and releases on your watchlist, show up here.</div>;
 
   return (
     <Card style={{ marginBottom: 10 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="label">Coming Up</div>
-          <div style={{ fontSize: 14, fontWeight: 500, marginTop: 2 }}>{first.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</div>
+          <div style={{ fontSize: 16, fontWeight: 600, letterSpacing: "-0.015em" }}>{first.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</div>
           <div style={{ fontSize: 12, color: "var(--ink-faint)", marginTop: 1 }}>{[newEps && plural(newEps, "new episode"), releases && plural(releases, "release")].filter(Boolean).join(" · ") || "Nothing out yet"}</div>
         </div>
         <button type="button" disabled={!month} onClick={() => { setMonth((m) => m - 1); setPick(null); }} aria-label="Previous month"
@@ -597,4 +601,4 @@ function TrophyIcon({ size = 16 }) {
   );
 }
 
-Object.assign(window, { ActivitySection, activityStats });
+Object.assign(window, { ActivitySection, SoonView, YourEras, YourRatings, activityStats, splitBulk, dayStart, addDays, weekdayIx });

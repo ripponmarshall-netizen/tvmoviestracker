@@ -1,18 +1,17 @@
 /* recent.jsx — Profile's Recent Activity: what you've logged lately, newest
-   first, in tabs for shows, movies and books, under the day you logged it. It's
-   a drop-down, shut until you open it (and then as you left it).
+   first, in tabs for shows and movies, under the day you logged it: a page of
+   its own over Profile.
 
    Shows and movies come from the watch history (watchlog.jsx), a show's
    episodes on one day gathered into one row. That history is only on the
    device it was logged on, so a title whose latest watch isn't in it (logged
    on your iPad, say) comes from the date the title itself carries, which
-   syncs. Books aren't in the history: theirs are the day you finished one,
-   or last moved its page on, which sync too. */
+   syncs. */
 const { useState: useStateR, useMemo: useMemoR } = React;
 
-const RECENT_TABS = [{ v: "tv", l: "Shows" }, { v: "movie", l: "Movies" }, { v: "book", l: "Books" }];
-const RECENT_STEP = 6; // rows to begin with
-const RECENT_MORE = 20; // and with each Show More
+const RECENT_TABS = [{ v: "tv", l: "Shows" }, { v: "movie", l: "Movies" }];
+const RECENT_STEP = 25; // rows to begin with
+const RECENT_MORE = 50; // and with each Show More
 
 /* [[2, 4], [2, 5], [2, 6], [3, 1]] as "S2 · E4–6, S3 · E1". */
 function epRuns(eps) {
@@ -26,7 +25,7 @@ function epRuns(eps) {
 }
 
 /* The rows for each tab: { key, at (ms), item, line, again }, newest first. */
-function recentActivity(items, books, events, now = Date.now()) {
+function recentActivity(items, events, now = Date.now()) {
   const byId = new Map(items.map((i) => [i.id, i]));
   const tv = new Map(), movie = [], latest = new Map(); // latest: item id → its last logged time
   for (const ev of events) {
@@ -50,15 +49,8 @@ function recentActivity(items, books, events, now = Date.now()) {
     if (i.kind === "movie") { if (i.status === "watched") movie.push({ key: `${i.id}:own`, at, item: i, line: i.year }); }
     else if (place.episode > 0 || place.season > 1) shows.push({ key: `${i.id}:own`, at, item: i, n: 1, line: place.episode > 0 ? `S${place.season} · E${place.episode}` : `Season ${place.season - 1}`, again: !!i.rewatch });
   }
-  const read = [];
-  for (const b of books) {
-    if (b.status === "watchlist") continue;
-    const done = b.status === "watched";
-    const at = done ? isoTime(b.finished) || isoTime(b.lastWatched) : isoTime(b.lastWatched);
-    if (at) read.push({ key: b.id, at, item: b, line: done ? "Finished" : b.page ? (b.pages ? `Page ${b.page} of ${b.pages}` : `Page ${b.page}`) : "Started", again: done && b.rewatches > 0 });
-  }
   const newest = (l) => l.sort((a, b) => b.at - a.at);
-  return { tv: newest(shows), movie: newest(movie), book: newest(read) };
+  return { tv: newest(shows), movie: newest(movie) };
 }
 
 /* "Today", "Yesterday", "Monday" this week, then the date. */
@@ -70,69 +62,48 @@ function recentDay(at, now = Date.now()) {
   return fmtDay(d, { weekday: "short", day: "numeric", month: "short", ...(d.getFullYear() === new Date(now).getFullYear() ? {} : { year: "numeric" }) });
 }
 
-function RecentActivity({ items, books, onOpenItem, onOpenBook }) {
+function RecentView({ items, back, onOpenItem }) {
   const { events, version } = useWatchLog();
-  const all = useMemoR(() => recentActivity(items, books, events), [items, books, version]);
+  const all = useMemoR(() => recentActivity(items, events), [items, version]);
   const [view, setView] = useListView("recent", { tab: "tv" });
   const tab = all[view.tab] ? view.tab : "tv";
   const [shown, setShown] = useStateR(RECENT_STEP);
-  const [open, toggle] = useFold("profile:recent", false);
   const rows = all[tab];
-  if (!all.tv.length && !all.movie.length && !all.book.length) return null;
   const list = rows.slice(0, shown);
   let day = "";
-  // Shut, it's one line: the last thing you logged, of any kind.
-  const last = [all.tv[0], all.movie[0], all.book[0]].filter(Boolean).sort((a, b) => b.at - a.at)[0];
   return (
-    <Card style={{ marginBottom: 26, padding: 0 }}>
-      <h3 style={{ margin: 0, font: "inherit" }}>
-        <button type="button" className="tvt-wide-btn" onClick={toggle} aria-expanded={open} style={{
-          width: "100%", display: "flex", alignItems: "center", gap: 12, minHeight: 58, padding: "9px 14px", margin: 0,
-          background: "none", border: "none", color: "inherit", font: "inherit", textAlign: "left", cursor: "pointer",
-        }}>
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <span style={{ display: "block", fontSize: 14.5, fontWeight: 600, letterSpacing: "-0.01em" }}>Recent Activity</span>
-            <span className="tvt-line-sub">{last.item.title} · {recentDay(last.at)}</span>
-          </span>
-          <span aria-hidden style={{ display: "inline-flex", color: "var(--ink-dim)", transform: open ? "rotate(180deg)" : "none", transition: "transform 0.3s var(--ease-snappy)" }}><ChevronIcon dir="down" size={15} /></span>
-        </button>
-      </h3>
-      <Collapse open={open}>
-        <div style={{ padding: "2px 14px 6px" }}>
-          <SegToggle full small options={RECENT_TABS} value={tab} onChange={(v) => { setView({ tab: v }); setShown(RECENT_STEP); }} label="Recent activity" />
-          <div key={tab}>
-            {list.map((r) => {
-              const label = recentDay(r.at);
-              const head = label !== day;
-              day = label;
-              return (
-                <React.Fragment key={r.key}>
-                  {head && <div className="tvt-day">{label}</div>}
-                  <button type="button" className="tvt-wide-btn tvt-line" onClick={() => (tab === "book" ? onOpenBook(r.item) : onOpenItem(r.item))}>
-                    <Poster item={tab === "book" ? bookArt(r.item) : r.item} size={34} ratio={1.5} radius={7} />
-                    <span style={{ flex: 1, minWidth: 0 }}>
-                      <span className="tvt-line-title">{r.item.title}</span>
-                      <span className="tvt-line-sub">{[r.line, tab === "book" ? r.item.author : r.n > 1 ? `${r.n} episodes` : ""].filter(Boolean).join(" · ")}</span>
-                    </span>
-                    {r.again && <span role="img" aria-label={tab === "book" ? "Read again" : "Watched again"} title={tab === "book" ? "Read again" : "Watched again"} style={{ color: "var(--accent)", display: "inline-flex" }}><RepeatIcon size={14} /></span>}
-                    <Stars value={r.item.rating} size={11} />
-                  </button>
-                </React.Fragment>
-              );
-            })}
-            {!rows.length && (
-              <div style={{ fontSize: 12.5, color: "var(--ink-dim)", padding: "18px 4px", textAlign: "center" }}>
-                {tab === "book" ? "Books you start or finish show up here." : `${tab === "tv" ? "Episodes" : "Movies"} you log show up here.`}
-              </div>
-            )}
-            {rows.length > shown && (
-              <button type="button" className="tvt-link" onClick={() => setShown((n) => n + RECENT_MORE)} style={{ width: "100%", borderTop: "1px solid var(--line-soft)" }}>Show More</button>
-            )}
+    <main className="tvt-view tvt-push tvt-page" style={{ padding: "8px var(--pad-r) calc(120px + var(--safe-bottom)) var(--pad-l)" }}>
+      <ScreenTitle title="Recent Activity" back={back} />
+      <SegToggle full options={RECENT_TABS} value={tab} onChange={(v) => { setView({ tab: v }); setShown(RECENT_STEP); }} label="Recent activity" />
+      <div key={tab} style={{ marginTop: 8 }}>
+        {list.map((r) => {
+          const label = recentDay(r.at);
+          const head = label !== day;
+          day = label;
+          return (
+            <React.Fragment key={r.key}>
+              {head && <h3 className="tvt-day">{label}</h3>}
+              <button type="button" className="tvt-wide-btn tvt-line" onClick={() => onOpenItem(r.item)}>
+                <Poster item={r.item} size={42} ratio={1.5} radius={8} />
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span className="tvt-line-title">{r.item.title}</span>
+                  <span className="tvt-line-sub">{[r.line, r.n > 1 ? `${r.n} episodes` : ""].filter(Boolean).join(" · ")}</span>
+                </span>
+                {r.again && <span role="img" aria-label="Watched again" title="Watched again" style={{ color: "var(--accent)", display: "inline-flex" }}><RepeatIcon size={14} /></span>}
+                <Stars value={r.item.rating} size={11} />
+              </button>
+            </React.Fragment>
+          );
+        })}
+        {!rows.length && (
+          <div style={{ fontSize: 13, color: "var(--ink-dim)", padding: "14px 0" }}>
+            {`${tab === "tv" ? "Episodes" : "Movies"} you log show up here.`}
           </div>
-        </div>
-      </Collapse>
-    </Card>
+        )}
+        {rows.length > shown && <button type="button" onClick={() => setShown((n) => n + RECENT_MORE)} style={{ ...wideBtn(), marginTop: 16 }}>Show More</button>}
+      </div>
+    </main>
   );
 }
 
-Object.assign(window, { recentActivity, epRuns, RecentActivity });
+Object.assign(window, { recentActivity, recentDay, epRuns, RecentView });

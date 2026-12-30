@@ -294,7 +294,7 @@ function readCsvText(name, text, role) {
   try {
     const rows = parseCsv(text);
     // A Goodreads or StoryGraph export would come in as shows and movies.
-    if (rows.slice(0, 5).some(looksLikeBookCsv)) return { ...f, error: "A book export: import it from the Books tab" };
+    if (rows.slice(0, 5).some(looksLikeBookCsv)) return { ...f, error: "A book export: this app is for shows and movies" };
     const parsed = csvRecords(rows);
     if (!parsed) return { ...f, error: "No Title or Name column found" };
     return { ...f, ...parsed, role: role || guessRole(name) };
@@ -797,9 +797,9 @@ function CsvImportSheet({ items, tmdbKey, bingers, onImport, onClose }) {
       {hasBingers && tmdbKey && plan.shows.length > 0 && (
         <CheckRow on={finish} onChange={setFinish} label="Move shows I've finished to Watched" sub="Only shows that have ended, where you've seen the last episode. Bingers has no list of its own for them." />
       )}
-      <div style={{ display: "flex", gap: 8, marginTop: 18, justifyContent: "flex-end" }}>
-        <button type="button" onClick={close} style={ghostBtn()}>Cancel</button>
-        <button type="button" onClick={go} disabled={!any} style={{ ...accentBtn(), opacity: any ? 1 : 0.4, cursor: any ? "pointer" : "default" }}>
+      <div className="tvt-foot">
+        <button type="button" className="tvt-link" onClick={close}>Cancel</button>
+        <button type="button" onClick={go} disabled={!any} style={{ ...bigBtn(), opacity: any ? 1 : 0.4, cursor: any ? "pointer" : "default" }}>
           {count ? `Import ${plural(count, "title")}` : settle ? "Tidy Up" : extra ? `Update ${plural(extra, "title")}` : fresh ? `Add ${fmtWatches(fresh)}` : "Import"}
         </button>
       </div>

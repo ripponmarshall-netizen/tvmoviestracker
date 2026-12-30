@@ -9,9 +9,8 @@ const CACHE = "tvt-v2";
 // the next launch. Past IMG_MAX the oldest are dropped.
 const IMG_CACHE = "tvt-img-v1";
 const IMG_MAX = 600;
-// TMDB's image server, AniList's (covers and banners for anime) and Open
-// Library's book covers.
-const IMG_HOSTS = new Set(["image.tmdb.org", "s4.anilist.co", "covers.openlibrary.org"]);
+// TMDB's image server, and AniList's (covers and banners for anime).
+const IMG_HOSTS = new Set(["image.tmdb.org", "s4.anilist.co"]);
 
 // Precached on install, so the app opens offline after the first visit.
 // A file missing from this list is still cached the first time it loads.

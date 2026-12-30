@@ -296,7 +296,18 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       await page.getByRole("button", { name: "Close" }).last().click();
       await page.waitForTimeout(400);
     });
-    for (const t of ["Explore", "Books", "Profile"]) { await tab(page, t); await shoot(page, n(t.toLowerCase())); await shoot(page, n(`${t.toLowerCase()}-full`), true); }
+    for (const t of ["Explore", "Profile"]) { await tab(page, t); await shoot(page, n(t.toLowerCase())); await shoot(page, n(`${t.toLowerCase()}-full`), true); }
+    await step("statistics and recent activity", async () => {
+      for (const name of ["Time", "Activity", "Taste", "Awards"]) {
+        if (name === "Time") await page.getByRole("button", { name: /^Statistics/ }).click();
+        else await page.getByRole("radio", { name, exact: true }).click();
+        await shoot(page, n(`stats-${name.toLowerCase()}`), true);
+      }
+      await page.getByRole("button", { name: "Back to Profile" }).click();
+      await page.getByRole("button", { name: /^Recent Activity/ }).click();
+      await shoot(page, n("recent"));
+      await page.getByRole("button", { name: "Back to Profile" }).click();
+    });
     await step("library list", async () => {
       await page.getByRole("button", { name: /^Watched/ }).last().click();
       await shoot(page, n("list"));
@@ -305,7 +316,7 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       await page.getByRole("button", { name: "Settings" }).first().click();
       await page.waitForTimeout(500);
       await shoot(page, n("settings"));
-      for (const name of ["Services", "Your Data", "About"]) {
+      for (const name of ["Services", "Import", "Backup & Data", "About"]) {
         await page.getByRole("button", { name: new RegExp(`^${name}`) }).last().click();
         await page.waitForTimeout(300);
         await shoot(page, n(`settings-${name.split(" ").pop().toLowerCase()}`));
@@ -487,9 +498,6 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       await shoot(page, "search-results");
       await tab(page, "Explore");
       check("Explore opens on its pictures, not the search", (await page.locator(".tvt-key-row").count()) === 1 && (await page.locator(".tvt-search").count()) === 0);
-      await tab(page, "Books");
-      await page.getByRole("button", { name: "Search", exact: true }).click();
-      check("on Books, it searches books", (await on()) === "Title, author or ISBN", await on());
       await tab(page, "Watching");
     });
     await step("Settings", async () => {
@@ -497,7 +505,7 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       const go = async (name) => { await sheet(page).getByRole("button", { name }).last().click(); await page.waitForTimeout(300); };
       await page.getByRole("button", { name: "Settings" }).first().click();
       await page.waitForTimeout(400);
-      check("Settings is seven rows", (await sheet(page).locator(".tvt-set-row").count()) === 7, String(await sheet(page).locator(".tvt-set-row").count()));
+      check("Settings is eight rows", (await sheet(page).locator(".tvt-set-row").count()) === 8, String(await sheet(page).locator(".tvt-set-row").count()));
       check("nothing on it unfolds, and TMDB's notice is there", (await sheet(page).locator("[aria-expanded]").count()) === 0 && (await sheet(page).innerText()).includes("not endorsed or certified by TMDB"));
       await sheet(page).getByLabel("Country").selectOption("GB");
       await sheet(page).getByRole("radio", { name: "Dark" }).click();
@@ -512,9 +520,9 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       const about = await sheet(page).innerText();
       check("the version and maker's tag are there once", about.split("Workflow Coaching").length === 2 && about.split(/Version 2/).length === 2 && /Open source/.test(about));
       await go("Back to Settings");
-      await go(/^Your Data/);
-      const had = await page.evaluate(() => JSON.parse(localStorage.getItem("tvt:v1")).items.length);
-      const count = () => page.evaluate(() => JSON.parse(localStorage.getItem("tvt:v1")).items.length);
+      await go(/^Backup & Data/);
+      const count = () => page.evaluate(() => JSON.parse(localStorage.getItem("tvt:v1")).items.filter((i) => i.kind !== "book").length);
+      const had = await count();
       await go("Erase Everything");
       check("erasing asks first", (await page.getByRole("alertdialog").count()) === 1 && (await count()) === had);
       await page.getByRole("button", { name: "Erase", exact: true }).click();
@@ -578,23 +586,65 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       await page.keyboard.press("Escape");
       await page.waitForTimeout(400);
     });
-    await step("Recent Activity", async () => {
+    await step("Profile", async () => {
       await tab(page, "Profile");
-      const box = page.locator("section", { has: page.getByRole("button", { name: /^Recent Activity/ }) }).last();
-      const row = box.getByRole("button", { name: /^Recent Activity/ });
-      check("Recent Activity starts shut, one row high", (await row.getAttribute("aria-expanded")) === "false" && (await box.boundingBox()).height < 80, String((await box.boundingBox()).height));
-      await row.click();
-      await page.waitForTimeout(600);
-      await shoot(page, "recent-open");
-      check("Recent Activity lists the newest show first", (await box.locator(".tvt-line-title").first().innerText()) === "Harbour Lights");
-      await box.getByRole("radio", { name: "Movies" }).click();
-      check("its Movies tab lists movies", (await box.locator(".tvt-line-title").first().innerText()) === "A Quiet Tide");
-      await box.getByRole("radio", { name: "Books" }).click();
-      check("its Books tab lists books", (await box.locator(".tvt-line-title").first().innerText()) === "The Orchard Keeper's Map");
-      await shoot(page, "recent-books");
-      await row.click();
-      await page.waitForTimeout(600);
-      check("and shuts again", (await box.boundingBox()).height < 80);
+      const main = page.locator("main");
+      const card = await main.locator(".tvt-me").innerText();
+      check("Profile opens on you: name, shows, movies and episodes", /Sample/.test(card) && /9\s*Shows/.test(card) && /8\s*Movies/.test(card) && /13[34]\s*Episodes/.test(card), JSON.stringify(card));
+      check("the numbers behind it wait on their own page", !/Total watched|Hall of Fame|Top Genres|earned/.test(await main.innerText()));
+      const order = await main.locator(".tvt-rows").last().locator(".tvt-set-name").allInnerTexts();
+      check("Settings are listed there, most used first", order.map((t) => t.split("\n")[0]).join() === "Account & Sync,Hide Spoilers,Appearance,Services,Import,Backup & Data,Country,About", order.join());
+      await main.getByRole("radio", { name: "Dark" }).click();
+      const dark = await page.evaluate(() => document.body.dataset.theme);
+      await main.getByRole("radio", { name: "Light" }).click();
+      check("and change right there", dark === "dark" && (await page.evaluate(() => document.body.dataset.theme)) === "light");
+      await main.getByRole("radio", { name: "Auto" }).click();
+      await main.getByRole("button", { name: /^Services/ }).click();
+      await page.waitForTimeout(400);
+      check("or open their page, with a way back to the rest", (await sheet(page).locator("h2").first().innerText()) === "Services" && (await sheet(page).getByRole("button", { name: "Back to Settings" }).count()) === 1);
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(400);
+      await page.getByRole("button", { name: /^Statistics/ }).click();
+      const said = [];
+      for (const name of ["Time", "Activity", "Taste", "Awards"]) { await page.getByRole("radio", { name, exact: true }).click(); await page.waitForTimeout(150); said.push(await main.innerText()); }
+      const has = [/Total watched[^]*Shows finished[^]*How watch time is counted/, /Current streak[^]*Longest streak[^]*Hall of Fame/, /Top Genres[^]*Your Ratings[^]*Your Eras/, /\d+ of 16 earned[^]*Series Royalty/];
+      check("Statistics has everything Profile used to", has.every((re, i) => re.test(said[i])), has.map((re, i) => re.test(said[i])).join());
+      await page.getByRole("button", { name: "Back to Profile" }).click();
+      check("and goes back to Profile", (await main.locator(".tvt-me").count()) === 1);
+      await page.getByRole("button", { name: /^Coming Up/ }).click();
+      await page.waitForTimeout(400);
+      check("Coming Up has the next episode, on its day", /The Lantern Coast/.test(await main.innerText()) && /S3 · E7/.test(await main.innerText()));
+      await shoot(page, "coming-up");
+      await page.getByRole("button", { name: "Back to Profile" }).click();
+    });
+    await step("Recent Activity", async () => {
+      await page.getByRole("button", { name: /^Recent Activity/ }).click();
+      await page.waitForTimeout(300);
+      const first = () => page.locator("main .tvt-line-title").first().innerText();
+      await page.getByRole("radio", { name: "Shows" }).click();
+      check("Recent Activity lists the newest show first", (await first()) === "Harbour Lights");
+      await page.getByRole("radio", { name: "Movies" }).click();
+      check("its Movies tab lists movies", (await first()) === "A Quiet Tide");
+      await tab(page, "Profile");
+      check("the Profile tab goes back from it too", (await page.locator(".tvt-me").count()) === 1);
+    });
+    await step("the bar on a title's page", async () => {
+      const page = await open("light"); // its own copy, so the tick below changes nothing after it
+      await page.getByText("The Lantern Coast").first().click();
+      await page.waitForTimeout(900);
+      const bar = sheet(page).locator(".tvt-bar");
+      check("it keeps out of the way at the top", !(await bar.isVisible()));
+      await sheet(page).evaluate((el) => { el.scrollTop = 1200; });
+      await page.waitForTimeout(500);
+      const b = await bar.boundingBox(), size = page.viewportSize();
+      check("and sits along the foot once the big button has gone", (await bar.isVisible()) && Math.abs(b.y + b.height - size.height) < 2 && /S3 · E5/.test(await bar.innerText()), JSON.stringify(b));
+      await shoot(page, "title-bar");
+      const at = () => page.evaluate(() => JSON.parse(localStorage.getItem("tvt:v1")).items.find((i) => i.id === "show101").episode);
+      const was = await at();
+      await bar.getByRole("button", { name: /Mark S3 · E5 Watched/ }).click();
+      await page.waitForTimeout(400);
+      check("its button ticks the episode", (await at()) === was + 1);
+      await page.context().close();
     });
     await step("the logging sheet", async () => {
       await tab(page, "Watching");
@@ -631,7 +681,9 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
     });
     for (const round of [1, 2]) await step(`Bingers import, time ${round}`, async () => {
       await tab(page, "Profile");
-      await page.getByRole("button", { name: /Import from Bingers/ }).click();
+      await page.getByRole("button", { name: /^Import/ }).click();
+      await page.waitForTimeout(400);
+      await page.getByRole("button", { name: /From Bingers/ }).click();
       await page.waitForTimeout(400);
       if (round === 1) await shoot(page, "import-1");
       await page.locator(".tvt-modal input[type=file]").first().setInputFiles({ name: "bingers-export.zip", mimeType: "application/zip", buffer: EXPORT });
@@ -640,7 +692,7 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       if (round === 1) {
         await sheet(page).getByRole("button", { name: /^(Import|Add|Update)/ }).last().click();
         await page.waitForTimeout(1200);
-      } else { await page.keyboard.press("Escape"); await page.waitForTimeout(400); }
+      } else for (let i = 0; i < 2; i++) { await page.keyboard.press("Escape"); await page.waitForTimeout(400); }
       const show = await saved("show102"), film = await saved("film203");
       const added = await page.evaluate(() => JSON.parse(localStorage.getItem("tvt:v1")).items.filter((i) => i.title === "Windward").length);
       check(`import ${round}: progress, episode rewatches and episode stars`, show.episode === 9 && show.epAgain?.[1]?.[1] === "2" && /9$/.test(show.epStars?.[1] || ""), JSON.stringify([show.episode, show.epAgain, show.epStars]));
@@ -667,7 +719,7 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       const here = await dates(page);
       await signIn(page);
       check("every watch date uploads by itself", here > 50 && dateCount() === here, `${dateCount()} of ${here}`);
-      check("the app shows how many are saved", (await sheet(page).innerText()).includes(`${liveItems().length} titles and ${here} watch dates saved online`), (await sheet(page).innerText()).slice(0, 400));
+      check("the app shows how many are saved", (await sheet(page).innerText()).includes(`${liveItems().length - BOOKS.length} titles and ${here} watch dates saved online`), (await sheet(page).innerText()).slice(0, 400));
       check("a dated copy is made", neon.copies.length === 1 && neon.copies[0].dates === here);
       check("where you watch is saved too", neon.settings?.region === "JM", JSON.stringify(neon.settings));
       await shoot(page, "account");
@@ -698,13 +750,44 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       check("going back to the copy brings every date back, here and online", (await dates(page)) === online && dateCount() === online, `${await dates(page)} / ${dateCount()} / ${online}`);
       check("and how it was before is a copy too", neon.copies[0].kind === "before" && neon.copies[0].dates === 0, JSON.stringify(neon.copies.map((c) => [c.kind, c.dates])));
     });
+    /* Books saved before the app stopped tracking them: out of sight, and
+       exactly as they were on the device and online, whatever is done. */
+    await step("books saved before", async () => {
+      const key = ({ id, title, author, page, pages, rating, status, olKey, finished, updated }) => JSON.stringify([id, title, author, page, pages, rating, status, olKey, finished && Date.parse(finished), Date.parse(updated)]);
+      const were = items.filter((i) => i.kind === "book").map(key).sort().join();
+      const here = async (p) => (await p.evaluate(() => JSON.parse(localStorage.getItem("tvt:v1")).items.filter((i) => i.kind === "book"))).map(key).sort().join();
+      const online = () => liveItems().filter((i) => i.kind === "book").map(key).sort().join();
+      check("after all of the above, the books are as they were, here and online", (await here(page)) === were && online() === were, `${await here(page)}\n${online()}\n${were}`);
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(400);
+      const said = [];
+      for (const t of ["Watching", "Explore", "Profile"]) { await tab(page, t); said.push(await page.locator("body").innerText()); }
+      check("no tab, count or screen mentions them", (await page.getByRole("tab").count()) === 3 && !/book/i.test(said.join(" ")) && !BOOKS.some(([t]) => said.join().includes(t)), (said.join(" ").match(/.{30}book.{30}/i) || [""])[0]);
+      await page.getByRole("button", { name: "Settings" }).first().click();
+      await page.waitForTimeout(400);
+      await sheet(page).getByRole("button", { name: /^Backup & Data/ }).last().click();
+      await page.waitForTimeout(300);
+      await sheet(page).getByRole("button", { name: "Erase Everything" }).click();
+      await page.waitForTimeout(400);
+      check("erasing says they're kept", (await page.getByRole("alertdialog").innerText()).includes("The 3 books you saved before are kept"));
+      await page.getByRole("button", { name: "Erase", exact: true }).click();
+      await page.waitForTimeout(3000);
+      check("and keeps them, here and online, while the rest goes", (await here(page)) === were && online() === were && liveItems().length === BOOKS.length, String(liveItems().length));
+      await page.getByRole("button", { name: "Undo" }).click();
+      await page.waitForTimeout(2500);
+      check("Undo brings the rest back beside them", online() === were && (await here(page)) === were && liveItems().length === items.length + 1, `${liveItems().length} of ${items.length + 1}`);
+      // A phone that opens the new version with books on both sides, and one with none.
+      const updated = await open("light"), empty = await open("light", { list: [], history: {} });
+      for (const p of [updated, empty]) { await signIn(p); await p.waitForTimeout(1200); }
+      check("a phone that updates, and an empty one, end up with every book", (await here(updated)) === were && (await here(empty)) === were && online() === were);
+      await updated.context().close(); await empty.context().close();
+    });
     /* The same library with long names in it, and a show you're caught up with. */
     await step("where things sit", async () => {
       const long = "The Extraordinarily Long and Winding Chronicles of the Lighthouse Keeper's Daughter and Her Seven Unlikely Companions";
       const list = JSON.parse(JSON.stringify(items));
-      const show = list.find((i) => i.id === "show101"), book = list.find((i) => i.id === "book0");
+      const show = list.find((i) => i.id === "show101");
       Object.assign(show, { title: long, episode: 6, lists: ["Films to watch with the whole family over the long holidays"] });
-      book.title = long;
       const p = await open("dark", { list });
       const box = async (l) => { const b = await l.boundingBox(); return { l: b.x, r: b.x + b.width, t: b.y, b: b.y + b.height }; };
       const inside = (a, b) => a.l >= b.l - 0.5 && a.r <= b.r + 0.5;
@@ -728,21 +811,11 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       await p.waitForTimeout(400);
 
       await tab(p, "Profile");
-      const recent = p.locator("section", { has: p.getByRole("button", { name: /^Recent Activity/ }) }).last();
-      await recent.getByRole("button", { name: /^Recent Activity/ }).click();
-      await p.waitForTimeout(600);
-      check("nor a long title Recent Activity", inside(await box(recent.getByRole("radio", { name: "Books" })), { l: 0, r: 393 }));
+      check("nor a long title its tile on Profile", inside(await box(p.locator(".tvt-tile").last()), { l: 0, r: 393 }));
       await shoot(p, "long-names");
-
-      await tab(p, "Books");
-      await p.locator(".tvt-hold").first().click();
-      await p.waitForTimeout(700);
-      await sheet(p).evaluate((el) => { el.scrollTop = 420; });
-      const barred = await sheet(p).locator(".tvt-sheet-top.is-barred").waitFor({ state: "attached", timeout: 5000 }).then(() => true, () => false);
-      await shoot(p, "book-scrolled");
-      check("a book's page gets a bar as it scrolls, too", barred);
-      await p.keyboard.press("Escape");
+      await p.getByRole("button", { name: /^Recent Activity/ }).click();
       await p.waitForTimeout(400);
+      check("nor Recent Activity", inside(await box(p.getByRole("radio", { name: "Movies" })), { l: 0, r: 393 }));
 
       await tab(p, "Explore");
       const tops = () => p.locator("main > .tvt-key, main > .tvt-skel").count();

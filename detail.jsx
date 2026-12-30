@@ -95,6 +95,7 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
   ].filter(Boolean);
   const extrasSeen = useRefD(false);
   if (moreOpen) extrasSeen.current = true;
+  const main = mainAct({ item: place, d, onStatus: (s) => onStatus(addTarget, s), onAdvance });
   // Close first: the sheet keeps what it shows while it slides away.
   const remove = () => { const { id } = item; close(); setTimeout(() => onDelete(id), prefersReducedMotion() ? 0 : 190); };
 
@@ -121,7 +122,7 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
           <div className="tvt-key-text is-title">
             <TitleName key={title} as="h2" title={title} kind={kind} id={tmdbId} tmdbKey={tmdbKey} />
             <div className="tvt-key-line">{meta}</div>
-            <MainAction item={item && atRewatch(item)} d={d} busy={match === undefined} onStatus={(s) => onStatus(addTarget, s)} onAdvance={onAdvance} />
+            <MainAction main={main} busy={match === undefined} />
           </div>
         </div>
         <div className="tvt-full-body">
@@ -199,8 +200,8 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
         )}
 
         <div style={{ display: "flex", gap: 8, padding: `${more.length || extras.length ? 0 : 26}px var(--pad-r) 0 var(--pad-l)` }}>
-          {item && <button type="button" onClick={() => onEdit(item)} style={{ ...ghostBtn(), flex: 1 }}>Edit Details</button>}
-          {item && <button type="button" onClick={remove} style={{ ...ghostBtn(), flex: 1, color: "var(--danger)" }}>Remove</button>}
+          {item && <button type="button" onClick={() => onEdit(item)} style={{ ...wideBtn(), flex: 1 }}>Edit Details</button>}
+          {item && <button type="button" onClick={remove} style={{ ...wideBtn(), flex: 1, color: "var(--danger)" }}>Remove</button>}
         </div>
         <div style={{ fontSize: 11, color: "var(--ink-faint)", textAlign: "center", lineHeight: 1.4, padding: "14px 24px calc(22px + var(--safe-bottom))" }}>
           {[tmdbId && "Details from TMDB", providersFor(d) && "Streaming data from JustWatch", air?.id && (
@@ -209,6 +210,7 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
         </div>
         </div>
       </div>
+      <ActionBar main={main} title={title} on={barOn} busy={match === undefined} />
       {logging && (
         <LogSheet item={item} title={title} art={art} sub={[tv ? "Show" : "Movie", year].filter(Boolean).join(" · ")} items={items} d={d} busy={match === undefined}
           onStatus={(s) => onStatus(addTarget, s)} onRate={(v) => onPatch(item.id, { rating: v })} onTimes={onTimes} onAgain={onWatchedAgain}
@@ -273,23 +275,42 @@ function InfoStrip({ cells, flat }) {
   );
 }
 
-/* The one thing you'd do next, under the title: tick the next episode, mark
-   a movie watched, start something from your watchlist, or add a title you
-   haven't got. Caught up, or watched: that, in a line. */
-function MainAction({ item, d, busy, onStatus, onAdvance }) {
+/* The one thing you'd do next: tick the next episode, mark a movie watched,
+   start something from your watchlist, or add a title you haven't got.
+   Caught up, or watched: no `act`, only a line (`note`) saying so. */
+function mainAct({ item, d, onStatus, onAdvance }) {
   const info = item && (item.status === "watching" || item.rewatching) ? upNextInfo(item, d) : null;
   const tv = item?.kind === "tv";
-  const act = !item ? { l: "Add to Watchlist", icon: PlusIcon, run: () => onStatus("watchlist") }
-    : info?.canTick ? { l: info.tick !== "Watched" ? info.tick : tv ? `Mark ${info.line} Watched` : "Mark Watched", icon: CheckIcon, run: () => onAdvance(item.id) }
-    : item.status === "watchlist" ? (tv ? { l: "Start Watching", icon: PlayIcon, run: () => onStatus("watching") } : { l: "Mark Watched", icon: CheckIcon, run: () => onStatus("watched") })
+  const act = !item ? { l: "Add to Watchlist", short: "Add", icon: PlusIcon, run: () => onStatus("watchlist") }
+    : info?.canTick ? { l: info.tick !== "Watched" ? info.tick : tv ? `Mark ${info.line} Watched` : "Mark Watched", short: "Watched", tick: true, icon: CheckIcon, run: () => onAdvance(item.id) }
+    : item.status === "watchlist" ? (tv ? { l: "Start Watching", short: "Start", icon: PlayIcon, run: () => onStatus("watching") } : { l: "Mark Watched", short: "Watched", icon: CheckIcon, run: () => onStatus("watched") })
     : null;
-  const note = info ? (info.canTick ? info.sub : [info.line, info.sub].filter(Boolean).join(" · ")) : "";
+  return { act, line: info?.line, note: info ? (info.canTick ? info.sub : [info.line, info.sub].filter(Boolean).join(" · ")) : "" };
+}
+/* It, under the title. */
+function MainAction({ main: { act, note }, busy }) {
   if (!act && !note) return null;
   const Icon = act?.icon;
   return (
     <div className="tvt-key-main">
-      {act && <button type="button" className={"tvt-key-btn is-wide" + (info?.canTick ? " tvt-tick" : "")} onClick={act.run} disabled={busy}><Icon size={18} />{act.l}</button>}
+      {act && <button type="button" className={"tvt-key-btn is-wide" + (act.tick ? " tvt-tick" : "")} onClick={act.run} disabled={busy}><Icon size={18} />{act.l}</button>}
       {note && <div key={note} className="tvt-swap" style={{ fontSize: 13, color: "var(--ink-dim)", marginTop: act ? 9 : 0 }}>{note}</div>}
+    </div>
+  );
+}
+/* And along the foot of the page once that one has scrolled away. */
+function ActionBar({ main: { act, line, note }, title, on, busy }) {
+  if (!act) return null;
+  const Icon = act.icon;
+  return (
+    <div className={"tvt-bar" + (on ? " is-on" : "")} inert={on ? undefined : ""} aria-hidden={on ? undefined : "true"}>
+      <div className="tvt-bar-in">
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span className="tvt-line-title" style={{ fontSize: 15, fontWeight: 600 }}>{act.tick && line ? line : title}</span>
+          {act.tick && note && <span className="tvt-line-sub">{note}</span>}
+        </span>
+        <button type="button" onClick={act.run} disabled={busy} aria-label={act.l} style={{ ...bigBtn(), display: "inline-flex", alignItems: "center", gap: 7, flexShrink: 0 }}><Icon size={17} />{act.short}</button>
+      </div>
     </div>
   );
 }
@@ -450,7 +471,7 @@ function Overview({ text }) {
     <div>
       <div className={open || !long ? undefined : "tvt-clamp-4"} style={{ fontSize: 13.5, lineHeight: 1.45 }}>{text}</div>
       {long && !open && (
-        <button type="button" onClick={() => setOpen(true)} style={{ background: "none", border: "none", padding: "4px 0", color: "var(--accent)", fontSize: 13.5, cursor: "pointer" }}>More</button>
+        <button type="button" className="tvt-link" onClick={() => setOpen(true)} style={{ padding: "6px 0" }}>Show More</button>
       )}
     </div>
   );

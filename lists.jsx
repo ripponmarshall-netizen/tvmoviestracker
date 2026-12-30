@@ -178,9 +178,9 @@ function ListEditor({ name: was, items, onSave, onClose }) {
           {!found.length && <div style={{ fontSize: 13, color: "var(--ink-dim)", padding: 14 }}>Nothing in your library matches.</div>}
         </div>
         {found.length > LIST_PICK_SHOWN && <div style={{ fontSize: 12, color: "var(--ink-faint)", margin: "8px 4px 0" }}>{found.length - LIST_PICK_SHOWN} more. Search to find them.</div>}
-        <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
-          <button type="button" onClick={close} style={{ ...ghostBtn(), flex: 1 }}>Cancel</button>
-          <button type="submit" disabled={!ok} style={{ ...accentBtn(), flex: 1, opacity: ok ? 1 : 0.4 }}>Save</button>
+        <div className="tvt-foot">
+          <button type="button" className="tvt-link" onClick={close}>Cancel</button>
+          <button type="submit" disabled={!ok} style={{ ...bigBtn(), opacity: ok ? 1 : 0.4 }}>Save</button>
         </div>
       </form>
     </ModalFrame>

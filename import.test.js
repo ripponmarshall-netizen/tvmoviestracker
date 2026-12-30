@@ -12,7 +12,7 @@ const Babel = require("./vendor/babel.min.js");
 
 const { FILES } = require("./build.js");
 const code = FILES.map((f) => Babel.transform(fs.readFileSync(f, "utf8"), { presets: ["react"], filename: f }).code).join("\n;\n");
-const WANT = "normaliseItem,bingersRecords,readBingers,readImportFiles,unzipCsv,planImport,logWatches,watchTimes,episodeAgain,movieAgain,showAgain,withShowAgain,withEpisodeAgain,fullRewatches,epGet,epSet,cleanEpMap,placeOnTmdb,byWatched,watchingGroup,recentActivity,epRuns,detailsAll,watchKey,allLists,hallOfFame,activityStats,airsIn,seasonDates,setWatchTimes,mergeWatchLog";
+const WANT = "normaliseItem,bingersRecords,readBingers,readImportFiles,unzipCsv,planImport,logWatches,watchTimes,episodeAgain,movieAgain,showAgain,withShowAgain,withEpisodeAgain,fullRewatches,epGet,epSet,cleanEpMap,placeOnTmdb,byWatched,watchingGroup,recentActivity,epRuns,detailsAll,watchKey,allLists,hallOfFame,activityStats,keepBooks,cleanList,mergeRemote,pendingRows,needsFullPull,readCsvText,airsIn,seasonDates,setWatchTimes,mergeWatchLog";
 const none = () => {};
 const el = { setAttribute: none, addEventListener: none, removeEventListener: none, classList: { add: none, remove: none }, style: {} };
 const store = {};
@@ -137,17 +137,48 @@ test("Watching goes by what you logged last, not what you added last", () => {
   assert.strictEqual(app.watchingGroup({ ...list[2], lastWatched: ago(50) }, done, now), "caughtup");
   assert.strictEqual(app.watchingGroup({ ...list[2], stopped: true }, done, now), "onhold");
 });
-test("Recent Activity: a day's episodes in one row, titles logged elsewhere, and books", () => {
+test("Recent Activity: a day's episodes in one row, and titles logged elsewhere", () => {
   const now = Date.now(), at = (d, m = 0) => now - d * 864e5 - m * 6e4;
   const show = title("s", { season: 2, episode: 3, lastWatched: new Date(at(1)).toISOString() });
   const away = title("t", { season: 1, episode: 4, lastWatched: new Date(at(0.5)).toISOString() });
-  const book = app.normaliseItem({ id: "b", title: "B", kind: "book", status: "watched", pages: 9, page: 9, finished: new Date(at(3)).toISOString(), lastWatched: "" });
   const noon = new Date(at(1)); noon.setHours(12, 0, 0, 0);
   const ev = [1, 2, 3].map((e) => ({ kind: "tv", id: "s", season: 2, episode: e, at: +noon + e * 6e4, again: false }));
-  const r = app.recentActivity([{ ...show, lastWatched: new Date(+noon + 3 * 6e4).toISOString() }, away], [book], ev, now);
+  const r = app.recentActivity([{ ...show, lastWatched: new Date(+noon + 3 * 6e4).toISOString() }, away], ev, now);
   assert.deepStrictEqual(r.tv.map((x) => [x.item.id, x.line]), [["t", "S1 · E4"], ["s", "S2 · E1–3"]]);
-  assert.deepStrictEqual([r.movie.length, r.book[0].line], [0, "Finished"]);
+  assert.strictEqual(r.movie.length, 0);
   assert.strictEqual(app.epRuns([[1, 1], [1, 3], [2, 1]]), "S1 · E1, S1 · E3 and more");
+});
+/* Books saved before the app stopped tracking them. */
+const books = Array.from({ length: 870 }, (_, n) => app.normaliseItem({
+  id: `b${n}`, kind: "book", title: `Book ${n}`, author: "A. Writer", status: ["watching", "watchlist", "watched"][n % 3], pages: 300, page: n % 300, rating: (n % 11) / 2,
+  olKey: `/works/OL${n + 1}W`, cover: n + 1, isbn: "9780000000002", note: "Mine", finished: n % 3 === 2 ? iso(5) : "", added: iso(1), updated: iso(2), lastWatched: iso(3),
+}));
+const bookText = (list) => JSON.stringify(list.filter((i) => i.kind === "book").sort((a, b) => (a.id < b.id ? -1 : 1)));
+test("a book saved before goes through loading, backing up and restoring unchanged", () => {
+  assert.strictEqual(books[2].author + books[2].olKey + books[2].cover + books[2].isbn + books[2].pages, "A. Writer/works/OL3W39780000000002300");
+  assert.strictEqual(bookText(app.cleanList(JSON.parse(JSON.stringify(books)))), bookText(books));
+});
+test("replacing, clearing or restoring the list never drops or changes a book", () => {
+  const now = [title("a"), ...books, title("b")];
+  assert.strictEqual(bookText(app.keepBooks([], now)), bookText(books)); // erased
+  assert.strictEqual(app.keepBooks([], now).length, 870);
+  const old = [title("c"), { ...books[0], page: 1, title: "Older" }, books[1]]; // a copy from before most of them
+  const back = app.keepBooks(old, now);
+  assert.deepStrictEqual([back.filter((i) => i.kind !== "book").map((i) => i.id), bookText(back) === bookText(books)], [["c"], true]);
+  assert.strictEqual(bookText(app.keepBooks([title("c"), ...books], [title("a")])), bookText(books)); // a backup, on a new phone
+});
+test("syncing after the update sends no book, deletes none and brings back any that went missing", () => {
+  const rows = [title("a"), ...books].map((i) => ({ id: i.id, data: JSON.parse(JSON.stringify(i)), deleted: false }));
+  const synced = Object.fromEntries(rows.map((r) => [r.id, r.data.updated])), local = [title("a"), ...books];
+  assert.ok(!app.needsFullPull(local, synced, {}));
+  for (const [here, was] of [[local, synced], [local, {}], [[title("a")], synced], [[], {}]]) {
+    const m = app.mergeRemote(here, rows, was, {}, true);
+    assert.strictEqual(bookText(m.items), bookText(books));
+    assert.deepStrictEqual(app.pendingRows(m.items, m.synced, m.graves), []);
+  }
+});
+test("a book export isn't read as shows", () => {
+  assert.match(app.readCsvText("goodreads.csv", "Title,Author,ISBN13,Exclusive Shelf\nA Book,A. Writer,9780000000002,read\n").error, /shows and movies/);
 });
 test("dating a season never loses a rewatch", () => {
   const show = title("dated", { season: 1, episode: 4 }), min = (d) => Date.UTC(2026, 10, d, 12) / 6e4, key = (e) => app.watchKey(show, 1, e);

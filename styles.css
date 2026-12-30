@@ -400,10 +400,29 @@ button {
   border: none;
   background: none;
   padding: 12px 10px;
-  font-size: 13.5px;
-  font-weight: 500;
-  color: var(--accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
   cursor: pointer;
+}
+/* The foot of a sheet you fill in: the way out as a link, and the one thing
+   to press. */
+.tvt-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 20px;
+}
+.tvt-foot > .tvt-link:first-child {
+  margin-left: -10px;
+}
+.tvt-foot > :last-child {
+  margin-left: auto;
+  min-width: 132px;
 }
 .sr-only {
   position: absolute;
@@ -1360,21 +1379,6 @@ button:focus-visible {
   text-align: left;
   cursor: pointer;
 }
-/* The poster on a book's sheet settles in as it arrives. */
-.tvt-detail-poster {
-  display: inline-flex;
-  animation: tvtPosterIn 0.75s var(--ease-snappy) 0.08s backwards;
-}
-@keyframes tvtPosterIn {
-  from {
-    transform: translateY(18px) scale(0.9);
-    opacity: 0;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
-}
 /* Pull a sheet down by its top to close it (useSheetDrag). Once flung it
    leaves on its own flight, so the exit keyframes stand aside. */
 .tvt-grabber {
@@ -2020,6 +2024,34 @@ div.tvt-set-row {
   font-size: 16px;
   cursor: pointer;
 }
+.tvt-set-icon {
+  width: 24px;
+  flex-shrink: 0;
+  display: inline-flex;
+  justify-content: center;
+}
+.tvt-set-name .tvt-line-sub {
+  font-weight: 400;
+  letter-spacing: 0;
+}
+/* On the narrowest phones a card's rows need the room more than icons. */
+@media (max-width: 359px) {
+  .tvt-settings-card .tvt-set-icon {
+    display: none;
+  }
+}
+/* The same rows straight on a page: taller, with a rule across between. */
+.tvt-rows .tvt-set-row {
+  min-height: 62px;
+  padding: 10px 0;
+  gap: 14px;
+}
+.tvt-rows .tvt-set-row + .tvt-set-row::before {
+  left: 0;
+}
+.tvt-rows .tvt-set-name {
+  font-size: 15.5px;
+}
 .tvt-switch {
   width: 51px;
   height: 31px;
@@ -2198,4 +2230,236 @@ div.tvt-set-row {
   .tvt-stats {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+}
+
+/* ----- Profile (profile.jsx) ----- */
+.tvt-me {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 12px;
+  padding: 26px 18px 18px;
+  border: 1px solid var(--card-edge);
+  border-radius: 26px;
+  background: var(--bg-1);
+  box-shadow: 0 16px 34px -26px rgba(0, 0, 0, 0.5);
+  text-align: center;
+}
+.tvt-me-pic {
+  position: relative;
+  display: inline-flex;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  cursor: pointer;
+}
+.tvt-me-cam {
+  position: absolute;
+  right: -2px;
+  bottom: 0;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid var(--bg-1);
+  border-radius: 999px;
+  background: var(--btn);
+  color: var(--btn-ink);
+}
+.tvt-me-name {
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+.tvt-me-name h2 {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  font-size: 27px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.tvt-me-nums {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 18px 0;
+}
+.tvt-me-nums > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 4px;
+}
+.tvt-me-nums > div + div {
+  border-left: 1px solid var(--line-soft);
+}
+.tvt-me-nums .mono {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.tvt-me-nums .mono + span {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.tvt-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 28px;
+}
+.tvt-tile {
+  min-width: 0;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--card-edge);
+  border-radius: 22px;
+  background: var(--bg-1);
+  box-shadow: 0 16px 34px -26px rgba(0, 0, 0, 0.5);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tvt-tile-art {
+  height: 82px;
+  display: flex;
+  align-items: flex-end;
+  color: var(--ink-faint);
+}
+.tvt-tile-art.is-bars {
+  gap: 5px;
+}
+.tvt-tile-art.is-bars > span {
+  flex: 1;
+  max-width: 16px;
+  min-width: 0;
+  border-radius: 4px;
+  background: var(--accent);
+}
+.tvt-tile-art.is-fan > span {
+  position: relative;
+  z-index: 1;
+  border-radius: 8px;
+  box-shadow: 0 0 0 2px var(--bg-1);
+}
+.tvt-tile-art.is-fan > span:nth-child(1) {
+  z-index: 3;
+}
+.tvt-tile-art.is-fan > span:nth-child(2) {
+  z-index: 2;
+  margin-left: -16px;
+  transform: scale(0.9);
+  transform-origin: bottom left;
+}
+.tvt-tile-art.is-fan > span:nth-child(3) {
+  margin-left: -22px;
+  transform: scale(0.8);
+  transform-origin: bottom left;
+}
+.tvt-tile-name {
+  display: block;
+  margin-top: 14px;
+  font-size: 15.5px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.tvt-notice {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 28px;
+  padding: 12px 14px;
+  border: none;
+  border-radius: 18px;
+  background: var(--tone-sky);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* ----- Explore's categories ----- */
+.tvt-cats {
+  display: flex;
+  justify-content: space-around;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.tvt-cats button {
+  position: relative;
+  min-width: 68px;
+  min-height: 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin: 0;
+  padding: 4px 8px 10px;
+  border: none;
+  background: none;
+  color: var(--ink-dim);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    var(--press);
+}
+.tvt-cats button::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ink);
+  transform: scaleX(0);
+  transition: transform 0.28s var(--ease-calm);
+}
+.tvt-cats .is-on {
+  color: var(--ink);
+  font-weight: 600;
+}
+.tvt-cats .is-on::after {
+  transform: none;
+}
+
+/* ----- The bar along the foot of a title's page (detail.jsx) ----- */
+.tvt-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  border-top: 1px solid var(--line-soft);
+  background: var(--bg-1);
+  transform: translateY(100%);
+  visibility: hidden;
+  transition:
+    transform 0.28s var(--ease-calm),
+    visibility 0s 0.28s;
+}
+.tvt-bar.is-on {
+  transform: none;
+  visibility: visible;
+  transition: transform 0.28s var(--ease-calm);
+}
+.tvt-bar-in {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 11px var(--pad-r) calc(11px + var(--safe-bottom)) var(--pad-l);
 }
