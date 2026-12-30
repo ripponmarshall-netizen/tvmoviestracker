@@ -82,9 +82,11 @@ async function traktComments({ kind, tmdbId, ep, sort }, page) {
   const all = Array.isArray(got) ? got : [];
   return { rows: all.map(traktComment).filter(Boolean), done: all.length < COMMENT_PAGE };
 }
-async function traktReplies(id) {
-  const got = await traktGet(`/comments/${Number(id)}/replies?limit=50`);
-  return (Array.isArray(got) ? got : []).map(traktComment).filter(Boolean);
+const REPLY_PAGE = 50;
+async function traktReplies(id, page) {
+  const got = await traktGet(`/comments/${Number(id)}/replies?page=${page}&limit=${REPLY_PAGE}`);
+  const all = Array.isArray(got) ? got : [];
+  return { rows: all.map(traktComment).filter(Boolean), done: all.length < REPLY_PAGE };
 }
 async function tmdbReviews({ kind, tmdbId, key }, page) {
   const got = await tmdbGet(`/${kind}/${Number(tmdbId)}/reviews`, { page }, key);
@@ -136,14 +138,22 @@ function Comment({ c, finished, reply }) {
   const [open, setOpen] = useStateCm(false); // uncovered
   const [full, setFull] = useStateCm(false); // unfolded
   const [bare, setBare] = useStateCm(() => new Set()); // the spoiler parts tapped
-  const [replies, setReplies] = useStateCm(null); // null, "loading", or the list
+  const [replies, setReplies] = useStateCm(null); // { rows, page, done } once opened
+  const [fetching, setFetching] = useStateCm(false);
   const covered = !open && (c.spoiler || (c.unmarked && !finished));
   const parts = spoilerParts(c.text);
   const long = c.text.length > COMMENT_LONG || c.text.split("\n").length > 7;
-  const showReplies = () => {
-    if (replies) { setReplies(null); return; }
-    setReplies("loading");
-    traktReplies(c.traktId).then(setReplies, (e) => { setReplies(null); showToast(e?.message || "Couldn't load the replies"); });
+  const moreReplies = async () => {
+    if (fetching) return;
+    setFetching(true);
+    try {
+      const had = replies || { rows: [], page: 0 }, got = await traktReplies(c.traktId, had.page + 1), ids = new Set(had.rows.map((r) => r.id));
+      setReplies({ rows: [...had.rows, ...got.rows.filter((r) => !ids.has(r.id))], page: had.page + 1, done: got.done });
+    } catch (e) {
+      showToast(e?.message || "Couldn't load the replies");
+    } finally {
+      setFetching(false);
+    }
   };
   return (
     <article className={"tvt-comment" + (reply ? " is-reply" : "")}>
@@ -178,14 +188,15 @@ function Comment({ c, finished, reply }) {
         <div style={{ display: "flex", alignItems: "center", gap: 14, minHeight: 34, marginTop: 2, fontSize: 12.5, color: "var(--ink-dim)" }}>
           {c.likes > 0 && <span>{plural(c.likes, "like")}</span>}
           {c.replies > 0 && !reply && !covered && (
-            <button type="button" className="tvt-link" aria-expanded={Array.isArray(replies)} onClick={showReplies} style={{ padding: "7px 0", fontSize: 12.5 }}>
-              {replies === "loading" ? "Loading…" : replies ? "Hide Replies" : c.replies === 1 ? "1 reply" : `${c.replies.toLocaleString("en-GB")} replies`}
+            <button type="button" className="tvt-link" aria-expanded={!!replies} onClick={() => (replies ? setReplies(null) : moreReplies())} style={{ padding: "7px 0", fontSize: 12.5 }}>
+              {replies ? "Hide Replies" : fetching ? "Loading…" : c.replies === 1 ? "1 reply" : `${c.replies.toLocaleString("en-GB")} replies`}
             </button>
           )}
         </div>
       )}
-      {Array.isArray(replies) && (replies.length ? replies.map((r) => <Comment key={r.id} c={r} finished={finished} reply />)
+      {replies && (replies.rows.length ? replies.rows.map((r) => <Comment key={r.id} c={r} finished={finished} reply />)
         : <div style={{ fontSize: 12.5, color: "var(--ink-dim)", padding: "4px 0 8px" }}>The replies aren't there any more.</div>)}
+      {replies && !replies.done && <button type="button" className="tvt-link" onClick={moreReplies} disabled={fetching} style={{ marginLeft: 18, fontSize: 13 }}>{fetching ? "Loading…" : "Show More Replies"}</button>}
     </article>
   );
 }

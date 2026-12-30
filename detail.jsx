@@ -172,7 +172,7 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
           </DetailSection>
         )}
 
-        {tmdbId && (tmdbKey || trakt) && (
+        {tmdbId && (
           <CommentsSection key={`c${kind}${tmdbId}`} q={{ kind, tmdbId, key: tmdbKey }} title={title} total={trakt?.comments} finished={item?.status === "watched"} />
         )}
 

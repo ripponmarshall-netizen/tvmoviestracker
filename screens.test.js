@@ -127,13 +127,14 @@ function tmdb(url) {
 const SAID = [
   { comment: "Watched this with the rain on the zinc roof and it was perfect. The harbour scenes alone are worth it.", likes: 48, replies: 2, rating: 9, name: "Marlon Reid" },
   { comment: "I can't believe the keeper was the brother all along!", spoiler: true, likes: 31, rating: 8, name: "Sable" },
-  { comment: "Slow to start, but stay with it. [spoiler]The boat never left the bay.[/spoiler] After that I couldn't look away.", likes: 22, rating: 7, name: "Tide and Time" },
+  { comment: "Slow to start, but stay with it. [spoiler]The boat never left the bay.[/spoiler] After that I couldn't look away.", likes: 22, replies: 53, rating: 7, name: "Tide and Time" },
   { comment: "<img src=x onerror=\"window.hacked=1\"><script>window.hacked=1</script>**Bold** claim: see [this list](https://example.com/x?y=1) &amp; \u202egnorw\u202c. " + "Donaudampfschifffahrtselektrizitaetenhauptbetriebswerkbauunterbeamtengesellschaft ".repeat(6), likes: 9, rating: 0, name: "<b>Bobby</b>" },
   { comment: "The score does so much of the work here.\n\nLoved the last ten minutes.", likes: 4, rating: 10, name: "", private: true },
 ];
 const comment = (x, i) => ({ id: 9000 + i, parent_id: 0, created_at: iso(3 + i * 9), updated_at: iso(3 + i * 9), comment: x.comment, spoiler: !!x.spoiler, review: false, replies: x.replies || 0, likes: x.likes || 0, language: "en", user_rating: x.rating || null, user_stats: { rating: x.rating || null, play_count: 1, completed_count: 1 }, user: { username: `member${i}`, private: !!x.private, name: x.name, vip: false, ids: { slug: `member${i}` } } });
 const FILLER = Array.from({ length: 22 }, (_, i) => ({ comment: `Another evening well spent, number ${i + 6}.`, likes: 0, rating: 1 + (i % 10), name: `Viewer ${i + 6}` }));
 function traktSaid(u) {
+  if (/9002\/replies/.test(u.pathname)) return Array.from({ length: 53 }, (_, i) => comment({ comment: `Reply number ${i + 1}.`, name: `Reader ${i + 1}` }, i + 600)).slice((Number(u.searchParams.get("page")) - 1) * 50, Number(u.searchParams.get("page")) * 50);
   if (/replies/.test(u.pathname)) return [{ comment: "Same here, the sound of it!", name: "June" }, { comment: "Which scene did you like best?", name: "Omar" }].map((x, i) => comment(x, i + 500));
   const all = [...SAID, ...FILLER].map(comment), page = Number(u.searchParams.get("page")) || 1, n = Number(u.searchParams.get("limit")) || 10;
   if (/newest/.test(u.pathname)) all.reverse();
@@ -263,11 +264,12 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
   const browser = await webkit.launch();
   const errors = [];
   const PHONE = { width: 393, height: 852 };
-  const open = async (scheme, { list = items, history = log, size = PHONE, key = "0".repeat(32), motion = "reduce", trakt = "sample", asked = [], down = false } = {}) => {
+  const open = async (scheme, { list = items, history = log, size = PHONE, key = "0".repeat(32), motion = "reduce", trakt = "sample", asked = [], down = false, noStats = false } = {}) => {
     const signedIn = { on: false };
     const ctx = await browser.newContext({ viewport: size, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: scheme, locale: "en-GB", timezoneId: "America/Jamaica", reducedMotion: motion, serviceWorkers: "block" });
     await ctx.route((u) => u.hostname !== "localhost", (route) => {
       const u = new URL(route.request().url());
+      if (noStats && /trakt\.tv$/.test(u.hostname)) return route.fulfill({ status: 503, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" } });
       if (/\/(comments|reviews|replies)/.test(u.pathname)) {
         asked.push(u.hostname + u.pathname + u.search);
         if (down) return route.fulfill({ status: 500, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" } });
@@ -703,6 +705,14 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       check("a spoiler inside a comment is a button in its place", !(await part.innerText()).includes("never left the bay") && (await part.innerText()).includes("couldn't look away"));
       await part.getByRole("button", { name: "Show spoiler" }).click();
       check("and opens there", (await part.innerText()).includes("The boat never left the bay."));
+      await part.getByRole("button", { name: "53 replies" }).click();
+      const long = all.locator(".tvt-comment.is-reply");
+      await long.first().waitFor();
+      const firstOf = await long.count();
+      await all.getByRole("button", { name: "Show More Replies" }).click();
+      await all.getByText("Reply number 53.").waitFor();
+      check("a long run of replies comes in parts, all of them", firstOf === 50 && (await long.count()) === 53 && (await all.getByRole("button", { name: "Show More Replies" }).count()) === 0, `${firstOf}, ${await long.count()}`);
+      await all.getByRole("button", { name: "Hide Replies" }).click();
       const odd = all.locator(".tvt-comment", { hasText: "Bobby" }), said = await odd.innerText();
       check("markup in one is only ever words", !(await page.evaluate(() => window.hacked)) && (await all.locator("img, a, iframe").count()) === 0 && /Bold claim: see this list & gnorw/.test(said) && !/[<>*]|https?:/.test(said), said);
       check("and a very long word stays inside", (await all.evaluate((el) => el.scrollWidth - el.clientWidth)) <= 0);
@@ -776,6 +786,16 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       await line.getByRole("button", { name: "Try Again" }).waitFor();
       check("when they can't be fetched it says so, and offers to try again", /error 500/.test(await line.innerText()));
       await down.context().close();
+      const only = await open("light", { down: true, key: "", noStats: true, list: items.filter((i) => i.kind === "movie") });
+      await tab(only, "Profile");
+      await only.getByRole("button", { name: /^Watched/ }).last().click();
+      await only.getByText("A Quiet Tide").first().click();
+      await only.waitForTimeout(1000);
+      const alone = sheet(only).locator(".tvt-comments");
+      await alone.scrollIntoViewIfNeeded();
+      await alone.getByRole("button", { name: "Try Again" }).waitFor();
+      check("with only a Trakt key, and Trakt out of reach, there's still a way to try again", /error 503/.test(await alone.innerText()), await alone.innerText());
+      await only.context().close();
     });
     await step("the logging sheet", async () => {
       await tab(page, "Watching");
