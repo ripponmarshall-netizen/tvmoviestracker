@@ -6,21 +6,26 @@ const { useState: useStateSt, useRef: useRefSt, useLayoutEffect: useLayoutSt } =
 /* Every page under the first, and the one Back returns to. openSettings(id)
    in app.jsx goes straight to one. */
 const SETTINGS_PAGES = {
-  you: { title: "You", up: "" },
+  you: { title: "Account & Sync", up: "" },
   services: { title: "Services", up: "" },
   tmdb: { title: "TMDB", up: "services" },
   trakt: { title: "Trakt", up: "services" },
   anilist: { title: "AniList", up: "services" },
-  data: { title: "Your Data", up: "" },
+  import: { title: "Import", up: "" },
+  data: { title: "Backup & Data", up: "" },
   about: { title: "About", up: "" },
 };
 
 function SettingsSheet({ at, theme, setTheme, tmdbKey, keyText, setKeyText, region, setRegion, avatar, username, onEditProfile, session, sync, items, books, onBackup, getItems, onImport, onImportCsv, onImportBingers, onImportPlan, spoilers, setSpoilers, onReset, onErase, onRestoreCopy, onClose }) {
   const { ref, closing, close } = useModalDismiss(onClose);
-  const [page, setPage] = useStateSt(SETTINGS_PAGES[at] ? at : "");
+  // The pages gone through to this one; Back returns to the last of them.
+  const [trail, setTrail] = useStateSt([SETTINGS_PAGES[at] ? at : ""]);
+  const page = trail[trail.length - 1];
+  const before = trail.length > 1 ? trail[trail.length - 2] : SETTINGS_PAGES[page]?.up;
   // Which way the page slides in: on from the right, back from the left.
   const [way, setWay] = useStateSt("");
-  const go = (id) => { setWay(SETTINGS_PAGES[page]?.up === id ? "is-back" : "tvt-push"); setPage(id); };
+  const go = (id) => { setWay("tvt-push"); setTrail([...trail, id]); };
+  const back = () => { setWay("is-back"); setTrail(trail.length > 1 ? trail.slice(0, -1) : [before]); };
   useLayoutSt(() => { if (ref.current) ref.current.scrollTop = 0; }, [page]);
   const fileRef = useRefSt(null);
   const [testing, setTesting] = useStateSt(false);
@@ -93,7 +98,6 @@ function SettingsSheet({ at, theme, setTheme, tmdbKey, keyText, setKeyText, regi
     if (ok) { onErase(); close(); }
   };
 
-  const regionOpts = [...new Set([region, ...REGIONS])].map((c) => ({ v: c, l: regionName(c) }));
   const aniName = String(ani.user || "").trim().replace(/^@/, "");
   const about = SETTINGS_PAGES[page];
 
@@ -111,30 +115,7 @@ function SettingsSheet({ at, theme, setTheme, tmdbKey, keyText, setKeyText, regi
           </button>
         </SettingsCard>
 
-        <SettingsCard note="Spoilers are the names, pictures and stories of episodes you haven't watched. The country is for Where to Watch.">
-          <div className="tvt-set-row">
-            <span className="tvt-set-name">Appearance</span>
-            <SegToggle small options={THEMES} value={theme} onChange={setTheme} label="Appearance" />
-          </div>
-          <div className="tvt-set-row">
-            <span className="tvt-set-name" id="tvt-set-spoilers">Hide Spoilers</span>
-            <Switch on={spoilers === "hide"} onChange={(on) => setSpoilers(on ? "hide" : "show")} labelledBy="tvt-set-spoilers" />
-          </div>
-          <label className="tvt-set-row tvt-picker">
-            <span className="tvt-set-name">Country</span>
-            <span className="tvt-set-value">{regionName(region)}</span>
-            <ChevronIcon dir="down" size={13} />
-            <select value={region} onChange={(e) => setRegion(e.target.value)} aria-label="Country" className="tvt-set-select">
-              {regionOpts.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
-            </select>
-          </label>
-        </SettingsCard>
-
-        <SettingsCard>
-          <SettingsLink title="Services" value={tmdbKey ? "TMDB, Trakt, AniList" : "Add a TMDB key"} alert={!tmdbKey} onClick={() => go(tmdbKey ? "services" : "tmdb")} />
-          <SettingsLink title="Your Data" value={plural(items.length, "title")} onClick={() => go("data")} />
-          <SettingsLink title="About" onClick={() => go("about")} />
-        </SettingsCard>
+        <SettingsRows settings={{ theme, setTheme, spoilers, setSpoilers, region, setRegion, tmdbKey, titles: items.length, onOpen: go }} />
 
         {/* TMDB's terms ask apps using its API to say this where it can be seen. */}
         <div style={{ fontSize: 11, color: "var(--ink-faint)", margin: "2px auto 0", lineHeight: 1.45, textAlign: "center", maxWidth: 340 }}>
@@ -152,7 +133,7 @@ function SettingsSheet({ at, theme, setTheme, tmdbKey, keyText, setKeyText, regi
           <button type="button" onClick={onEditProfile} style={{ ...ghostBtn(), marginTop: 12 }}>Edit Profile</button>
         </div>
         {cloudOn && (
-          <SettingsCard title="Account & Sync" padded>
+          <SettingsCard padded>
             <AccountSection key={session ? "in" : "out"} session={session} sync={sync} count={items.length} books={books} onBackup={onBackup} onRestore={onRestoreCopy} />
           </SettingsCard>
         )}
@@ -184,6 +165,15 @@ function SettingsSheet({ at, theme, setTheme, tmdbKey, keyText, setKeyText, regi
     trakt: () => <SettingsCard padded><TraktSettings getItems={getItems} onImport={(plan) => { onImportPlan(plan); close(); }} /></SettingsCard>,
     anilist: () => <SettingsCard padded><AnilistSettings getItems={getItems} tmdbKey={tmdbKey} onImport={(plan) => { onImportPlan(plan); close(); }} /></SettingsCard>,
 
+    import: () => (
+      <SettingsCard note="Nothing is removed by an import, and you can bring in the same file twice.">
+        <SettingsLink icon={<ArchiveIcon size={22} />} title="From Bingers" sub="Its export .zip, with rewatches and episode stars" onClick={onImportBingers} />
+        <SettingsLink icon={<UploadIcon size={22} />} title="From a CSV File" sub="From another tracker or a spreadsheet" onClick={onImportCsv} />
+        <SettingsLink icon={<CheckCircleIcon size={22} />} title="From Trakt" sub="Your history, watchlist and ratings" onClick={() => go("trakt")} />
+        <SettingsLink icon={<AnimeIcon size={22} />} title="From AniList" sub="Your anime list" onClick={() => go("anilist")} />
+      </SettingsCard>
+    ),
+
     data: () => (
       <>
         <SettingsCard title="Backup" note={signedIn
@@ -193,17 +183,12 @@ function SettingsSheet({ at, theme, setTheme, tmdbKey, keyText, setKeyText, regi
           <SettingsLink title="Restore a Backup" icon={<UploadIcon size={18} />} plain onClick={() => fileRef.current?.click()} />
         </SettingsCard>
         <input ref={fileRef} type="file" accept="application/json,.json" onChange={importJson} hidden />
-        <SettingsCard title="Import" note="Nothing is removed by an import. For Trakt or AniList, see Services.">
-          <SettingsLink title="From Bingers" onClick={onImportBingers} />
-          <SettingsLink title="From a CSV File" onClick={onImportCsv} />
-        </SettingsCard>
-        <div style={{ height: 14 }} />
         <SettingsCard title="Clear" padded note={`Clearing${signedIn ? " happens here and in your account, and" : ""} asks first, and you can undo it straight after. Your settings stay.`}>
           <div style={{ display: "flex", gap: 8 }}>
             <Picker label="One part" value={part} options={RESETS} onChange={setPart} style={{ flex: 1, background: "var(--bg-1)" }} />
             <button type="button" onClick={clearPart} style={{ ...ghostBtn(), alignSelf: "center", color: "var(--danger)" }}>Clear</button>
           </div>
-          <button type="button" onClick={erase} disabled={!items.length} style={{ ...ghostBtn(), width: "100%", marginTop: 10, color: "var(--danger)", opacity: items.length ? 1 : 0.4 }}>Erase Everything</button>
+          <button type="button" onClick={erase} disabled={!items.length} style={{ ...wideBtn(), marginTop: 10, color: "var(--danger)", opacity: items.length ? 1 : 0.4 }}>Erase Everything</button>
         </SettingsCard>
       </>
     ),
@@ -229,7 +214,7 @@ function SettingsSheet({ at, theme, setTheme, tmdbKey, keyText, setKeyText, regi
     <ModalFrame sheet dismiss={{ ref, closing, close }} label="Settings">
       <div className="tvt-set-head">
         {about && (
-          <button type="button" onClick={() => go(about.up)} aria-label={`Back to ${SETTINGS_PAGES[about.up]?.title || "Settings"}`} style={{ ...iconBtn(36), color: "var(--ink-dim)" }}><ChevronIcon dir="left" size={16} /></button>
+          <button type="button" onClick={back} aria-label={`Back to ${SETTINGS_PAGES[before]?.title || "Settings"}`} style={{ ...iconBtn(36), color: "var(--ink-dim)" }}><ChevronIcon dir="left" size={16} /></button>
         )}
         <h2 key={page}>{about ? about.title : "Settings"}</h2>
         <button type="button" onClick={close} style={{ ...iconBtn(36), color: "var(--ink-dim)" }} aria-label="Close"><XIcon size={11} /></button>
@@ -252,15 +237,56 @@ function SettingsCard({ title, note, padded, children }) {
     </section>
   );
 }
-/* A row that opens a page; or, `plain`, one that does something at once. */
-function SettingsLink({ title, value, icon, alert, plain, onClick }) {
+/* A row that opens a page; or, `plain`, one that does something at once.
+   `sub` is a line under its name. */
+function SettingsLink({ title, sub, value, icon, alert, plain, onClick }) {
   return (
     <button type="button" className="tvt-wide-btn tvt-set-row" onClick={onClick}>
-      <span className="tvt-set-name">{title}</span>
+      {!plain && icon && <span aria-hidden className="tvt-set-icon">{icon}</span>}
+      <span className="tvt-set-name">{title}{sub && <span className="tvt-line-sub">{sub}</span>}</span>
       {value && <span className="tvt-set-value" style={alert ? { color: "var(--accent)", fontWeight: 600 } : undefined}>{value}</span>}
       {plain ? <span aria-hidden style={{ display: "inline-flex", color: "var(--ink-dim)" }}>{icon}</span> : <ChevronIcon size={13} />}
     </button>
   );
+}
+
+/* Settings, what you'd reach for most first: the same rows on Profile
+   (`withAccount`, plain on the page) and at the top of the Settings sheet
+   (in a card, under your picture). `onOpen` opens one of SETTINGS_PAGES. */
+function SettingsRows({ settings, withAccount }) {
+  const { theme, setTheme, spoilers, setSpoilers, region, setRegion, tmdbKey, titles, session, sync, onOpen } = settings;
+  const id = withAccount ? "tvt-me-spoilers" : "tvt-set-spoilers";
+  const regionOpts = [...new Set([region, ...REGIONS])].map((c) => ({ v: c, l: regionName(c) }));
+  const bad = session && sync.status.state === "error";
+  const rows = (
+    <>
+      {withAccount && cloudOn && <SettingsLink icon={<PersonIcon size={22} />} title="Account & Sync" value={session ? syncLabel(sync.status) : "Sign in"} alert={!session || bad} onClick={() => onOpen("you")} />}
+      <div className="tvt-set-row">
+        <span aria-hidden className="tvt-set-icon"><EyeOffIcon size={22} /></span>
+        <span className="tvt-set-name" id={id}>Hide Spoilers<span className="tvt-line-sub">In episodes you haven't watched</span></span>
+        <Switch on={spoilers === "hide"} onChange={(on) => setSpoilers(on ? "hide" : "show")} labelledBy={id} />
+      </div>
+      <div className="tvt-set-row">
+        <span aria-hidden className="tvt-set-icon"><PaletteIcon size={22} /></span>
+        <span className="tvt-set-name">Appearance</span>
+        <SegToggle small options={THEMES} value={theme} onChange={setTheme} label="Appearance" />
+      </div>
+      <SettingsLink icon={<KeyIcon size={22} />} title="Services" value={tmdbKey ? "TMDB, Trakt, AniList" : "Add a TMDB key"} alert={!tmdbKey} onClick={() => onOpen(tmdbKey ? "services" : "tmdb")} />
+      <SettingsLink icon={<UploadIcon size={22} />} title="Import" value="Bingers, CSV" onClick={() => onOpen("import")} />
+      <SettingsLink icon={<ArchiveIcon size={22} />} title="Backup & Data" value={plural(titles, "title")} onClick={() => onOpen("data")} />
+      <label className="tvt-set-row tvt-picker">
+        <span aria-hidden className="tvt-set-icon"><GlobeIcon size={22} /></span>
+        <span className="tvt-set-name">Country<span className="tvt-line-sub">For Where to Watch</span></span>
+        <span className="tvt-set-value">{regionName(region)}</span>
+        <ChevronIcon dir="down" size={13} />
+        <select value={region} onChange={(e) => setRegion(e.target.value)} aria-label="Country" className="tvt-set-select">
+          {regionOpts.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
+        </select>
+      </label>
+      <SettingsLink icon={<InfoIcon size={22} />} title="About" onClick={() => onOpen("about")} />
+    </>
+  );
+  return withAccount ? <div className="tvt-rows">{rows}</div> : <SettingsCard>{rows}</SettingsCard>;
 }
 /* An iOS switch. */
 function Switch({ on, onChange, labelledBy }) {
@@ -359,4 +385,4 @@ function Credits() {
   );
 }
 
-Object.assign(window, { SettingsSheet, MakerTag });
+Object.assign(window, { SettingsSheet, SettingsRows, SettingsLink, MakerTag });

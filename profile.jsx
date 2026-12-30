@@ -1,6 +1,6 @@
-/* profile.jsx — your username, profile picture and account, what you've
-   watched (time, episodes, movies, genres), awards for milestones, and
-   your library's lists. */
+/* profile.jsx — the Profile tab: you, your library's lists and Settings, and
+   the Statistics page behind it (watch time, activity, genres, ratings and
+   awards for milestones). */
 const { useState: useStateP, useRef: useRefP } = React;
 
 /* For titles TMDB can't time (typed in by hand, or no runtime listed). */
@@ -89,29 +89,32 @@ const BADGES = [
   { id: "eps1000", icon: "👑", hue: 50, name: "Series Royalty", desc: "Watch 1,000 episodes", goal: 1000, of: (s) => s.episodes },
 ];
 
-function ProfileView({ items, tmdbKey, session, sync, avatar, setAvatar, username, onEditProfile, onOpenList, onSettings, onImportCsv, onImportBingers, onNewList, onOpenItem }) {
+/* Profile: a card with you on it, two tiles into what you've watched
+   (StatsView below, RecentView in recent.jsx), your library and
+   lists, then Settings' own rows (settings.jsx). */
+function ProfileView({ items, tmdbKey, session, sync, avatar, setAvatar, username, onEditProfile, onOpenList, onSettings, onNewList, settings }) {
   // Runtimes and episode counts for everything that counts towards time.
-  const pending = usePrefetchDetails(items.filter((i) => i.status !== "watchlist"), tmdbKey, "old");
-  const { repeats } = useWatchLog();
+  usePrefetchDetails(items.filter((i) => i.status !== "watchlist"), tmdbKey, "old");
+  const { events, version, repeats } = useWatchLog();
   const s = watchStats(items, repeats);
+  const recent = React.useMemo(() => { const r = recentActivity(items, events); return [...r.tv, ...r.movie].sort((a, b) => b.at - a.at); }, [items, version]);
   const counts = {};
   for (const st of STATUSES) {
     const inSt = items.filter((i) => i.status === st.v);
     counts[st.v] = { all: inSt.length, tv: inSt.filter((i) => i.kind === "tv").length, movie: inSt.filter((i) => i.kind === "movie").length };
   }
-  const genres = [...s.genreTime].sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const tint = { watching: "var(--accent)", watchlist: "var(--tv)", watched: "var(--ok)" };
   const split = (c) => [c.tv && plural(c.tv, "show"), c.movie && plural(c.movie, "movie")].filter(Boolean).join(" · ") || "Empty";
 
   return (
     <main className="tvt-view tvt-page" style={{ padding: "8px var(--pad-r) calc(120px + var(--safe-bottom)) var(--pad-l)" }}>
-      <ProfileHeader items={items} session={session} sync={sync} avatar={avatar} setAvatar={setAvatar} username={username} onEdit={onEditProfile} />
+      <ProfileCard items={items} s={s} session={session} sync={sync} avatar={avatar} setAvatar={setAvatar} username={username} onEdit={onEditProfile} />
+      <div className="tvt-tiles">
+        <StatsTile s={s} events={events} onClick={() => onOpenList({ page: "stats" })} />
+        <RecentTile rows={recent} onClick={() => onOpenList({ page: "recent" })} />
+      </div>
       {/* Nothing online yet: the list is only as safe as this device. */}
       {cloudOn && !session && items.length > 0 && (
-        <button type="button" className="tvt-wide-btn" onClick={onSettings} style={{
-          width: "100%", display: "flex", alignItems: "center", gap: 12, margin: "-8px 0 24px", padding: "10px 14px 10px 12px",
-          background: "var(--tone-sky)", border: "none", borderRadius: 16, textAlign: "left", color: "inherit", font: "inherit", cursor: "pointer",
-        }}>
+        <button type="button" className="tvt-wide-btn tvt-notice" onClick={onSettings}>
           <span aria-hidden className="tvt-settings-icon" style={{ "--tint": "var(--tv)" }}><CloudIcon size={19} /></span>
           <span style={{ flex: 1, minWidth: 0 }}>
             <span style={{ display: "block", fontSize: 14.5, fontWeight: 500 }}>Save your list online</span>
@@ -121,57 +124,21 @@ function ProfileView({ items, tmdbKey, session, sync, avatar, setAvatar, usernam
         </button>
       )}
 
-      <RecentActivity items={items} onOpenItem={onOpenItem} />
-
-      <SectionHeader title="Watch Time" detail={pending ? "Updating…" : null} />
-      <WatchTimeCard s={s} />
-      <div className="tvt-stats" style={{ marginBottom: 26 }}>
-        <StatTile label="Episodes" value={s.episodes.toLocaleString("en-GB")} color="var(--tv)" icon={<PlayIcon size={16} />} />
-        <StatTile label="Movies" value={s.movies.toLocaleString("en-GB")} color="var(--movie)" icon={<CheckCircleIcon size={16} />} />
-        <StatTile label="Shows finished" value={s.showsDone} color="var(--ok)" icon={<CheckIcon size={15} />} />
-        <StatTile label="Your average" value={s.rated ? (s.ratingSum / s.rated).toFixed(1) : "–"} color="var(--star)" icon={<StarIcon size={15} filled />} />
-        {s.anime > 0 && <StatTile label="Anime" value={s.anime.toLocaleString("en-GB")} color="var(--anime)" icon={<AnimeIcon size={15} />} />}
-        {s.anime > 0 && <StatTile label="Anime time" value={fmtRuntime(s.animeMin)} color="var(--anime)" icon={<AnimeIcon size={15} />} />}
-      </div>
+      <section style={{ marginBottom: 30 }}>
+        <SectionHeader title="Library" />
+        <div className="tvt-rows">
+          {STATUSES.map((st) => <SettingsLink key={st.v} icon={<st.icon size={22} />} title={st.l} sub={split(counts[st.v])} value={counts[st.v].all.toLocaleString("en-GB")} onClick={() => onOpenList(st.v)} />)}
+          <SettingsLink icon={<CalendarIcon size={22} />} title="Coming Up" sub="New episodes and releases, by day" onClick={() => onOpenList({ page: "soon" })} />
+        </div>
+      </section>
 
       <YourLists items={items} onOpen={(name) => onOpenList({ name })} onNew={onNewList} />
 
-      <ActivitySection items={items} tmdbKey={tmdbKey} rewatched={s.rewatched} onOpenItem={onOpenItem} onImportCsv={onImportCsv} />
-      <div style={{ height: 16 }} />
-
-      {genres.length > 0 && (
-        <>
-          <SectionHeader title="Top Genres" />
-          <Card style={{ marginBottom: 26 }}>
-            {genres.map(([name, min], i) => (
-              <div key={name} style={{ marginTop: i ? 14 : 0 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 13.5, marginBottom: 6 }}>
-                  <span style={{ fontWeight: 500 }}>{name}</span>
-                  <span className="mono" style={{ color: "var(--ink-dim)" }}>{fmtRuntime(min)}</span>
-                </div>
-                <ProgressBar value={min / genres[0][1]} height={6} />
-              </div>
-            ))}
-          </Card>
-        </>
-      )}
-
-      <AwardsSection s={s} />
-
-      <SectionHeader title="Library" />
-      <ListRows rows={STATUSES.map((st) => ({
-        key: st.v, icon: <st.icon size={18} />, tint: tint[st.v], label: st.l, sub: split(counts[st.v]),
-        detail: counts[st.v].all, onClick: () => onOpenList(st.v),
-      }))} />
-
-      <SectionHeader title="Import" />
-      <ListRows rows={[
-        { key: "bingers", icon: <ArchiveIcon size={18} />, tint: "var(--star)", label: "Import from Bingers", sub: "Its export .zip, with rewatches and episode stars", onClick: onImportBingers },
-        { key: "csv", icon: <UploadIcon size={18} />, tint: "var(--movie)", label: "Import CSV", sub: "From another tracker or a spreadsheet", onClick: onImportCsv },
-      ]} />
-
-      <HowCounted s={s} />
-      <footer style={{ textAlign: "center", marginTop: 26, paddingTop: 18, borderTop: "1px solid var(--line-soft)" }}>
+      <section>
+        <SectionHeader title="Settings" />
+        <SettingsRows settings={settings} withAccount />
+      </section>
+      <footer style={{ textAlign: "center", marginTop: 30 }}>
         <MakerTag />
         <div className="mono" style={{ fontSize: 11, color: "var(--ink-faint)", marginTop: 10 }}>{APP_NAME} v{APP_VERSION}</div>
       </footer>
@@ -179,9 +146,9 @@ function ProfileView({ items, tmdbKey, session, sync, avatar, setAvatar, usernam
   );
 }
 
-/* The top of Profile: your picture (tap it to change it), name and sync, and
-   what's in your library at a glance. */
-function ProfileHeader({ items, session, sync, avatar, setAvatar, username, onEdit }) {
+/* You, in one card: your picture (tap it to change it), name and sync, three
+   numbers, and Edit Profile. */
+function ProfileCard({ items, s, session, sync, avatar, setAvatar, username, onEdit }) {
   const [input, choose] = useAvatarInput(setAvatar);
   const email = session?.user?.email || "";
   const first = Math.min(...items.map((i) => isoTime(i.added)).filter(Boolean));
@@ -189,45 +156,123 @@ function ProfileHeader({ items, session, sync, avatar, setAvatar, username, onEd
   const tally = [
     { l: "Shows", n: items.filter((i) => i.kind === "tv").length },
     { l: "Movies", n: items.filter((i) => i.kind === "movie").length },
+    { l: "Episodes", n: s.episodes },
   ];
   return (
-    <section style={{ marginBottom: 24 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-        <button type="button" onClick={choose} aria-label={avatar ? "Change profile picture" : "Add a profile picture"} style={{
-          position: "relative", display: "inline-flex", padding: 0, margin: 0, borderRadius: 999, cursor: "pointer", background: "none", border: "none", flexShrink: 0,
-        }}>
-          <Avatar src={avatar} name={username} email={email} size={64} />
-          <span aria-hidden style={{
-            position: "absolute", right: -2, bottom: -2, width: 24, height: 24, borderRadius: 999,
-            display: "inline-flex", alignItems: "center", justifyContent: "center",
-            background: "var(--btn)", color: "var(--btn-ink)", border: "2px solid var(--bg)",
-          }}><CameraIcon size={11} /></span>
-        </button>
-        {input}
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            {username ? (
-              <h2 key={username} className="tvt-pop" style={{ margin: 0, fontSize: 22, fontWeight: 600, letterSpacing: "-0.025em", lineHeight: 1.2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{username}</h2>
-            ) : (
-              <button type="button" onClick={onEdit} style={{ background: "none", border: "none", padding: "2px 0", color: "var(--accent)", fontSize: 15.5, fontWeight: 500, cursor: "pointer" }}>
-                Set a username
-              </button>
-            )}
-            {session && <SyncBadge sync={sync} />}
-          </div>
-          {email && <div style={{ fontSize: 12, color: "var(--ink-dim)", marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{email}</div>}
-          {since && <div style={{ fontSize: 12, color: "var(--ink-faint)", marginTop: 1 }}>Tracking since {since}</div>}
-        </div>
-        <button type="button" onClick={onEdit} aria-label="Edit profile" title="Edit Profile" style={{ ...iconBtn(38), color: "var(--ink-dim)" }}><PencilIcon size={16} /></button>
+    <section className="tvt-me">
+      <button type="button" onClick={choose} aria-label={avatar ? "Change profile picture" : "Add a profile picture"} className="tvt-me-pic">
+        <Avatar src={avatar} name={username} email={email} size={96} />
+        <span aria-hidden className="tvt-me-cam"><CameraIcon size={14} /></span>
+      </button>
+      {input}
+      <div className="tvt-me-name">
+        {username ? <h2 key={username} className="tvt-pop">{username}</h2>
+          : <button type="button" onClick={onEdit} className="tvt-link">Set a username</button>}
+        {session && <SyncBadge sync={sync} />}
       </div>
-      <div style={{ display: "flex", gap: 22, marginTop: 14 }}>
+      {email && <div className="tvt-line-sub" style={{ fontSize: 13, maxWidth: "100%" }}>{email}</div>}
+      {since && <div style={{ fontSize: 13, color: "var(--ink-dim)", marginTop: 1 }}>Tracking since {since}</div>}
+      <div className="tvt-me-nums">
         {tally.map((t) => (
-          <span key={t.l} style={{ fontSize: 12.5, color: "var(--ink-dim)" }}>
-            <span key={t.n} className="mono tvt-pop" style={{ fontSize: 15.5, fontWeight: 600, color: "var(--ink)", marginRight: 5 }}>{t.n.toLocaleString("en-GB")}</span>{t.l.toLowerCase()}
-          </span>
+          <div key={t.l}>
+            <span key={t.n} className="mono tvt-pop">{t.n.toLocaleString("en-GB")}</span>
+            <span>{t.l}</span>
+          </div>
         ))}
       </div>
+      <button type="button" onClick={onEdit} style={wideBtn()}>Edit Profile</button>
     </section>
+  );
+}
+
+/* The two tiles under it. Statistics: time watched, over the last ten weeks
+   as bars. Recent Activity: your last few titles, and when. */
+const TILE_WEEKS = 10;
+function StatsTile({ s, events, onClick }) {
+  const weeks = Array(TILE_WEEKS).fill(0);
+  const end = addDays(dayStart(Date.now()), 7 - weekdayIx(new Date())); // next Monday
+  for (const e of splitBulk(events).timed) {
+    const ago = Math.floor((end - e.at) / (7 * DAY_MS));
+    if (ago >= 0 && ago < TILE_WEEKS) weeks[TILE_WEEKS - 1 - ago]++;
+  }
+  const most = Math.max(...weeks, 1);
+  return (
+    <button type="button" className="tvt-wide-btn tvt-tile" onClick={onClick}>
+      <span aria-hidden className="tvt-tile-art is-bars">
+        {weeks.map((n, i) => <span key={i} style={{ height: `${n ? 16 + (n / most) * 84 : 7}%`, opacity: n ? undefined : 0.3 }} />)}
+      </span>
+      <span className="tvt-tile-name">Statistics</span>
+      <span className="tvt-line-sub">{s.minutes ? `${fmtRuntime(s.minutes)} watched` : "Nothing watched yet"}</span>
+    </button>
+  );
+}
+function RecentTile({ rows, onClick }) {
+  const art = [];
+  for (const r of rows) if (art.length < 3 && !art.some((i) => i.id === r.item.id)) art.push(r.item);
+  return (
+    <button type="button" className="tvt-wide-btn tvt-tile" onClick={onClick}>
+      <span aria-hidden className="tvt-tile-art is-fan">
+        {art.length ? art.map((i) => <span key={i.id}><Poster item={i} size={50} ratio={1.5} radius={8} /></span>) : <CalendarIcon size={34} />}
+      </span>
+      <span className="tvt-tile-name">Recent Activity</span>
+      <span className="tvt-line-sub">{rows.length ? `${recentDay(rows[0].at)} · ${rows[0].item.title}` : "What you log shows here"}</span>
+    </button>
+  );
+}
+
+/* ============ Statistics ============
+   Everything counted, on a page of its own over Profile, in four parts. */
+const STATS_TABS = [{ v: "time", l: "Time" }, { v: "activity", l: "Activity" }, { v: "taste", l: "Taste" }, { v: "awards", l: "Awards" }];
+function StatsView({ items, tmdbKey, back, onOpenItem, onImportCsv }) {
+  const pending = usePrefetchDetails(items.filter((i) => i.status !== "watchlist"), tmdbKey, "old");
+  const { repeats } = useWatchLog();
+  const s = watchStats(items, repeats);
+  const [tab, setTab] = useStateP("time");
+  const genres = [...s.genreTime].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  return (
+    <main className="tvt-view tvt-push tvt-page" style={{ padding: "8px var(--pad-r) calc(120px + var(--safe-bottom)) var(--pad-l)" }}>
+      <ScreenTitle title="Statistics" detail={pending ? "Updating…" : null} back={back} />
+      <SegToggle full options={STATS_TABS} value={tab} onChange={setTab} label="Statistics" />
+      <div key={tab} style={{ marginTop: 16 }}>
+        {tab === "time" && (
+          <>
+            <WatchTimeCard s={s} />
+            <div className="tvt-stats" style={{ marginBottom: 14 }}>
+              <StatTile label="Episodes" value={s.episodes.toLocaleString("en-GB")} color="var(--tv)" icon={<PlayIcon size={16} />} />
+              <StatTile label="Movies" value={s.movies.toLocaleString("en-GB")} color="var(--movie)" icon={<CheckCircleIcon size={16} />} />
+              <StatTile label="Shows finished" value={s.showsDone} color="var(--ok)" icon={<CheckIcon size={15} />} />
+              <StatTile label="Your average" value={s.rated ? (s.ratingSum / s.rated).toFixed(1) : "–"} color="var(--star)" icon={<StarIcon size={15} filled />} />
+              {s.anime > 0 && <StatTile label="Anime" value={s.anime.toLocaleString("en-GB")} color="var(--anime)" icon={<AnimeIcon size={15} />} />}
+              {s.anime > 0 && <StatTile label="Anime time" value={fmtRuntime(s.animeMin)} color="var(--anime)" icon={<AnimeIcon size={15} />} />}
+            </div>
+            <HowCounted s={s} />
+          </>
+        )}
+        {tab === "activity" && <ActivitySection items={items} rewatched={s.rewatched} onOpenItem={onOpenItem} onImportCsv={onImportCsv} />}
+        {tab === "taste" && (
+          <>
+            {genres.length > 0 && (
+              <Card style={{ marginBottom: 10 }}>
+                <div className="label" style={{ marginBottom: 12 }}>Top Genres</div>
+                {genres.map(([name, min], i) => (
+                  <div key={name} style={{ marginTop: i ? 14 : 0 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 13.5, marginBottom: 6 }}>
+                      <span style={{ fontWeight: 500 }}>{name}</span>
+                      <span className="mono" style={{ color: "var(--ink-dim)" }}>{fmtRuntime(min)}</span>
+                    </div>
+                    <ProgressBar value={min / genres[0][1]} height={6} />
+                  </div>
+                ))}
+              </Card>
+            )}
+            <YourRatings items={items} />
+            <YourEras items={items} />
+            {!genres.length && !s.rated && <div style={{ fontSize: 13, color: "var(--ink-dim)", padding: "6px 0" }}>Watch and rate a few titles, and what you like shows up here.</div>}
+          </>
+        )}
+        {tab === "awards" && <AwardsSection s={s} />}
+      </div>
+    </main>
   );
 }
 
@@ -264,33 +309,15 @@ function SyncBadge({ sync }) {
   );
 }
 
-/* Awards: the ones you've earned and the nearest to earning first, eight
-   on show and the rest under Show All. */
+/* Awards: the ones you've earned and the nearest to earning first. */
 function AwardsSection({ s }) {
-  const [open, toggle] = useFold("profile:awards", false);
   const frac = (b) => Math.min(1, b.of(s) / b.goal);
   const sorted = [...BADGES].sort((a, b) => (frac(b) >= 1) - (frac(a) >= 1) || frac(b) - frac(a));
-  const earned = BADGES.filter((b) => frac(b) >= 1).length;
-  const grid = (list) => (
-    <div className="tvt-awards">
-      {list.map((b) => <BadgeMedal key={b.id} badge={b} value={b.of(s)} />)}
-    </div>
-  );
   return (
-    <>
-      <SectionHeader title="Awards" detail={`${earned} of ${BADGES.length}`} />
-      <Card style={{ marginBottom: 26, padding: "16px 8px 4px" }}>
-        {grid(sorted.slice(0, 8))}
-        <Collapse open={open}><div style={{ paddingTop: 14 }}>{grid(sorted.slice(8))}</div></Collapse>
-        <button type="button" onClick={toggle} aria-expanded={open} style={{
-          display: "flex", alignItems: "center", justifyContent: "center", gap: 6, width: "100%", marginTop: 8, padding: "8px 0",
-          background: "none", border: "none", color: "var(--accent)", fontSize: 13.5, cursor: "pointer",
-        }}>
-          {open ? "Show Fewer" : `Show All ${BADGES.length}`}
-          <span style={{ display: "inline-flex", transform: open ? "rotate(180deg)" : "none", transition: "transform 0.3s var(--ease-snappy)" }}><ChevronIcon dir="down" size={13} /></span>
-        </button>
-      </Card>
-    </>
+    <Card style={{ padding: "16px 8px 14px" }}>
+      <div className="label" style={{ margin: "0 8px 14px" }}>{BADGES.filter((b) => frac(b) >= 1).length} of {BADGES.length} earned</div>
+      <div className="tvt-awards">{sorted.map((b) => <BadgeMedal key={b.id} badge={b} value={b.of(s)} />)}</div>
+    </Card>
   );
 }
 
@@ -504,35 +531,6 @@ function BadgeMedal({ badge, value }) {
   );
 }
 
-/* Rows grouped as in iOS Settings: a tinted icon, a label (and a line
-   under it), a detail on the right and a chevron. Each row is { key, icon,
-   tint, label, sub, detail, onClick }. */
-function ListRows({ rows }) {
-  return (
-    <div style={{ background: "var(--bg-1)", border: "1px solid var(--card-edge)", borderRadius: 14, overflow: "hidden", marginBottom: 26 }}>
-      {rows.map((r, i) => (
-        <button key={r.key} type="button" className="tvt-wide-btn" onClick={r.onClick} style={{
-          width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "0 14px", margin: 0,
-          background: "transparent", border: "none", textAlign: "left", color: "inherit", font: "inherit", cursor: "pointer",
-        }}>
-          <span aria-hidden className="tvt-settings-icon" style={{ "--tint": r.tint || "var(--accent)" }}>
-            {r.icon}
-          </span>
-          {/* The divider starts after the icon, as in iOS lists. */}
-          <span style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 8, minHeight: 54, padding: "8px 0", borderTop: i ? "1px solid var(--line-soft)" : "none" }}>
-            <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: "block", fontSize: 14.5, fontWeight: 500 }}>{r.label}</span>
-              {r.sub && <span style={{ display: "block", fontSize: 12, color: "var(--ink-dim)", marginTop: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.sub}</span>}
-            </span>
-            {r.detail != null && <span className="mono" style={{ fontSize: 13.5, color: "var(--ink-dim)" }}>{r.detail}</span>}
-            <span style={{ color: "var(--ink-faint)", display: "inline-flex" }}><ChevronIcon size={13} /></span>
-          </span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /* ============ Username ============
    What Profile calls you: up to USERNAME_MAX characters, any but control
    characters. Kept on the device and, signed in, in your profile (the
@@ -571,13 +569,13 @@ function ProfileSheet({ username, setUsername, avatar, setAvatar, email, signedI
             <span className="mono" style={{ color: name.trim().length > USERNAME_MAX ? "var(--danger)" : undefined }}>{clean.length}/{USERNAME_MAX}</span>
           </div>
         </Field>
-        <div style={{ display: "flex", gap: 8, marginTop: 18, justifyContent: "flex-end" }}>
-          <button type="button" onClick={close} style={ghostBtn()}>Cancel</button>
-          <button type="submit" style={accentBtn()}>Save</button>
+        <div className="tvt-foot">
+          <button type="button" className="tvt-link" onClick={close}>Cancel</button>
+          <button type="submit" style={bigBtn()}>Save</button>
         </div>
       </form>
     </ModalFrame>
   );
 }
 
-Object.assign(window, { watchStats, BADGES, ProfileView, cleanAvatar, Avatar, AvatarPicker, cleanUsername, ProfileSheet, ListRows });
+Object.assign(window, { watchStats, BADGES, ProfileView, cleanAvatar, Avatar, AvatarPicker, cleanUsername, ProfileSheet, StatsView });

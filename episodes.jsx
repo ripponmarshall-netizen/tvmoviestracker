@@ -337,7 +337,7 @@ function EpisodesSection({ item, d, tmdbId, tmdbKey, hide, onSee, onOpen, onSeas
             hide={hide} next={next} onSee={onSee} onOpen={onOpen} onSeason={onSeason} />
         ))}
         {!all && ahead.length > EP_BROWSE && (
-          <button type="button" className="tvt-wide-btn" onClick={() => setAll(true)} style={{ ...line, justifyContent: "center", color: "var(--accent)", fontSize: 13.5, borderTop: "1px solid var(--line-soft)" }}>
+          <button type="button" className="tvt-wide-btn" onClick={() => setAll(true)} style={{ ...line, justifyContent: "center", fontSize: 14, fontWeight: 600, textDecoration: "underline", textUnderlineOffset: 3, borderTop: "1px solid var(--line-soft)" }}>
             Show All {nums.length} Seasons
           </button>
         )}
@@ -486,11 +486,11 @@ function EpisodeSheet({ at, title, item, d, tmdbId, tmdbKey, hide, onSee, onUnse
       )}
       <div style={{ fontSize: 13, color: "var(--ink-dim)" }}>{facts}{soon && <span style={{ color: "var(--accent)", fontWeight: 500 }}>{facts && " · "}Airs {soon}</span>}</div>
       {veiled ? (
-        <button type="button" onClick={() => setPeek(true)} style={{ ...ghostBtn(), marginTop: 12 }}>Show the Name and Story</button>
+        <button type="button" onClick={() => setPeek(true)} style={{ ...wideBtn(), marginTop: 12 }}>Show the Name and Story</button>
       ) : text && <div style={{ fontSize: 13.5, lineHeight: 1.45, marginTop: 10 }}>{text}</div>}
 
       {item && out && !seen && (
-        <button type="button" onClick={() => onSee(s, e)} style={{ ...accentBtn(), width: "100%", marginTop: 18, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}><CheckIcon size={16} />Watched up to Here</button>
+        <button type="button" onClick={() => onSee(s, e)} style={{ ...wideBtn(), ...bigBtn(), marginTop: 18 }}><CheckIcon size={16} />Watched up to Here</button>
       )}
       {seen && (
         <>
@@ -509,7 +509,7 @@ function EpisodeSheet({ at, title, item, d, tmdbId, tmdbKey, hide, onSee, onUnse
               <button type="button" onClick={() => { onRewatchFrom(item.id, { s, e }); close(); }} style={{ ...ghostBtn(), background: "var(--bg-1)", flex: 1, padding: "11px 8px" }}>Rewatch from Here</button>
             </div>
           </div>
-          <button type="button" onClick={() => { onUnsee(s, e); close(); }} style={{ ...ghostBtn(), width: "100%", marginTop: 12, color: "var(--ink-dim)" }}>I Haven't Watched This One Yet</button>
+          <button type="button" onClick={() => { onUnsee(s, e); close(); }} style={{ ...wideBtn(), marginTop: 12 }}>I Haven't Watched This One Yet</button>
         </>
       )}
     </ModalFrame>
@@ -639,7 +639,7 @@ function DateSheet({ title, sub, onPick, onClose }) {
         <Field label="Watched on" htmlFor="tvt-day">
           <input id="tvt-day" type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} style={{ ...fieldStyle(), minHeight: 48 }} />
         </Field>
-        <button type="submit" disabled={!ok} style={{ ...accentBtn(), width: "100%", opacity: ok ? 1 : 0.4 }}>Set Dates</button>
+        <button type="submit" disabled={!ok} style={{ ...bigBtn(), width: "100%", opacity: ok ? 1 : 0.4 }}>Set Dates</button>
       </form>
     </ModalFrame>
   );

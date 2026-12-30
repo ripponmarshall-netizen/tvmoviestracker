@@ -96,6 +96,14 @@ function ghostBtn() {
     color: "var(--ink)", fontSize: 13.5, cursor: "pointer", fontWeight: 500,
   };
 }
+/* The same two at full size: `wideBtn` across the page, `bigBtn` as the one
+   thing to press at the foot of a sheet (.tvt-foot). */
+function wideBtn() {
+  return { ...ghostBtn(), display: "flex", alignItems: "center", justifyContent: "center", gap: 7, width: "100%", minHeight: 48, fontSize: 15, fontWeight: 600, letterSpacing: "-0.01em" };
+}
+function bigBtn() {
+  return { ...accentBtn(), padding: "11px 26px", minHeight: 48, fontSize: 15, fontWeight: 600, letterSpacing: "-0.01em" };
+}
 /* Text fields: 16px, or iOS zooms the page in when one is focused. */
 function fieldStyle() {
   return {
@@ -474,26 +482,25 @@ function Picker({ label, value, options, onChange, style }) {
   );
 }
 
-/* ScreenTitle — a screen's large title (as iOS draws them), with an
-   optional back button above it, a small detail beside it, or one round
-   icon button (`action`: { icon, label, onClick }) at its end. */
+/* ScreenTitle — a tab's large title, or a page's over it: with `back`
+   ({ label, onClick }), a round button above it, and `action` ({ icon, label,
+   onClick }) as another at the other end. `detail` is small, beside it. */
 function ScreenTitle({ title, detail, back, action }) {
+  const round = action && (
+    <button type="button" onClick={action.onClick} aria-label={action.label} title={action.label} style={iconBtn(40)}>{action.icon}</button>
+  );
   return (
-    <div style={{ margin: "2px 0 14px" }}>
+    <div style={{ margin: "2px 0 16px" }}>
       {back && (
-        <button type="button" onClick={back.onClick} style={{
-          display: "inline-flex", alignItems: "center", gap: 2, margin: "0 0 2px -6px", padding: "6px 8px 6px 2px",
-          background: "none", border: "none", color: "var(--accent)", fontSize: 14, cursor: "pointer",
-        }}><ChevronIcon dir="left" size={18} />{back.label}</button>
+        <div style={{ display: "flex", justifyContent: "space-between", margin: "0 0 14px" }}>
+          <button type="button" onClick={back.onClick} aria-label={`Back to ${back.label}`} title={back.label} style={iconBtn(40)}><ChevronIcon dir="left" size={17} /></button>
+          {round}
+        </div>
       )}
-      <div style={{ display: "flex", alignItems: action ? "center" : "baseline", justifyContent: "space-between", gap: 12 }}>
+      <div style={{ display: "flex", alignItems: !back && action ? "center" : "baseline", justifyContent: "space-between", gap: 12 }}>
         <h2 className="tvt-title">{title}</h2>
-        {detail != null && <span className="mono" style={{ fontSize: 12.5, color: "var(--ink-faint)" }}>{detail}</span>}
-        {action && (
-          <button type="button" onClick={action.onClick} aria-label={action.label} title={action.label} style={{ ...iconBtn(38), color: "var(--ink-dim)" }}>
-            {action.icon}
-          </button>
-        )}
+        {detail != null && <span className="mono" style={{ fontSize: 12.5, color: "var(--ink-faint)", flexShrink: 0 }}>{detail}</span>}
+        {!back && round}
       </div>
     </div>
   );
@@ -510,10 +517,7 @@ function SectionHeader({ title, eyebrow, detail, action }) {
       </div>
       {detail != null && <span className="mono" style={{ fontSize: 12.5, color: "var(--ink-faint)", flexShrink: 0, paddingBottom: 3 }}>{detail}</span>}
       {action && (
-        <button type="button" onClick={action.onClick} style={{
-          flexShrink: 0, background: "none", border: "none", padding: "6px 0 3px 12px",
-          color: "var(--accent)", fontSize: 13.5, cursor: "pointer",
-        }}>{action.label}</button>
+        <button type="button" onClick={action.onClick} className="tvt-link" style={{ flexShrink: 0, padding: "6px 0 3px 12px" }}>{action.label}</button>
       )}
     </div>
   );
@@ -1074,6 +1078,12 @@ function CalendarIcon({ size }) {
 function GridIcon({ size }) {
   return <Svg size={size}><rect x="4" y="4" width="6.5" height="7.5" rx="1.6" /><rect x="13.5" y="4" width="6.5" height="7.5" rx="1.6" /><rect x="4" y="14.5" width="6.5" height="5.5" rx="1.6" /><rect x="13.5" y="14.5" width="6.5" height="5.5" rx="1.6" /></Svg>;
 }
+function EyeOffIcon({ size }) {
+  return <Svg size={size}><path d="M4 4l16 16M9.9 6.2A9.6 9.6 0 0 1 12 6c5 0 8 4 9 6a14 14 0 0 1-2.7 3.4M6.4 7.8A14 14 0 0 0 3 12c1 2 4 6 9 6a9 9 0 0 0 4-.9M10 10.2a2.8 2.8 0 0 0 3.9 3.9" /></Svg>;
+}
+function GlobeIcon({ size }) {
+  return <Svg size={size}><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.6 2.5 3.8 5.6 3.8 9s-1.2 6.5-3.8 9c-2.6-2.5-3.8-5.6-3.8-9S9.4 5.5 12 3z" /></Svg>;
+}
 function RowsIcon({ size }) {
   return <Svg size={size}><path d="M4 7h16M4 12h16M4 17h16" /></Svg>;
 }
@@ -1082,12 +1092,12 @@ function ArchiveIcon({ size }) {
 }
 
 Object.assign(window, {
-  Card, SegToggle, iconBtn, primaryBtn, ghostBtn, accentBtn, fieldStyle,
+  Card, SegToggle, iconBtn, primaryBtn, ghostBtn, accentBtn, wideBtn, bigBtn, fieldStyle,
   prefersReducedMotion, useFoldAway, Count, useJustLoaded, AnimatedRow, Collapse,
   showToast, ToastHost, askConfirm, ConfirmHost, showMenu, MenuHost, MoreButton,
   useFold, FoldChevron, FoldSection, Picker, ScreenTitle, SectionHeader, ProgressBar,
   ModalFrame, ModalHead, springTo, useModalDismiss, PullToRefresh, downloadBlob, useLongPress,
   XIcon, PlusIcon, MinusIcon, GearIcon, PlayIcon, BookmarkIcon, CheckCircleIcon, StarIcon,
   CompassIcon, PersonIcon, CameraIcon, SearchIcon, CheckIcon, ChevronIcon, ActivityIcon, MoreIcon,
-  TvIcon, FilmIcon, TrashIcon, PencilIcon, ForwardIcon, UploadIcon, PaletteIcon, KeyIcon, CloudIcon, ArchiveIcon, CalendarIcon, GridIcon, RowsIcon, InfoIcon, AnimeIcon,
+  TvIcon, FilmIcon, TrashIcon, PencilIcon, ForwardIcon, UploadIcon, PaletteIcon, KeyIcon, CloudIcon, ArchiveIcon, CalendarIcon, GridIcon, RowsIcon, EyeOffIcon, GlobeIcon, InfoIcon, AnimeIcon,
 });

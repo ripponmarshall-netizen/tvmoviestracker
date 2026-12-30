@@ -202,7 +202,7 @@ function LongList({ items, render, leaving, step = 20 }) {
         <AnimatedRow key={item.id} index={i % step} leaving={leaving?.(item.id)}>{render(item)}</AnimatedRow>
       ))}
       {more > 0 && (
-        <button type="button" onClick={() => setShown((n) => n + step * 2)} style={{ ...ghostBtn(), width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, marginBottom: 8, background: "var(--bg-1)" }}>
+        <button type="button" onClick={() => setShown((n) => n + step * 2)} style={{ ...wideBtn(), margin: "12px 0 8px" }}>
           Show {more} More <span className="mono" style={{ color: "var(--ink-faint)" }}>· {items.length - shown} left</span>
           <ChevronIcon dir="down" size={13} />
         </button>
@@ -458,6 +458,24 @@ const EXPLORE = {
   },
 };
 
+/* What Explore shows, as icons with a name under each and a line under the
+   one you're on. */
+const KIND_ICONS = { all: CompassIcon, tv: TvIcon, movie: FilmIcon, anime: AnimeIcon };
+function CategoryTabs({ options, value, onChange, label }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="tvt-cats">
+      {options.map((o) => {
+        const Icon = KIND_ICONS[o.v], on = o.v === value;
+        return (
+          <button key={o.v} type="button" role="radio" aria-checked={on} className={on ? "is-on" : undefined} onClick={() => onChange(o.v)}>
+            <Icon size={23} />{o.l}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function ExploreView({ items, tmdbKey, kind, setKind, searching: open, query, setQuery, onOpen, onAdd, onSettings }) {
   const lib = useLibraryIndex(items);
   const [attempt, setAttempt] = useStateB(0);
@@ -473,9 +491,7 @@ function ExploreView({ items, tmdbKey, kind, setKind, searching: open, query, se
   const plan = EXPLORE[kind] || EXPLORE.all;
   const statusOf = (t) => (t.tmdbId ? lib.get(titleKey(t.kind, t.tmdbId)) : findInLibrary(items, t))?.status;
   const toggle = (
-    <div style={{ marginBottom: 20 }}>
-      <SegToggle full options={EXPLORE_KINDS} value={kind} onChange={setKind} label="Show" />
-    </div>
+    <CategoryTabs options={EXPLORE_KINDS} value={kind} onChange={setKind} label="Show" />
   );
 
   // An AniList card is matched to TMDB first (for its poster, episodes and

@@ -3,7 +3,7 @@
 const { useState, useEffect, useMemo, useRef } = React;
 
 const APP_NAME = "Nostalgiaa";
-const APP_VERSION = "2.6.0";
+const APP_VERSION = "2.7.0";
 // The maker's tag, in the footer of Profile and in Settings → About.
 const MAKER_TAG = "Workflow Coaching and Optimization";
 
@@ -868,11 +868,15 @@ function App() {
 
   // Each screen is keyed, so it rises in afresh when you switch.
   let screen;
-  if (list) {
+  const back = { label: TABS.find((t) => t.v === tab)?.l, onClick: () => setList(null) };
+  if (list?.page) {
+    const Page = { stats: StatsView, recent: RecentView, soon: SoonView }[list.page];
+    screen = <Page key={list.page} items={media} tmdbKey={tmdbKey} back={back} onOpenItem={openItem} onImportCsv={() => setCsvOpen(true)} />;
+  } else if (list) {
     screen = (
       <ListView key={list.name ? `own-${list.name}` : `list-${list}`} status={list.name ? null : list} name={list.name} items={media} filter={filter} setFilter={setFilter}
         onOpen={openItem} onQuick={applyQuick} onMore={itemMenu} onAdd={() => setEditing(blankItem(list))} onMenu={list.name ? () => listMenu(list.name) : null}
-        back={{ label: TABS.find((t) => t.v === tab)?.l, onClick: () => setList(null) }} />
+        back={back} />
     );
   } else if (tab === "explore") {
     screen = (
@@ -882,7 +886,8 @@ function App() {
   } else if (tab === "profile") {
     screen = (
       <ProfileView key="profile" items={media} tmdbKey={tmdbKey} session={session} sync={sync} avatar={avatar} setAvatar={setAvatar}
-        username={username} onEditProfile={() => setProfileOpen(true)} onOpenList={setList} onSettings={() => openSettings("you")} onImportCsv={() => setCsvOpen(true)} onImportBingers={() => setCsvOpen("bingers")} onNewList={() => setListEdit({ name: "" })} onOpenItem={openItem} />
+        username={username} onEditProfile={() => setProfileOpen(true)} onOpenList={setList} onSettings={() => openSettings("you")} onNewList={() => setListEdit({ name: "" })}
+        settings={{ theme, setTheme, spoilers, setSpoilers, region, setRegion, tmdbKey, titles: media.length, session, sync, onOpen: openSettings }} />
     );
   } else {
     screen = (
@@ -979,7 +984,7 @@ function App() {
       {picking && findItem(picking) && <TitleLists item={items.find((i) => i.id === picking) || findItem(picking)} items={media} onSet={setTitleLists} onClose={() => setPicking(null)} />}
       {listEdit && <ListEditor name={listEdit.name} items={media} onSave={(name, ids) => saveList(listEdit.name, name, ids)} onClose={() => setListEdit(null)} />}
       {dateAsk && <DateSheet title={dateAsk.title} sub={dateAsk.sub} onPick={dateAsk.onPick} onClose={() => setDateAsk(null)} />}
-      {csvOpen && <CsvImportSheet items={media} tmdbKey={tmdbKey} bingers={csvOpen === "bingers"} onImport={importPlan} onClose={() => setCsvOpen(false)} />}
+      {csvOpen && <CsvImportSheet items={media} tmdbKey={tmdbKey} bingers={csvOpen === "bingers"} onImport={(...a) => { setSettingsOpen(false); return importPlan(...a); }} onClose={() => setCsvOpen(false)} />}
       {profileOpen && (
         <ProfileSheet username={username} setUsername={setUsername} avatar={avatar} setAvatar={setAvatar}
           email={session?.user?.email} signedIn={!!session} onClose={() => setProfileOpen(false)} />
@@ -1131,7 +1136,7 @@ function PosterGrid({ items, onOpen }) {
       <div ref={ref} style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: "18px 12px" }}>
         {items.slice(0, n).map((i) => <PosterCard key={i.id} tile={i} width={w} onOpen={onOpen} progress={progressOf(i)} sub={i.rating ? starText(i.rating) : progressLabel(i) || i.year || " "} />)}
       </div>
-      {items.length > n && <button type="button" onClick={() => setN((x) => x + 90)} style={{ ...ghostBtn(), width: "100%", marginTop: 18, background: "var(--bg-1)" }}>Show More · {items.length - n} left</button>}
+      {items.length > n && <button type="button" onClick={() => setN((x) => x + 90)} style={{ ...wideBtn(), marginTop: 18 }}>Show More · {items.length - n} left</button>}
     </>
   );
 }
@@ -1335,13 +1340,10 @@ function ItemSheet({ item, isNew: isNewProp, tmdbKey, onSave, onDelete, onClose 
             placeholder="Where it's streaming, who recommended it…" maxLength={2000}
             style={{ ...fieldStyle(), resize: "vertical", lineHeight: 1.4, display: "block" }} />
         </Field>
-        <div style={{ display: "flex", gap: 8, marginTop: 18, alignItems: "center" }}>
-          {!isNew && (
-            <button type="button" onClick={() => { onDelete(item.id); close(); }} style={{ ...ghostBtn(), color: "var(--danger)" }}>Delete</button>
-          )}
-          <span style={{ flex: 1 }} />
-          <button type="button" onClick={close} style={ghostBtn()}>Cancel</button>
-          <button type="submit" disabled={!canSave} style={{ ...accentBtn(), opacity: canSave ? 1 : 0.4, cursor: canSave ? "pointer" : "default" }}>{isNew ? "Add" : "Save"}</button>
+        <div className="tvt-foot">
+          <button type="button" className="tvt-link" onClick={close}>Cancel</button>
+          {!isNew && <button type="button" className="tvt-link" onClick={() => { onDelete(item.id); close(); }} style={{ color: "var(--danger)" }}>Delete</button>}
+          <button type="submit" disabled={!canSave} style={{ ...bigBtn(), opacity: canSave ? 1 : 0.4, cursor: canSave ? "pointer" : "default" }}>{isNew ? "Add" : "Save"}</button>
         </div>
       </form>
     </ModalFrame>
@@ -1445,7 +1447,7 @@ function RatingInput({ value, onChange }) {
         ) : (
           <span style={{ flex: 1, fontSize: 12.5, color: "var(--ink-dim)", lineHeight: 1.4 }}>Tap or slide to rate. A star's left side gives a half.</span>
         )}
-        {value > 0 && <button type="button" onClick={() => onChange(0)} style={{ ...ghostBtn(), padding: "7px 14px", borderRadius: 999 }}>Clear</button>}
+        {value > 0 && <button type="button" onClick={() => onChange(0)} className="tvt-link" style={{ marginRight: -10 }}>Clear</button>}
       </div>
     </div>
   );

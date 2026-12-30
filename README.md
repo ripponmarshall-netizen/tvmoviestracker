@@ -4,7 +4,7 @@ A small installable web app (PWA) for keeping track of the shows and movies you'
 
 - **Watching**: the show you logged last fills the top of the screen, with its next episode (rolling on to the next season) and a button to tick it; *Up Next*, the others you've logged lately, most recent first, as wide cards you can tick; *Not Started*, shows with no episode ticked yet; *Caught Up*, shows you've seen everything out of; your watchlist, titles like your recent ones, what you've finished lately and *On Hold*, what you haven't watched in a while. Each list folds away under its header, and its **•••** menu acts on all its shows (mark all caught up, move all to Watched or the Watchlist). Every row has a **•••** menu too: tick the next episode, *I'm Caught Up* (jump to the latest episode out), choose the episode you're on, rewatch it, add it to a list, *Stop Watching* (it waits in On Hold whatever airs), move or remove it.
 - **Explore**: today's trending titles, one filling the top of the screen at a time (swipe for the next), then shelves of what's popular on TMDB, for shows, movies or both. **Anime** swaps in AniList's shelves (trending, airing this season with each show's next-episode countdown, next season, all-time popular, top rated, films) and searches AniList, in English or Japanese names. A **+** on any search result puts it on your Watchlist without opening it.
-- **Profile**: your username and picture (the pencil edits them), with a small green tick beside the name once synced (tap it for details), library counts, *Recent Activity* (a drop-down of what you've logged lately, in tabs for shows and movies), total watch time split by shows and movies, *Your Lists* (any titles you like, each with a banner made from its posters), activity charts, top genres, awards for milestones, your library's lists (each with search, a sort, a filter, and rows or posters, remembered) and imports from Bingers or a CSV. Settings is the gear at the top of every screen.
+- **Profile**: a card with your picture (tap it to change it), your name, a small green tick once synced (tap it for details), your shows, movies and episodes, and *Edit Profile*; under it two tiles, each opening a page of its own. *Statistics* has everything counted, in four parts: Time (total watch time, episodes, movies, your average, how it's counted), Activity (a calendar of the days you watched, streaks, When You Watch, Hall of Fame), Taste (top genres, your ratings and eras) and Awards. *Recent Activity* is what you've logged lately, by day. Then your library (Watching, Watchlist, Watched, and Coming Up, a month calendar of new episodes and releases), your own lists, and Settings, the ones you'd use most first.
 
 The round button beside the tabs is **search**, one tap from anywhere: shows, movies and anime.
 
@@ -86,15 +86,15 @@ Already set up: `cloud.jsx` points at the Neon project *Nostalgiaa (TV Tracker)*
 | `episodes.jsx` | A show's episodes: the packed per-episode maps (`epGet`, `epSet`, `cleanEpMap`), how many times things were watched (`episodeAgain`, `movieAgain`, `showAgain`), TMDB's seasons (`loadSeasons`, `useSeasons`), and on the title sheet the times watched, the seasons, one episode's sheet and the ratings chart. |
 | `lists.jsx` | Your own lists (`allLists`, `withList`), the sheets to pick and edit them, and how each list screen is laid out (`useListView`). |
 | `browse.jsx` | The Watching and Explore screens (`watchingGroup` decides Up Next, Not Started, Caught Up or On Hold), and the poster cards and shelves they're built from. |
-| `profile.jsx` | The Profile screen: the username (`cleanUsername`, `ProfileSheet`), the profile picture (`avatarFromFile`, `AvatarPicker`), `watchStats`, the `BADGES` list, the library rows. |
-| `activity.jsx` | Profile's Activity section: the calendar heatmap and streaks (`activityStats`, which sets aside watches marked in bulk), When You Watch, Coming Up, Your Eras and Your Ratings, and the shared `ColumnChart`. |
-| `recent.jsx` | Profile's Recent Activity (`recentActivity`): the watch history by day, and titles logged on another device. |
+| `profile.jsx` | The Profile screen (`ProfileCard`, its two tiles) and Statistics (`StatsView`): the username (`cleanUsername`, `ProfileSheet`), the profile picture (`avatarFromFile`, `AvatarPicker`), `watchStats`, the `BADGES` list. |
+| `activity.jsx` | What you watched and when, for Statistics and Coming Up (`SoonView`): the calendar heatmap and streaks (`activityStats`, which sets aside watches marked in bulk), When You Watch, Coming Up, Your Eras and Your Ratings, and the shared `ColumnChart`. |
+| `recent.jsx` | The Recent Activity page (`recentActivity`, `RecentView`): the watch history by day, and titles logged on another device. |
 | `watchlog.jsx` | The watch history behind Activity: one dated entry per episode or movie, in IndexedDB on the device (`logWatches`, `logWatchStep`, `useWatchLog`), and how two histories merge (`mergeDates`). |
 | `books.jsx` | Books saved before v2.6.0, when the app stopped tracking them: never shown or counted, but kept in the list as they are, so they still sync and back up (`isBook`, `keepBooks`, `bookFields`). |
 | `importcsv.jsx` | CSV import: the parser, column matching (`CSV_HEADS`), merging into the library (`planImport`), matching titles on TMDB afterwards, and the import sheet. |
 | `bingers.jsx` | The Bingers import: opening the .zip (`unzipCsv`), its four files as records (`bingersRecords`), and shows TMDB numbers differently (`placeOnTmdb`). |
 | `app.jsx` | The data model, routing between tabs, the "•••" menus (`itemMenu`, `bulkMenu`), catching up (`catchUp`), the list screens, add/edit sheet, and the tab bar with search beside it. |
-| `settings.jsx` | Settings: its first page and the ones it opens (`SETTINGS_PAGES`), the maker's tag and the credits (`CREDITS`). |
+| `settings.jsx` | Settings: the rows shared by its first page and Profile (`SettingsRows`, most used first), the ones it opens (`SETTINGS_PAGES`), the maker's tag and the credits (`CREDITS`). |
 | `neon/schema.sql` | The tables, functions and row-level security for sync. |
 | `build.js` | Makes `build/app.js` from the `.jsx` files (`FILES` lists them in order). GitHub runs it; `node build.js` does it by hand. |
 | `build/app.js` | Made by `build.js`: what the app loads. Not for editing. |
@@ -123,11 +123,11 @@ Everything is saved on the device first, in `localStorage` under `tvt:v1`, so th
 
 They're only caches: each is dropped first if storage runs short. Pulling down to refresh fetches the lists and titles on screen, and the shows you're watching, straight away.
 
-**Settings → Your Data** saves a JSON backup of your titles and Activity history (on iPhone it opens the share sheet, so you can use *Save to Files*), and restores one.
+**Settings → Backup & Data** saves a JSON backup of your titles and Activity history (on iPhone it opens the share sheet, so you can use *Save to Files*), and restores one.
 
 ### Importing CSV files
 
-**Settings → Your Data → From a CSV File** takes one or more CSV files: your ratings, library, watched history and lists, from a spreadsheet or another tracker's export (Letterboxd, IMDb, Trakt- or TV Time-style). Each file is read by its column names: it needs a *Title* or *Name* column, and uses any of type, year, TMDB or IMDb id (or a TMDB/IMDb URL), rating, status, season and episode, note and date added it finds (`CSV_HEADS` in `importcsv.jsx` lists the names it knows). Comma, semicolon and tab separators all work.
+**Settings → Import → From a CSV File** takes one or more CSV files: your ratings, library, watched history and lists, from a spreadsheet or another tracker's export (Letterboxd, IMDb, Trakt- or TV Time-style). Each file is read by its column names: it needs a *Title* or *Name* column, and uses any of type, year, TMDB or IMDb id (or a TMDB/IMDb URL), rating, status, season and episode, note and date added it finds (`CSV_HEADS` in `importcsv.jsx` lists the names it knows). Comma, semicolon and tab separators all work.
 
 For each file you say what it holds (it guesses from the file name), which decides where titles go when the file has no status column: *Ratings* and *Watched* into Watched, *Library* and *List* into the Watchlist. With *Library*, *List* or *Watched*, a show with episodes watched goes to Watching instead. A watch history with a row per episode (a show column plus season and episode numbers, or an `S02E05`-style code) becomes one show at the furthest episode watched, with the latest watch date as when you last watched it; a file named like `watches.csv` or `history.csv` is read as one. Where an *Episode* column holds names and another holds numbers, the numbers win. Each file shows how many shows it found episode progress for. Under each file the sheet lists the columns it read, and above the Import button where the titles will land, so a status or episode column it didn't recognise shows up before anything changes.
 
@@ -175,7 +175,7 @@ Signed in, each title is also a row in `tvt_items`, with the whole item in a `da
 
 ### Importing from Bingers
 
-**Profile → Import from Bingers** (also in Settings → Your Data) takes the .zip Bingers exports, as it is. It's opened on the device; nothing is uploaded. Its four files (`library.csv`, `watches.csv`, `ratings.csv`, `lists.csv`) bring:
+**Settings → Import → From Bingers** (Settings are listed on Profile too) takes the .zip Bingers exports, as it is. It's opened on the device; nothing is uploaded. Its four files (`library.csv`, `watches.csv`, `ratings.csv`, `lists.csv`) bring:
 
 - **History**: every episode and movie with its first and last watch dates, for Activity, and each show's progress.
 - **Rewatches**: its *plays* become counts on each episode and movie. A show whose every episode was seen again counts as a full rewatch, and one whose first episodes were is a rewatch under way.
@@ -184,7 +184,7 @@ Signed in, each title is also a row in `tvt_items`, with the whole item in a `da
 
 It merges like a CSV: matched by TMDB id, else name and year; progress and statuses only move forward; counts take the larger, never the sum. So a file read twice changes nothing. Bingers numbers episodes as TheTVDB does; where TMDB splits a show's seasons differently, the place is counted across instead. Favourite characters and moods aren't kept. If Bingers renames a column, `bingers.jsx` says at the top what it expects.
 
-### Activity (Profile)
+### Activity (Profile → Statistics)
 
 A title only keeps when you last watched it, so Activity has its own history (`watchlog.jsx`): one entry per episode or movie with when you watched it, kept on the device (IndexedDB `tvt-log`) and, signed in, in your account (above). It fills from a CSV whose date column says when you watched (`watched_at`, `last_watched_at`, *Watched Date* and the like; an *added* or *rated* date doesn't count), such as TV Time's `watches.csv` or a Letterboxd diary, and from episodes you tick and movies you mark watched in the app. A date already logged isn't added again, so reading a file twice doesn't double it. Bulk moves from a section's ••• menu and *I'm Caught Up* aren't logged.
 
@@ -238,7 +238,7 @@ The footer of Profile and **Settings → About** carry the maker's tag (`MAKER_T
 - **A new one-tap button on a row**: add a case to `quickAction`. If it moves the title to another tab, the row folds away and an Undo toast appears automatically.
 - **A new file**: add it to `FILES` in `build.js`, before `app.jsx` (the check fails if you forget). Files share one global scope, so give hooks unique names, as `components.jsx` does (`useStateC`); CI fails if two files declare the same top-level name.
 - **More from TMDB** (cast, where to stream): `tmdbGet` in `tmdb.jsx` calls any endpoint, and each linked title has its `tmdbId`. For something on the title sheet, add it to `compactDetails` (and to the `append_to_response` in `loadDetails` if it's a sub-request).
-- **A setting**: a row in a `SettingsCard` on the first page if it's one control; else a page in `SETTINGS_PAGES` with a `SettingsLink` to it.
+- **A setting**: a row in `SettingsRows` (it shows on Profile and in the sheet) if it's one control; else a page in `SETTINGS_PAGES` with a `SettingsLink` to it.
 - **A profile setting that follows you**: add a column to `tvt_profiles` (an `alter table … add column if not exists` in `schema.sql`) and one `useProfileField(userId, "column", value, setValue)` call in `App`.
 
 ## Motion cheatsheet
