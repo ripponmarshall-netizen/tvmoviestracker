@@ -15,7 +15,7 @@ const SETTINGS_PAGES = {
   about: { title: "About", up: "" },
 };
 
-function SettingsSheet({ at, theme, setTheme, tmdbKey, keyText, setKeyText, region, setRegion, avatar, username, onEditProfile, session, sync, items, getItems, onImport, onImportCsv, onImportBingers, onImportPlan, spoilers, setSpoilers, onReset, onErase, onRestoreCopy, onClose }) {
+function SettingsSheet({ at, theme, setTheme, tmdbKey, keyText, setKeyText, region, setRegion, avatar, username, onEditProfile, session, sync, items, books, onBackup, getItems, onImport, onImportCsv, onImportBingers, onImportPlan, spoilers, setSpoilers, onReset, onErase, onRestoreCopy, onClose }) {
   const { ref, closing, close } = useModalDismiss(onClose);
   const [page, setPage] = useStateSt(SETTINGS_PAGES[at] ? at : "");
   // Which way the page slides in: on from the right, back from the left.
@@ -57,8 +57,10 @@ function SettingsSheet({ at, theme, setTheme, tmdbKey, keyText, setKeyText, regi
     }
     // Only the Activity history in it: that's added, and your list stays.
     if (!list.length) { mergeWatchLog(log); showToast("Activity history restored"); return; }
+    const shows = list.filter((i) => !isBook(i)).length;
+    if (!shows) { showToast("That backup has no shows or movies in it"); return; }
     const ok = await askConfirm({
-      title: `Replace your list with ${plural(list.length, "title")}?`,
+      title: `Replace your list with ${plural(shows, "title")}?`,
       body: `Your current ${plural(items.length, "title")} will be swapped for the backup's. You can undo straight after.`,
       confirmLabel: "Replace",
       danger: true,
@@ -73,7 +75,6 @@ function SettingsSheet({ at, theme, setTheme, tmdbKey, keyText, setKeyText, regi
     { v: "lists", l: "Your lists", what: "The lists; their titles stay" },
     { v: "shows", l: "All shows", what: "Every show, with its progress" },
     { v: "movies", l: "All movies", what: "Every movie" },
-    { v: "books", l: "All books", what: "Every book" },
   ];
   const [part, setPart] = useStateSt("ratings");
   const clearPart = async () => {
@@ -85,7 +86,7 @@ function SettingsSheet({ at, theme, setTheme, tmdbKey, keyText, setKeyText, regi
   const erase = async () => {
     const ok = await askConfirm({
       title: "Erase everything?",
-      body: `All ${plural(items.length, "title")} will be removed from this device${signedIn ? " and your account" : ""}. You can undo straight after.`,
+      body: `All ${plural(items.length, "title")} will be removed from this device${signedIn ? " and your account" : ""}.${books ? ` The ${plural(books, "book")} you saved before ${books === 1 ? "is" : "are"} kept, out of sight.` : ""} You can undo straight after.`,
       confirmLabel: "Erase",
       danger: true,
     });
@@ -137,7 +138,7 @@ function SettingsSheet({ at, theme, setTheme, tmdbKey, keyText, setKeyText, regi
 
         {/* TMDB's terms ask apps using its API to say this where it can be seen. */}
         <div style={{ fontSize: 11, color: "var(--ink-faint)", margin: "2px auto 0", lineHeight: 1.45, textAlign: "center", maxWidth: 340 }}>
-          This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming data from JustWatch. Schedules from TVmaze, under CC BY-SA 4.0. Facts from Wikidata (CC0). Anime data from AniList. Book data from Open Library.
+          This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming data from JustWatch. Schedules from TVmaze, under CC BY-SA 4.0. Facts from Wikidata (CC0). Anime data from AniList.
         </div>
       </>
     ),
@@ -152,7 +153,7 @@ function SettingsSheet({ at, theme, setTheme, tmdbKey, keyText, setKeyText, regi
         </div>
         {cloudOn && (
           <SettingsCard title="Account & Sync" padded>
-            <AccountSection key={session ? "in" : "out"} session={session} sync={sync} count={items.length} onBackup={() => saveBackup(items)} onRestore={onRestoreCopy} />
+            <AccountSection key={session ? "in" : "out"} session={session} sync={sync} count={items.length} books={books} onBackup={onBackup} onRestore={onRestoreCopy} />
           </SettingsCard>
         )}
       </>
@@ -188,7 +189,7 @@ function SettingsSheet({ at, theme, setTheme, tmdbKey, keyText, setKeyText, regi
         <SettingsCard title="Backup" note={signedIn
           ? "Your account keeps your titles and watch dates, with dated copies. A backup file is still worth saving now and then."
           : "Your list is only on this device, and Safari can clear a site's data. Save a backup now and then."}>
-          <SettingsLink title="Save a Backup" icon={<ArchiveIcon size={18} />} plain onClick={() => saveBackup(items)} />
+          <SettingsLink title="Save a Backup" icon={<ArchiveIcon size={18} />} plain onClick={onBackup} />
           <SettingsLink title="Restore a Backup" icon={<UploadIcon size={18} />} plain onClick={() => fileRef.current?.click()} />
         </SettingsCard>
         <input ref={fileRef} type="file" accept="application/json,.json" onChange={importJson} hidden />
@@ -215,7 +216,7 @@ function SettingsSheet({ at, theme, setTheme, tmdbKey, keyText, setKeyText, regi
           <div className="mono" style={{ fontSize: 12.5, color: "var(--ink-dim)", marginTop: 3 }}>Version {APP_VERSION}</div>
           <div style={{ ...note, maxWidth: 320, margin: "12px auto 14px" }}>
             Track the shows and movies you're watching, want to watch and have watched, with Up Next, your watch time and activity,
-            and the books you're reading, synced across your iPhone and iPad.
+            synced across your iPhone and iPad.
           </div>
           <MakerTag />
         </div>
@@ -318,12 +319,6 @@ const CREDITS = [
     what: "Community ratings and watch counts, and importing your Trakt history, watchlist and ratings.",
     terms: "Uses the Trakt API with your own API app. Not endorsed by Trakt.",
     links: [["API", "https://trakt.docs.apiary.io"], ["Terms", "https://trakt.tv/terms"]],
-  },
-  {
-    name: "Open Library", href: "https://openlibrary.org",
-    what: "Books: search by title, author or ISBN, covers, page counts and descriptions.",
-    terms: "Uses Open Library's free API, from the Internet Archive. Not endorsed by Open Library.",
-    links: [["API", "https://openlibrary.org/developers/api"], ["Licensing", "https://openlibrary.org/developers/licensing"]],
   },
   {
     name: "Neon", href: "https://neon.com",

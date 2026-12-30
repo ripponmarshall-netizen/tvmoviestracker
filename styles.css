@@ -1360,21 +1360,6 @@ button:focus-visible {
   text-align: left;
   cursor: pointer;
 }
-/* The poster on a book's sheet settles in as it arrives. */
-.tvt-detail-poster {
-  display: inline-flex;
-  animation: tvtPosterIn 0.75s var(--ease-snappy) 0.08s backwards;
-}
-@keyframes tvtPosterIn {
-  from {
-    transform: translateY(18px) scale(0.9);
-    opacity: 0;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
-}
 /* Pull a sheet down by its top to close it (useSheetDrag). Once flung it
    leaves on its own flight, so the exit keyframes stand aside. */
 .tvt-grabber {

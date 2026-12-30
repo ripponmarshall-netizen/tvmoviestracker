@@ -3,7 +3,7 @@
 const { useState, useEffect, useMemo, useRef } = React;
 
 const APP_NAME = "Nostalgiaa";
-const APP_VERSION = "2.5.0";
+const APP_VERSION = "2.6.0";
 // The maker's tag, in the footer of Profile and in Settings → About.
 const MAKER_TAG = "Workflow Coaching and Optimization";
 
@@ -23,11 +23,10 @@ const STATUSES = [
 const TABS = [
   { v: "watching", l: "Watching", icon: PlayIcon },
   { v: "explore", l: "Explore", icon: CompassIcon },
-  { v: "books", l: "Books", icon: BookIcon },
   { v: "profile", l: "Profile", icon: PersonIcon },
 ];
-// Shows and movies: the kinds the edit sheet offers. Books (books.jsx)
-// are a third kind with their own tab and sheet.
+// The kinds the edit sheet offers. Books saved before (books.jsx) are a
+// third, kept but never shown.
 const KINDS = [
   { v: "tv", l: "Show" },
   { v: "movie", l: "Movie" },
@@ -117,7 +116,7 @@ function normaliseItem(x) {
     rewatches: clampInt(x.rewatches ?? 0, 0, 999),
     // Its lists, and a show's stars and counts for each episode (episodes.jsx).
     ...trackFields(x, kind),
-    // A book's author, pages, Open Library link and cover (books.jsx).
+    // A book saved before keeps its own fields (books.jsx).
     ...(kind === "book" ? bookFields(x) : {}),
   };
 }
@@ -142,7 +141,7 @@ const touch = (item) => ({ ...item, updated: laterThan(item.updated) });
 /* An edit that moves a title on (a later episode, or into Watching or
    Watched) counts as watching it, which keeps it in Up Next rather than On
    Hold, and first in Recently Watched. A rating or a note doesn't. */
-const progressRank = (i) => (i.kind === "tv" ? i.season * 10000 + i.episode : i.kind === "book" ? i.page : 0);
+const progressRank = (i) => (i.kind === "tv" ? i.season * 10000 + i.episode : 0);
 function stampWatch(before, after, { log = true } = {}) {
   if (!before) return after;
   // The episode or movie goes into the Activity history (watchlog.jsx).
@@ -244,8 +243,6 @@ function App() {
   const [editing, setEditing] = useState(null); // the item open in the edit sheet
   const [settingsOpen, setSettingsOpen] = useState(false); // or the page to open at
   const [csvOpen, setCsvOpen] = useState(false); // or "bingers"
-  const [book, setBook] = useState(null); // the book open in the book sheet
-  const [bookImportOpen, setBookImportOpen] = useState(false);
   const [dateAsk, setDateAsk] = useState(null); // a season being given a date
   // The latest list, for timers (fold-away, Undo) and sync merges. Every
   // change goes through updateItems, which updates it at once rather than
@@ -280,12 +277,10 @@ function App() {
       clean: (v) => { try { const s = JSON.parse(v); return JSON.stringify({ region: s.region, spoilers: s.spoilers === "hide" ? "hide" : "show" }); } catch { return ""; } },
     },
   });
-  // Books live in the same list (so they sync and back up), but the TV
-  // and movie screens, TMDB lookups, imports and stats only see `media`.
+  // Books saved before stay in the list, so they sync and back up, but
+  // every screen, count, lookup and import only sees `media` (books.jsx).
   const media = useMemo(() => items.filter((i) => !isBook(i)), [items]);
-  const books = useMemo(() => items.filter(isBook), [items]);
   usePosterBackfill(media, tmdbKey, updateItems);
-  useBookBackfill(books, updateItems);
 
   // The app is on screen: hand the loading screen over to the header logo.
   useEffect(() => { window.tvtSplashDone?.(); }, []);
@@ -331,18 +326,15 @@ function App() {
     setTab(t);
   };
 
-  // The round button beside the tabs: search from anywhere, for a book on
-  // Books, else shows, movies and anime. Drawn at once, inside the tap,
-  // because iOS only brings up the keyboard for a field focused during one.
+  // The round button beside the tabs: search from anywhere. Drawn at once,
+  // inside the tap, because iOS only brings up the keyboard for a field
+  // focused during one.
   const search = () => {
-    const books = tab === "books" && !list;
     ReactDOM.flushSync(() => {
-      if (books) return;
       setList(null);
       setTab("explore");
       setSearching(true);
     });
-    if (books) window.scrollTo(0, 0);
     const field = document.querySelector("#root .tvt-search");
     field?.focus();
     field?.select();
@@ -362,51 +354,8 @@ function App() {
   const moveTo = (id, status) => {
     const before = findItem(id);
     if (!before || before.status === status) return;
-    const book = isBook(before);
-    replace(touch(stampWatch(before, { ...before, ...(book ? bookStatusPatch(before, status) : { status, rewatch: null }) })));
-    showToast(`Moved to ${book ? bookStatusLabel(status) : statusLabel(status)}`, { action: { label: "Undo", onClick: () => replace(touch(before)) } });
-  };
-
-  /* ============ Books ============ */
-  const openBook = (b, opts = {}) => setBook({ ...b, ...(b.id && findItem(b.id) ? { itemId: b.id } : {}), ...opts });
-  // A book from Open Library's search into the library.
-  const addBook = (tile, status) => {
-    const now = nowIso();
-    const item = normaliseItem(touch({
-      ...blankItem(status), kind: "book", title: tile.title, author: tile.author, olKey: tile.olKey, cover: tile.cover,
-      pages: tile.pages, isbn: tile.isbn, year: tile.year, lastWatched: status === "watching" ? now : "",
-      ...(status === "watched" ? { finished: now, page: tile.pages } : {}),
-    }));
-    if (!item) return;
-    updateItems((prev) => [item, ...prev]);
-    showToast(`Added to ${bookStatusLabel(status)}`, { action: { label: "Undo", onClick: () => updateItems((prev) => prev.filter((i) => i.id !== item.id)) } });
-  };
-  // One Open Library hasn't got: added as typed, its sheet open to fill in.
-  const addBookByHand = (title) => {
-    const item = normaliseItem(touch({ ...blankItem("watchlist"), kind: "book", title }));
-    if (!item) return;
-    updateItems((prev) => [item, ...prev]);
-    setBook({ itemId: item.id, editDetails: true });
-  };
-  const bookMenu = (b) => {
-    const item = findItem(b.id) || b;
-    showMenu({
-      title: item.title,
-      sub: [item.author, bookStatusLabel(item.status), bookProgressLabel(item)].filter(Boolean).join(" · "),
-      actions: [
-        item.status === "watching" && { label: "Update Page…", sub: "Log where you've got to", icon: <BookIcon size={18} />, run: () => openBook(item, { focusPage: true }) },
-        item.status !== "watched" && { label: "Finished It", sub: "Move to Read", icon: <CheckCircleIcon size={18} />, run: () => moveTo(item.id, "watched") },
-        item.status !== "watching" && { label: item.status === "watched" ? "Read It Again" : "Start Reading", sub: item.status === "watched" ? "Back to Reading, from page 1" : null, icon: <BookIcon size={18} />, run: () => moveTo(item.id, "watching") },
-        item.status !== "watchlist" && { label: "Move to Want to Read", sub: "For later", icon: <BookmarkIcon size={18} />, run: () => moveTo(item.id, "watchlist") },
-        { label: "Edit Details", icon: <PencilIcon size={18} />, run: () => openBook(item, { editDetails: true }) },
-        { label: "Remove from Library", danger: true, icon: <TrashIcon size={18} />, run: () => deleteItem(item.id) },
-      ],
-    });
-  };
-  // A Goodreads or StoryGraph import: new books and updated ones, with Undo.
-  const importBooks = (plan) => {
-    const n = plan.added.length + plan.changed.size;
-    replaceAll([...plan.added, ...itemsRef.current.map((i) => plan.changed.get(i.id) || i)], `Imported ${plural(n, "book")}`);
+    replace(touch(stampWatch(before, { ...before, status, rewatch: null })));
+    showToast(`Moved to ${statusLabel(status)}`, { action: { label: "Undo", onClick: () => replace(touch(before)) } });
   };
 
   // A title from TMDB (Explore, "More like this") into the library.
@@ -786,10 +735,12 @@ function App() {
     });
   };
 
+  // The whole list as it was, edited now so it wins on every device.
+  const putBack = (prev) => updateItems((now) => keepBooks(prev.map((i) => (isBook(i) ? i : touch(i))), now), { whole: true });
   const replaceAll = (list, message) => {
     const prev = itemsRef.current;
-    updateItems(() => list, { whole: true });
-    showToast(message, { action: { label: "Undo", onClick: () => updateItems(() => prev.map(touch), { whole: true }) } });
+    updateItems((now) => keepBooks(list, now), { whole: true });
+    showToast(message, { action: { label: "Undo", onClick: () => putBack(prev) } });
   };
 
   // Back to one of the account's dated copies (cloud.jsx): `exact`, everything
@@ -806,17 +757,17 @@ function App() {
       : [...add.map(touch), ...prev];
     const keys = exact ? new Set([...Object.keys(watchLogData()), ...Object.keys(log)]) : Object.keys(log);
     const before = setWatchTimes([...keys].map((k) => [k, exact ? log[k] || [] : [...watchTimes(k), ...(log[k] || [])]]));
-    updateItems(() => next, { whole: true });
+    updateItems((now) => keepBooks(next, now), { whole: true });
     const settings = { region, spoilers };
     if (exact) applySettings(data.settings);
     const dates = before.reduce((n, [k, was]) => n + Math.max(0, watchTimes(k).length - was.length), 0);
     const message = exact ? "Everything is back as it was" : add.length || dates ? `Added back ${plural(add.length, "title")} and ${plural(dates, "watch date")}` : "Nothing was missing";
-    showToast(message, { action: { label: "Undo", onClick: () => { setWatchTimes(before); updateItems(() => prev.map(touch), { whole: true }); if (exact) applySettings(settings); } } });
+    showToast(message, { action: { label: "Undo", onClick: () => { setWatchTimes(before); putBack(prev); if (exact) applySettings(settings); } } });
   };
 
   // One part of the library cleared (Settings → Your Data), with Undo.
   const resetPart = (part) => {
-    const kind = { shows: "tv", movies: "movie", books: "book" }[part];
+    const kind = { shows: "tv", movies: "movie" }[part];
     const clear = {
       ratings: (i) => ({ ...i, rating: 0, epStars: undefined }),
       rewatches: (i) => ({ ...i, rewatches: 0, rewatch: null, epAgain: undefined }),
@@ -829,6 +780,7 @@ function App() {
     const gone = [];
     if (kind) updateItems((prev) => prev.filter((i) => i.kind !== kind || !gone.push(i)));
     else if (clear) updateItems((prev) => prev.map((i) => {
+      if (isBook(i)) return i;
       const next = normaliseItem(clear(i));
       if (!next || JSON.stringify(next) === JSON.stringify(i)) return i;
       before.set(i.id, i);
@@ -853,8 +805,7 @@ function App() {
     const logged = plan.watchLog?.length ? logWatches(plan.watchLog) : 0;
     // A file read again may change nothing itself, only start matching or
     // fill in the Activity history.
-    // Plans are made from shows and movies only: keep the books as they are now.
-    if (n) replaceAll([...plan.items.filter((i) => !isBook(i)), ...itemsRef.current.filter(isBook)], `Imported ${plural(n, "title")}`);
+    if (n) replaceAll(plan.items, `Imported ${plural(n, "title")}`);
     else if (plan.toLink.length && tmdbKey) showToast(`Matching ${plural(plan.toLink.length, "title")} on TMDB…`);
     else if (plan.caughtUp.length && tmdbKey) showToast("Catching up shows…");
     else if (logged) showToast(`Added ${logged.toLocaleString("en-GB")} watch${logged === 1 ? "" : "es"} to Activity`);
@@ -910,8 +861,7 @@ function App() {
 
   const counts = useMemo(() => ({
     watching: media.filter((i) => i.status === "watching").length,
-    books: books.filter((i) => i.status === "watching").length,
-  }), [media, books]);
+  }), [media]);
 
   const isNew = editing && !items.some((i) => i.id === editing.id);
   const openSettings = (at) => setSettingsOpen(typeof at === "string" ? at : true);
@@ -929,15 +879,10 @@ function App() {
       <ExploreView key={searching ? "search" : "explore"} items={media} tmdbKey={tmdbKey} kind={explore} setKind={setExplore}
         searching={searching} query={query} setQuery={setQuery} onOpen={openTile} onAdd={(t) => addTitle(t, "watchlist")} onSettings={() => openSettings("tmdb")} />
     );
-  } else if (tab === "books") {
-    screen = (
-      <BooksView key="books" books={books} onOpen={openBook} onAdd={addBook} onAddByHand={addBookByHand}
-        onMove={moveTo} onMore={bookMenu} onImport={() => setBookImportOpen(true)} />
-    );
   } else if (tab === "profile") {
     screen = (
-      <ProfileView key="profile" items={media} books={books} tmdbKey={tmdbKey} session={session} sync={sync} avatar={avatar} setAvatar={setAvatar}
-        username={username} onEditProfile={() => setProfileOpen(true)} onOpenList={setList} onSettings={() => openSettings("you")} onImportCsv={() => setCsvOpen(true)} onImportBingers={() => setCsvOpen("bingers")} onNewList={() => setListEdit({ name: "" })} onOpenItem={openItem} onOpenBook={openBook} />
+      <ProfileView key="profile" items={media} tmdbKey={tmdbKey} session={session} sync={sync} avatar={avatar} setAvatar={setAvatar}
+        username={username} onEditProfile={() => setProfileOpen(true)} onOpenList={setList} onSettings={() => openSettings("you")} onImportCsv={() => setCsvOpen(true)} onImportBingers={() => setCsvOpen("bingers")} onNewList={() => setListEdit({ name: "" })} onOpenItem={openItem} />
     );
   } else {
     screen = (
@@ -1013,11 +958,13 @@ function App() {
           onEditProfile={() => setProfileOpen(true)}
           session={session}
           sync={sync}
-          items={items}
+          items={media}
+          books={items.length - media.length}
+          onBackup={() => saveBackup(itemsRef.current)}
           getItems={() => itemsRef.current.filter((i) => !isBook(i))}
           // Restored titles count as edited now, so they win over newer
           // versions elsewhere: the backup is what you asked for.
-          onImport={(list) => replaceAll(list.map(touch), `Imported ${plural(list.length, "title")}`)}
+          onImport={(list) => replaceAll(list.map(touch), `Imported ${plural(list.filter((i) => !isBook(i)).length, "title")}`)}
           onImportCsv={() => setCsvOpen(true)}
           onImportBingers={() => setCsvOpen("bingers")}
           spoilers={spoilers}
@@ -1029,10 +976,6 @@ function App() {
           onClose={() => setSettingsOpen(false)}
         />
       )}
-      {book && (
-        <BookSheet target={book} books={books} onAdd={addBook} onStatus={moveTo} onPatch={patchItem} onDelete={deleteItem} onClose={() => setBook(null)} />
-      )}
-      {bookImportOpen && <BookImportSheet books={books} onImport={importBooks} onClose={() => setBookImportOpen(false)} />}
       {picking && findItem(picking) && <TitleLists item={items.find((i) => i.id === picking) || findItem(picking)} items={media} onSet={setTitleLists} onClose={() => setPicking(null)} />}
       {listEdit && <ListEditor name={listEdit.name} items={media} onSave={(name, ids) => saveList(listEdit.name, name, ids)} onClose={() => setListEdit(null)} />}
       {dateAsk && <DateSheet title={dateAsk.title} sub={dateAsk.sub} onPick={dateAsk.onPick} onClose={() => setDateAsk(null)} />}

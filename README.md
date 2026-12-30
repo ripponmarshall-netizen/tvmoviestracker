@@ -1,13 +1,12 @@
 # Nostalgiaa
 
-A small installable web app (PWA) for keeping track of the shows and movies you're **watching**, **want to watch** and have **watched**, and the books you're **reading**. Four tabs along the bottom:
+A small installable web app (PWA) for keeping track of the shows and movies you're **watching**, **want to watch** and have **watched**. Three tabs along the bottom:
 
 - **Watching**: the show you logged last fills the top of the screen, with its next episode (rolling on to the next season) and a button to tick it; *Up Next*, the others you've logged lately, most recent first, as wide cards you can tick; *Not Started*, shows with no episode ticked yet; *Caught Up*, shows you've seen everything out of; your watchlist, titles like your recent ones, what you've finished lately and *On Hold*, what you haven't watched in a while. Each list folds away under its header, and its **•••** menu acts on all its shows (mark all caught up, move all to Watched or the Watchlist). Every row has a **•••** menu too: tick the next episode, *I'm Caught Up* (jump to the latest episode out), choose the episode you're on, rewatch it, add it to a list, *Stop Watching* (it waits in On Hold whatever airs), move or remove it.
 - **Explore**: today's trending titles, one filling the top of the screen at a time (swipe for the next), then shelves of what's popular on TMDB, for shows, movies or both. **Anime** swaps in AniList's shelves (trending, airing this season with each show's next-episode countdown, next season, all-time popular, top rated, films) and searches AniList, in English or Japanese names. A **+** on any search result puts it on your Watchlist without opening it.
-- **Books**: what you're *Reading* (the page you're on, out of how many, with a progress bar), *Want to Read* and *Read*, with how many books and pages you've read this year. Search [Open Library](https://openlibrary.org) by title, author or ISBN; **+** puts a book on Want to Read, and one it hasn't got can be added by hand. Tap a book for its sheet: status, your page (with −10/+10/+25/+50 and *I've Finished It*), rating, note, its description and its details to edit. **Import from Goodreads or StoryGraph** brings in either's CSV export.
-- **Profile**: your username and picture (the pencil edits them), with a small green tick beside the name once synced (tap it for details), library counts, *Recent Activity* (a drop-down of what you've logged lately, in tabs for shows, movies and books), total watch time split by shows and movies, *Your Lists* (any titles you like, each with a banner made from its posters), activity charts, top genres, awards for milestones, your library's lists (each with search, a sort, a filter, and rows or posters, remembered) and imports from Bingers or a CSV. Settings is the gear at the top of every screen.
+- **Profile**: your username and picture (the pencil edits them), with a small green tick beside the name once synced (tap it for details), library counts, *Recent Activity* (a drop-down of what you've logged lately, in tabs for shows and movies), total watch time split by shows and movies, *Your Lists* (any titles you like, each with a banner made from its posters), activity charts, top genres, awards for milestones, your library's lists (each with search, a sort, a filter, and rows or posters, remembered) and imports from Bingers or a CSV. Settings is the gear at the top of every screen.
 
-The round button beside the tabs is **search**, one tap from anywhere: shows, movies and anime, or, on Books, books.
+The round button beside the tabs is **search**, one tap from anywhere: shows, movies and anime.
 
 Tap any title and its page fills the screen: its artwork edge to edge (tap it for the poster) with the title's own logo over it, and the one thing you'd do next, such as ticking the next episode. Close it with the ✕, by pulling down from the top, or by swiping in from the left edge. Below that: what it's about, a row with your status, stars and lists, its rating, dates and runtime, your progress, the season you're on as a shelf of stills, a show's episodes by season (your half stars and a count for each, dates for a whole season, names hidden until you've watched them if you turn that on in Settings), a chart of how its episodes rate, *Where to Watch* (the services with it in your country, from JustWatch) and more like it.
 
@@ -51,14 +50,6 @@ Nothing to set up for the title sheet or Explore → Anime: [AniList](https://an
 
 **Settings → Services → AniList → Import** brings in a public AniList list by username (needs the TMDB key). AniList has one entry per season or cour; TMDB one show with seasons. Each entry goes to its TMDB show (its own match, else its prequel's), your episodes across the seasons before it on that show are added up, and the total is laid onto TMDB's seasons, so *Season 2, episode 10 of 23* after a 24-episode first season lands on S2 · E10. The furthest entry decides the status: watching, paused or dropped are Watching (old ones fall into On Hold), planning is the Watchlist, completed is Watched only once TMDB has nothing more out. Scores out of 100 become stars; a finished movie's completion date goes into Activity. Specials, OVAs and dropped movies are left out, and the confirm dialog says how many didn't match. It goes through the same merge as a CSV import, with Undo.
 
-### Books (Open Library)
-
-Nothing to set up: [Open Library](https://openlibrary.org/developers/api)'s API is free and needs no key. Search uses `/search.json`, an ISBN it doesn't index falls back to `/isbn/{isbn}.json`, a book's sheet loads its work (`/works/OL…W.json`) for the description, and covers come from `covers.openlibrary.org` by cover id (covers by ISBN are rate-limited; by id they aren't).
-
-Books are items like any other (`kind: "book"`), so they sync, back up and undo the same way; the database needs no change. `App` hands the TV and movie screens, TMDB lookups, the CSV, Trakt and AniList imports, Profile's stats and Activity only shows and movies, so a book never reaches TMDB or counts as watch time.
-
-**Import from Goodreads or StoryGraph** (the Books tab) reads Goodreads' *Export Library* CSV (Exclusive Shelf, My Rating, ISBN13, Date Read, My Review…) or StoryGraph's (Read Status, Star Rating, ISBN/UID, Last Date Read…). read → Read, currently-reading and paused → Reading, to-read and other shelves → Want to Read; did-not-finish is left out. Books you have are matched by ISBN, else title and author, and move forward but never back, gaining a rating, date read, pages or note they lacked. Afterwards books without an Open Library link are looked up there one at a time in the background (by ISBN, else title and author) for a cover and page count; a miss isn't tried again (`tvt:olmiss:v1`). The CSV import under Settings turns a book export away rather than make shows of it.
-
 ### Trakt
 
 1. Make a free API app at [trakt.tv → Your API Apps](https://trakt.tv/oauth/applications/new). Redirect URI: `urn:ietf:wg:oauth:2.0:oob`. JavaScript (CORS) origins: your Pages address, e.g. `https://<your-user>.github.io` (without it, the browser is refused).
@@ -97,9 +88,9 @@ Already set up: `cloud.jsx` points at the Neon project *Nostalgiaa (TV Tracker)*
 | `browse.jsx` | The Watching and Explore screens (`watchingGroup` decides Up Next, Not Started, Caught Up or On Hold), and the poster cards and shelves they're built from. |
 | `profile.jsx` | The Profile screen: the username (`cleanUsername`, `ProfileSheet`), the profile picture (`avatarFromFile`, `AvatarPicker`), `watchStats`, the `BADGES` list, the library rows. |
 | `activity.jsx` | Profile's Activity section: the calendar heatmap and streaks (`activityStats`, which sets aside watches marked in bulk), When You Watch, Coming Up, Your Eras and Your Ratings, and the shared `ColumnChart`. |
-| `recent.jsx` | Profile's Recent Activity (`recentActivity`): the watch history by day, titles logged on another device, and books. |
+| `recent.jsx` | Profile's Recent Activity (`recentActivity`): the watch history by day, and titles logged on another device. |
 | `watchlog.jsx` | The watch history behind Activity: one dated entry per episode or movie, in IndexedDB on the device (`logWatches`, `logWatchStep`, `useWatchLog`), and how two histories merge (`mergeDates`). |
-| `books.jsx` | Books: Open Library search and lookups (`olSearch`, `useOlWork`, `useBookBackfill`), the Books tab (`BooksView`), the book sheet (`BookSheet`, with `PageSection`), book fields (`bookFields`, `bookStatusPatch`), matching (`findBook`) and the Goodreads and StoryGraph import (`bookRecords`, `planBookImport`, `BookImportSheet`). |
+| `books.jsx` | Books saved before v2.6.0, when the app stopped tracking them: never shown or counted, but kept in the list as they are, so they still sync and back up (`isBook`, `keepBooks`, `bookFields`). |
 | `importcsv.jsx` | CSV import: the parser, column matching (`CSV_HEADS`), merging into the library (`planImport`), matching titles on TMDB afterwards, and the import sheet. |
 | `bingers.jsx` | The Bingers import: opening the .zip (`unzipCsv`), its four files as records (`bingersRecords`), and shows TMDB numbers differently (`placeOnTmdb`). |
 | `app.jsx` | The data model, routing between tabs, the "•••" menus (`itemMenu`, `bulkMenu`), catching up (`catchUp`), the list screens, add/edit sheet, and the tab bar with search beside it. |
@@ -152,7 +143,7 @@ Signed in, each title is also a row in `tvt_items`, with the whole item in a `da
 
 | Saved in Neon | On the device only |
 | --- | --- |
-| Shows, movies and books: status, progress, star ratings (episodes too), rewatch counts, notes, your lists, dates added and last watched | Sign-ins for Trakt, and the AniList name |
+| Shows and movies: status, progress, star ratings (episodes too), rewatch counts, notes, your lists, dates added and last watched | Sign-ins for Trakt, and the AniList name |
 | Every date you watched an episode or movie | Light or dark, and how you left lists sorted or folded |
 | Username, picture, TMDB key, where you watch, spoilers | The last 8 files you imported, and anything that can be fetched again |
 
@@ -173,8 +164,7 @@ Signed in, each title is also a row in `tvt_items`, with the whole item in a `da
   stopped,           // true for a show you've given up on
   epStars, epAgain   // per season, a character an episode: { "2": "0098" } (episodes.jsx)
 }
-// A book (kind: "book") has the same status values, shown as Reading,
-// Want to Read and Read, and also:
+// Books saved before v2.6.0 (kind: "book") are kept but never shown, with:
 {
   author, page,      // the last page read (0 = not started)
   pages,             // total pages (0 = not known); an ebook can use 100 for percent

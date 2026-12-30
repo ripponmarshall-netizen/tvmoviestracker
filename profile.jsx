@@ -89,7 +89,7 @@ const BADGES = [
   { id: "eps1000", icon: "👑", hue: 50, name: "Series Royalty", desc: "Watch 1,000 episodes", goal: 1000, of: (s) => s.episodes },
 ];
 
-function ProfileView({ items, books, tmdbKey, session, sync, avatar, setAvatar, username, onEditProfile, onOpenList, onSettings, onImportCsv, onImportBingers, onNewList, onOpenItem, onOpenBook }) {
+function ProfileView({ items, tmdbKey, session, sync, avatar, setAvatar, username, onEditProfile, onOpenList, onSettings, onImportCsv, onImportBingers, onNewList, onOpenItem }) {
   // Runtimes and episode counts for everything that counts towards time.
   const pending = usePrefetchDetails(items.filter((i) => i.status !== "watchlist"), tmdbKey, "old");
   const { repeats } = useWatchLog();
@@ -105,7 +105,7 @@ function ProfileView({ items, books, tmdbKey, session, sync, avatar, setAvatar, 
 
   return (
     <main className="tvt-view tvt-page" style={{ padding: "8px var(--pad-r) calc(120px + var(--safe-bottom)) var(--pad-l)" }}>
-      <ProfileHeader items={items} books={books} session={session} sync={sync} avatar={avatar} setAvatar={setAvatar} username={username} onEdit={onEditProfile} />
+      <ProfileHeader items={items} session={session} sync={sync} avatar={avatar} setAvatar={setAvatar} username={username} onEdit={onEditProfile} />
       {/* Nothing online yet: the list is only as safe as this device. */}
       {cloudOn && !session && items.length > 0 && (
         <button type="button" className="tvt-wide-btn" onClick={onSettings} style={{
@@ -121,7 +121,7 @@ function ProfileView({ items, books, tmdbKey, session, sync, avatar, setAvatar, 
         </button>
       )}
 
-      <RecentActivity items={items} books={books} onOpenItem={onOpenItem} onOpenBook={onOpenBook} />
+      <RecentActivity items={items} onOpenItem={onOpenItem} />
 
       <SectionHeader title="Watch Time" detail={pending ? "Updating…" : null} />
       <WatchTimeCard s={s} />
@@ -181,7 +181,7 @@ function ProfileView({ items, books, tmdbKey, session, sync, avatar, setAvatar, 
 
 /* The top of Profile: your picture (tap it to change it), name and sync, and
    what's in your library at a glance. */
-function ProfileHeader({ items, books, session, sync, avatar, setAvatar, username, onEdit }) {
+function ProfileHeader({ items, session, sync, avatar, setAvatar, username, onEdit }) {
   const [input, choose] = useAvatarInput(setAvatar);
   const email = session?.user?.email || "";
   const first = Math.min(...items.map((i) => isoTime(i.added)).filter(Boolean));
@@ -189,7 +189,6 @@ function ProfileHeader({ items, books, session, sync, avatar, setAvatar, usernam
   const tally = [
     { l: "Shows", n: items.filter((i) => i.kind === "tv").length },
     { l: "Movies", n: items.filter((i) => i.kind === "movie").length },
-    { l: "Books", n: books.length },
   ];
   return (
     <section style={{ marginBottom: 24 }}>

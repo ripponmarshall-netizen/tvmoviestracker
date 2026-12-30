@@ -294,7 +294,7 @@ function readCsvText(name, text, role) {
   try {
     const rows = parseCsv(text);
     // A Goodreads or StoryGraph export would come in as shows and movies.
-    if (rows.slice(0, 5).some(looksLikeBookCsv)) return { ...f, error: "A book export: import it from the Books tab" };
+    if (rows.slice(0, 5).some(looksLikeBookCsv)) return { ...f, error: "A book export: this app is for shows and movies" };
     const parsed = csvRecords(rows);
     if (!parsed) return { ...f, error: "No Title or Name column found" };
     return { ...f, ...parsed, role: role || guessRole(name) };

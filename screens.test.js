@@ -296,7 +296,7 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       await page.getByRole("button", { name: "Close" }).last().click();
       await page.waitForTimeout(400);
     });
-    for (const t of ["Explore", "Books", "Profile"]) { await tab(page, t); await shoot(page, n(t.toLowerCase())); await shoot(page, n(`${t.toLowerCase()}-full`), true); }
+    for (const t of ["Explore", "Profile"]) { await tab(page, t); await shoot(page, n(t.toLowerCase())); await shoot(page, n(`${t.toLowerCase()}-full`), true); }
     await step("library list", async () => {
       await page.getByRole("button", { name: /^Watched/ }).last().click();
       await shoot(page, n("list"));
@@ -487,9 +487,6 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       await shoot(page, "search-results");
       await tab(page, "Explore");
       check("Explore opens on its pictures, not the search", (await page.locator(".tvt-key-row").count()) === 1 && (await page.locator(".tvt-search").count()) === 0);
-      await tab(page, "Books");
-      await page.getByRole("button", { name: "Search", exact: true }).click();
-      check("on Books, it searches books", (await on()) === "Title, author or ISBN", await on());
       await tab(page, "Watching");
     });
     await step("Settings", async () => {
@@ -513,8 +510,8 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       check("the version and maker's tag are there once", about.split("Workflow Coaching").length === 2 && about.split(/Version 2/).length === 2 && /Open source/.test(about));
       await go("Back to Settings");
       await go(/^Your Data/);
-      const had = await page.evaluate(() => JSON.parse(localStorage.getItem("tvt:v1")).items.length);
-      const count = () => page.evaluate(() => JSON.parse(localStorage.getItem("tvt:v1")).items.length);
+      const count = () => page.evaluate(() => JSON.parse(localStorage.getItem("tvt:v1")).items.filter((i) => i.kind !== "book").length);
+      const had = await count();
       await go("Erase Everything");
       check("erasing asks first", (await page.getByRole("alertdialog").count()) === 1 && (await count()) === had);
       await page.getByRole("button", { name: "Erase", exact: true }).click();
@@ -589,9 +586,6 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       check("Recent Activity lists the newest show first", (await box.locator(".tvt-line-title").first().innerText()) === "Harbour Lights");
       await box.getByRole("radio", { name: "Movies" }).click();
       check("its Movies tab lists movies", (await box.locator(".tvt-line-title").first().innerText()) === "A Quiet Tide");
-      await box.getByRole("radio", { name: "Books" }).click();
-      check("its Books tab lists books", (await box.locator(".tvt-line-title").first().innerText()) === "The Orchard Keeper's Map");
-      await shoot(page, "recent-books");
       await row.click();
       await page.waitForTimeout(600);
       check("and shuts again", (await box.boundingBox()).height < 80);
@@ -667,7 +661,7 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       const here = await dates(page);
       await signIn(page);
       check("every watch date uploads by itself", here > 50 && dateCount() === here, `${dateCount()} of ${here}`);
-      check("the app shows how many are saved", (await sheet(page).innerText()).includes(`${liveItems().length} titles and ${here} watch dates saved online`), (await sheet(page).innerText()).slice(0, 400));
+      check("the app shows how many are saved", (await sheet(page).innerText()).includes(`${liveItems().length - BOOKS.length} titles and ${here} watch dates saved online`), (await sheet(page).innerText()).slice(0, 400));
       check("a dated copy is made", neon.copies.length === 1 && neon.copies[0].dates === here);
       check("where you watch is saved too", neon.settings?.region === "JM", JSON.stringify(neon.settings));
       await shoot(page, "account");
@@ -698,13 +692,44 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       check("going back to the copy brings every date back, here and online", (await dates(page)) === online && dateCount() === online, `${await dates(page)} / ${dateCount()} / ${online}`);
       check("and how it was before is a copy too", neon.copies[0].kind === "before" && neon.copies[0].dates === 0, JSON.stringify(neon.copies.map((c) => [c.kind, c.dates])));
     });
+    /* Books saved before the app stopped tracking them: out of sight, and
+       exactly as they were on the device and online, whatever is done. */
+    await step("books saved before", async () => {
+      const key = ({ id, title, author, page, pages, rating, status, olKey, finished, updated }) => JSON.stringify([id, title, author, page, pages, rating, status, olKey, finished && Date.parse(finished), Date.parse(updated)]);
+      const were = items.filter((i) => i.kind === "book").map(key).sort().join();
+      const here = async (p) => (await p.evaluate(() => JSON.parse(localStorage.getItem("tvt:v1")).items.filter((i) => i.kind === "book"))).map(key).sort().join();
+      const online = () => liveItems().filter((i) => i.kind === "book").map(key).sort().join();
+      check("after all of the above, the books are as they were, here and online", (await here(page)) === were && online() === were, `${await here(page)}\n${online()}\n${were}`);
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(400);
+      const said = [];
+      for (const t of ["Watching", "Explore", "Profile"]) { await tab(page, t); said.push(await page.locator("body").innerText()); }
+      check("no tab, count or screen mentions them", (await page.getByRole("tab").count()) === 3 && !/book/i.test(said.join(" ")) && !BOOKS.some(([t]) => said.join().includes(t)), (said.join(" ").match(/.{30}book.{30}/i) || [""])[0]);
+      await page.getByRole("button", { name: "Settings" }).first().click();
+      await page.waitForTimeout(400);
+      await sheet(page).getByRole("button", { name: /^Your Data/ }).last().click();
+      await page.waitForTimeout(300);
+      await sheet(page).getByRole("button", { name: "Erase Everything" }).click();
+      await page.waitForTimeout(400);
+      check("erasing says they're kept", (await page.getByRole("alertdialog").innerText()).includes("The 3 books you saved before are kept"));
+      await page.getByRole("button", { name: "Erase", exact: true }).click();
+      await page.waitForTimeout(3000);
+      check("and keeps them, here and online, while the rest goes", (await here(page)) === were && online() === were && liveItems().length === BOOKS.length, String(liveItems().length));
+      await page.getByRole("button", { name: "Undo" }).click();
+      await page.waitForTimeout(2500);
+      check("Undo brings the rest back beside them", online() === were && (await here(page)) === were && liveItems().length === items.length + 1, `${liveItems().length} of ${items.length + 1}`);
+      // A phone that opens the new version with books on both sides, and one with none.
+      const updated = await open("light"), empty = await open("light", { list: [], history: {} });
+      for (const p of [updated, empty]) { await signIn(p); await p.waitForTimeout(1200); }
+      check("a phone that updates, and an empty one, end up with every book", (await here(updated)) === were && (await here(empty)) === were && online() === were);
+      await updated.context().close(); await empty.context().close();
+    });
     /* The same library with long names in it, and a show you're caught up with. */
     await step("where things sit", async () => {
       const long = "The Extraordinarily Long and Winding Chronicles of the Lighthouse Keeper's Daughter and Her Seven Unlikely Companions";
       const list = JSON.parse(JSON.stringify(items));
-      const show = list.find((i) => i.id === "show101"), book = list.find((i) => i.id === "book0");
+      const show = list.find((i) => i.id === "show101");
       Object.assign(show, { title: long, episode: 6, lists: ["Films to watch with the whole family over the long holidays"] });
-      book.title = long;
       const p = await open("dark", { list });
       const box = async (l) => { const b = await l.boundingBox(); return { l: b.x, r: b.x + b.width, t: b.y, b: b.y + b.height }; };
       const inside = (a, b) => a.l >= b.l - 0.5 && a.r <= b.r + 0.5;
@@ -731,18 +756,8 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       const recent = p.locator("section", { has: p.getByRole("button", { name: /^Recent Activity/ }) }).last();
       await recent.getByRole("button", { name: /^Recent Activity/ }).click();
       await p.waitForTimeout(600);
-      check("nor a long title Recent Activity", inside(await box(recent.getByRole("radio", { name: "Books" })), { l: 0, r: 393 }));
+      check("nor a long title Recent Activity", inside(await box(recent.getByRole("radio", { name: "Movies" })), { l: 0, r: 393 }));
       await shoot(p, "long-names");
-
-      await tab(p, "Books");
-      await p.locator(".tvt-hold").first().click();
-      await p.waitForTimeout(700);
-      await sheet(p).evaluate((el) => { el.scrollTop = 420; });
-      const barred = await sheet(p).locator(".tvt-sheet-top.is-barred").waitFor({ state: "attached", timeout: 5000 }).then(() => true, () => false);
-      await shoot(p, "book-scrolled");
-      check("a book's page gets a bar as it scrolls, too", barred);
-      await p.keyboard.press("Escape");
-      await p.waitForTimeout(400);
 
       await tab(p, "Explore");
       const tops = () => p.locator("main > .tvt-key, main > .tvt-skel").count();

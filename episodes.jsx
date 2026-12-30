@@ -58,7 +58,7 @@ const epSum = (m) => Object.values(m || {}).reduce((n, row) => n + [...row].redu
    there's something in them. */
 function trackFields(x, kind) {
   const out = {};
-  if (kind === "book") return out;
+  if (kind === "book") return out; // one saved before (books.jsx)
   const lists = cleanLists(x.lists);
   if (lists.length) out.lists = lists;
   if (kind !== "tv") return out;

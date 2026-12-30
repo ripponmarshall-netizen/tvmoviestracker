@@ -714,7 +714,7 @@ const many = (n, word) => `${Number(n || 0).toLocaleString("en-GB")} ${word}${n 
    how things are now is saved first. */
 const COPY_KINDS = { auto: "Daily copy", hand: "Saved by you", before: "Before you went back" };
 const fmtCopy = (iso) => new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", ...(new Date(iso).getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
-function CopiesSheet({ userId, sync, onRestore, onClose }) {
+function CopiesSheet({ userId, sync, books, onRestore, onClose }) {
   const { ref, closing, close } = useModalDismiss(onClose);
   const [copies, setCopies] = useStateS(null);
   const [error, setError] = useStateS("");
@@ -768,7 +768,7 @@ function CopiesSheet({ userId, sync, onRestore, onClose }) {
   return (
     <ModalFrame sheet dismiss={{ ref, closing, close }} zIndex={76} label="Online copies">
       <ModalHead title="Online Copies" onClose={close} />
-      <div className="tvt-note">Your account is copied once a day while you use the app, so a mistake can be undone. Copies are kept for a year, fewer as they get older.</div>
+      <div className="tvt-note">Your account is copied once a day while you use the app, so a mistake can be undone. Copies are kept for a year, fewer as they get older.{books > 0 && " Their counts take in the books you saved before."}</div>
       <button type="button" onClick={makeOne} disabled={!!busy} style={{ ...ghostBtn(), width: "100%", marginBottom: 14, opacity: busy ? 0.6 : 1 }}>{busy || "Save a Copy Now"}</button>
       {error && <div role="alert" style={{ fontSize: 12.5, color: "var(--danger)", lineHeight: 1.4, marginBottom: 12 }}>{error}</div>}
       {!copies && !error && <div className="tvt-note">Looking…</div>}
@@ -787,7 +787,7 @@ function CopiesSheet({ userId, sync, onRestore, onClose }) {
 }
 
 /* Under your picture and name, which Settings → You draws. */
-function AccountSection({ session, sync, count, onBackup, onRestore }) {
+function AccountSection({ session, sync, count, books = 0, onBackup, onRestore }) {
   const [copiesOpen, setCopiesOpen] = useStateS(false);
   if (!cloudOn) return null;
   if (!session) return <SignInForm count={count} onBackup={onBackup} />;
@@ -807,13 +807,14 @@ function AccountSection({ session, sync, count, onBackup, onRestore }) {
   return (
     <div>
       <div aria-live="polite">
-        <div style={{ fontSize: 14, fontWeight: 500 }}>{many(status.saved ? status.saved.titles : status.count, "title")}{status.saved ? ` and ${many(status.saved.dates, "watch date")}` : ""} saved online</div>
+        <div style={{ fontSize: 14, fontWeight: 500 }}>{many(Math.max(0, (status.saved ? status.saved.titles : status.count) - books), "title")}{status.saved ? ` and ${many(status.saved.dates, "watch date")}` : ""} saved online</div>
         <div style={{ fontSize: 12.5, color: failed ? "var(--danger)" : "var(--ink-dim)", marginTop: 2, lineHeight: 1.4 }}>{syncLabel(status)}</div>
         {status.saved && status.state === "ok" && (
           <div style={{ fontSize: 12.5, color: "var(--ink-dim)", marginTop: 2, lineHeight: 1.4 }}>
             {many(watchLogCount(), "watch date")} on this device{status.saved.copy_at ? ` · last copy ${fmtCopy(status.saved.copy_at)}` : ""}
           </div>
         )}
+        {books > 0 && <div style={{ fontSize: 12.5, color: "var(--ink-dim)", marginTop: 2, lineHeight: 1.4 }}>The {many(books, "book")} you saved before {books === 1 ? "is" : "are"} kept there too.</div>}
         {status.refusedDates > 0 && (
           <div style={{ fontSize: 12.5, color: "var(--danger)", marginTop: 4, lineHeight: 1.4 }}>
             Watch dates for {plural(status.refusedDates, "episode")} couldn't be saved online. They're still on this device.
@@ -830,7 +831,7 @@ function AccountSection({ session, sync, count, onBackup, onRestore }) {
         <button type="button" onClick={() => setCopiesOpen(true)} style={{ ...ghostBtn(), flex: 1 }}>Online Copies</button>
       </div>
       <button type="button" className="tvt-link" onClick={signOut} style={{ display: "block", margin: "6px auto 0" }}>Sign Out</button>
-      {copiesOpen && <CopiesSheet userId={session.user.id} sync={sync} onRestore={onRestore} onClose={() => setCopiesOpen(false)} />}
+      {copiesOpen && <CopiesSheet userId={session.user.id} sync={sync} books={books} onRestore={onRestore} onClose={() => setCopiesOpen(false)} />}
     </div>
   );
 }
