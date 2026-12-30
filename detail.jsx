@@ -102,7 +102,7 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
     <ModalFrame full dismiss={{ ref, closing, close }} label={title} onBack={stack.length > 1 ? back : null}>
       {/* Stays at the top of the page as it scrolls. */}
       <div className={barOn ? "tvt-sheet-top is-barred" : "tvt-sheet-top"}>
-        <div className="tvt-sheet-bar" aria-hidden>{title}</div>
+        <div className="tvt-sheet-bar" aria-hidden><span>{title}</span></div>
         {stack.length > 1 && (
           <button type="button" onClick={back} aria-label="Back" className="tvt-glass-btn" style={{ left: "var(--pad-l)" }}>
             <ChevronIcon dir="left" size={18} />

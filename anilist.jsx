@@ -485,7 +485,7 @@ function AnilistSection({ m, onOpen }) {
     m.studio && { k: "studio", label: "Studio", value: m.studio },
     { k: "format", label: "Format", value: [aniEnum(m.format), m.eps ? plural(m.eps, "episode") : m.status === "RELEASING" ? "Airing" : "", m.dur ? `${m.dur} min` : ""].filter(Boolean).join(" · ") },
     (m.season || m.year) && { k: "season", label: "Season", value: [m.season ? seasonName(m.season) : "", m.year].filter(Boolean).join(" "), sub: m.status === "NOT_YET_RELEASED" ? "Not out yet" : m.status === "RELEASING" ? "Airing now" : "" },
-    m.source && m.source !== "ORIGINAL" && { k: "source", label: "Based on", value: `A ${aniEnum(m.source).toLowerCase()}` },
+    m.source && !["ORIGINAL", "OTHER"].includes(m.source) && { k: "source", label: "Based on", value: `${m.source === "ANIME" ? "An" : "A"} ${aniEnum(m.source).toLowerCase()}` },
     m.source === "ORIGINAL" && { k: "source", label: "Story", value: "An original" },
   ].filter(Boolean);
   const link = { color: "var(--accent)", textDecoration: "none", fontSize: 13, fontWeight: 500 };
@@ -517,7 +517,7 @@ function AnilistSection({ m, onOpen }) {
       {m.rel.length > 0 && (
         <div style={{ marginTop: 16 }}>
           <div className="label" style={{ margin: "0 0 8px" }}>Around it</div>
-          <div className="tvt-shelf" style={{ margin: "0 -20px", padding: "2px 20px 6px", scrollPadding: "0 20px" }}>
+          <div className="tvt-shelf">
             {m.rel.map((r) => (
               <PosterCard key={r.id} width={96} onOpen={onOpen}
                 tile={{ anilistId: r.id, kind: r.format === "MOVIE" ? "movie" : "tv", title: r.title, year: r.year, poster: "", img: r.img, anime: true, tmdbId: anilistTmdb(r.id)?.tmdbId || null }}

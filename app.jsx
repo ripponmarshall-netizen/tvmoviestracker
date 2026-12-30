@@ -3,7 +3,7 @@
 const { useState, useEffect, useMemo, useRef } = React;
 
 const APP_NAME = "Nostalgiaa";
-const APP_VERSION = "2.4.0";
+const APP_VERSION = "2.4.1";
 // The maker's tag, in the footer of Profile and in Settings → About.
 const MAKER_TAG = "Workflow Coaching and Optimization";
 
@@ -54,7 +54,7 @@ const pick = (v, list, fallback) => (list.some((o) => o.v === v) ? v : fallback)
 const clampInt = (n, min, max) => Math.min(max, Math.max(min, Math.round(Number(n)) || 0));
 const nowIso = () => new Date().toISOString();
 const statusLabel = (v) => STATUSES.find((s) => s.v === v)?.l || v;
-const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const plural = (n, word) => `${n.toLocaleString("en-GB")} ${word}${n === 1 ? "" : "s"}`;
 /* Ratings run 0–5 in half stars; 0 is unrated. */
 const clampRating = (n) => Math.min(5, Math.max(0, Math.round((Number(n) || 0) * 2) / 2));
 const fmtRating = (r) => (r % 1 ? r.toFixed(1) : String(r));
@@ -1155,9 +1155,9 @@ function ListView({ status, name, items, filter, setFilter, onOpen, onQuick, onM
             : <LongList items={shown} leaving={isLeaving} step={30} render={(item) => <ItemRow item={item} onOpen={onOpen} onQuick={quick} onMore={onMore} />} />}
         </div>
       ) : (q || cut) && ofKind.length ? (
-        <div style={{ fontSize: 13, color: "var(--ink-dim)", padding: "6px 4px 20px" }}>Nothing in {meta.l} matches{q ? ` “${query.trim()}”` : " that filter"}.</div>
+        <div style={{ fontSize: 13, color: "var(--ink-dim)", padding: "6px 0 20px" }}>Nothing in {meta.l} matches{q ? ` “${query.trim()}”` : " that filter"}.</div>
       ) : name ? (
-        <div style={{ fontSize: 13, color: "var(--ink-dim)", padding: "6px 4px 20px" }}>No {filter === "tv" ? "shows" : "movies"} in {name}.</div>
+        <div style={{ fontSize: 13, color: "var(--ink-dim)", padding: "6px 0 20px" }}>No {filter === "tv" ? "shows" : "movies"} in {name}.</div>
       ) : (
         <EmptyState meta={meta} filter={filter} onAdd={onAdd} />
       )}

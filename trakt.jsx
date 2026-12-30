@@ -350,7 +350,7 @@ function TraktSettings({ getItems, onImport }) {
       <input aria-label="Trakt Client ID" value={conf.id || ""} onChange={(e) => setTraktSettings({ id: e.target.value.trim(), token: null })}
         placeholder="Client ID" autoComplete="off" autoCapitalize="off" spellCheck={false} style={field} />
       <input aria-label="Trakt Client Secret" type="password" value={conf.secret || ""} onChange={(e) => setTraktSettings({ secret: e.target.value.trim(), token: null })}
-        placeholder="Client Secret (to connect your account)" autoComplete="off" autoCapitalize="off" spellCheck={false} style={field} />
+        placeholder="Client Secret, to connect" autoComplete="off" autoCapitalize="off" spellCheck={false} style={field} />
       <div style={small}>
         Make a free app at{" "}
         <a href="https://trakt.tv/oauth/applications/new" target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent)" }}>trakt.tv → Your API Apps</a>: any name,

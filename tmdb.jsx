@@ -46,11 +46,12 @@ function fmtDate(iso, opts = DATE_LONG) {
   const t = Date.parse(iso || "");
   return t ? new Date(t).toLocaleDateString("en-GB", { ...opts, timeZone: "UTC" }) : "";
 }
-/* Minutes as "2h 12m", "45m" or "3h". */
+/* Minutes as "2h 12m", "45m", "3h" or "1,204h". */
 function fmtRuntime(min) {
   if (!min) return "";
   const h = Math.floor(min / 60), m = Math.round(min % 60);
-  return h ? (m ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
+  const hours = h.toLocaleString("en-GB");
+  return h ? (m ? `${hours}h ${m}m` : `${hours}h`) : `${m}m`;
 }
 /* 12345 as "12K". */
 function fmtCount(n) {

@@ -698,6 +698,68 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       check("going back to the copy brings every date back, here and online", (await dates(page)) === online && dateCount() === online, `${await dates(page)} / ${dateCount()} / ${online}`);
       check("and how it was before is a copy too", neon.copies[0].kind === "before" && neon.copies[0].dates === 0, JSON.stringify(neon.copies.map((c) => [c.kind, c.dates])));
     });
+    /* The same library with long names in it, and a show you're caught up with. */
+    await step("where things sit", async () => {
+      const long = "The Extraordinarily Long and Winding Chronicles of the Lighthouse Keeper's Daughter and Her Seven Unlikely Companions";
+      const list = JSON.parse(JSON.stringify(items));
+      const show = list.find((i) => i.id === "show101"), book = list.find((i) => i.id === "book0");
+      Object.assign(show, { title: long, episode: 6, lists: ["Films to watch with the whole family over the long holidays"] });
+      book.title = long;
+      const p = await open("dark", { list });
+      const box = async (l) => { const b = await l.boundingBox(); return { l: b.x, r: b.x + b.width, t: b.y, b: b.y + b.height }; };
+      const inside = (a, b) => a.l >= b.l - 0.5 && a.r <= b.r + 0.5;
+      const line = await box(p.locator(".tvt-key .tvt-key-line").first()), dots = await box(p.locator(".tvt-key-actions").first());
+      check("with nothing to tick, ••• is clear of the words over the picture", line.b <= dots.t, JSON.stringify([line, dots]));
+
+      await p.locator(".tvt-key-open").first().click();
+      await p.waitForTimeout(1000);
+      await sheet(p).evaluate((el) => { el.scrollTop = 900; });
+      await p.waitForTimeout(500);
+      const bar = await box(p.locator(".tvt-sheet-bar > span")), x = await box(p.getByRole("button", { name: "Close" }).last());
+      check("a long title in the bar stops short of the close button", bar.l > 0 && bar.r <= x.l, JSON.stringify([bar, x]));
+      await sheet(p).evaluate((el) => { el.scrollTop = 0; });
+      await p.locator(".tvt-log-row").click();
+      await p.waitForTimeout(500);
+      const log = await box(sheet(p));
+      check("a long list name doesn't widen the logging sheet", inside(await box(sheet(p).getByRole("slider", { name: "Rating" })), log) && inside(await box(sheet(p).locator(".tvt-chip").first()), log));
+      await p.keyboard.press("Escape");
+      await p.waitForTimeout(400);
+      await p.keyboard.press("Escape");
+      await p.waitForTimeout(400);
+
+      await tab(p, "Profile");
+      const recent = p.locator("section", { has: p.getByRole("button", { name: /^Recent Activity/ }) }).last();
+      await recent.getByRole("button", { name: /^Recent Activity/ }).click();
+      await p.waitForTimeout(600);
+      check("nor a long title Recent Activity", inside(await box(recent.getByRole("radio", { name: "Books" })), { l: 0, r: 393 }));
+      await shoot(p, "long-names");
+
+      await tab(p, "Books");
+      await p.locator(".tvt-hold").first().click();
+      await p.waitForTimeout(700);
+      await sheet(p).evaluate((el) => { el.scrollTop = 420; });
+      await p.waitForTimeout(400);
+      check("a book's page gets a bar as it scrolls, too", (await sheet(p).locator(".tvt-sheet-top.is-barred").count()) === 1);
+      await p.keyboard.press("Escape");
+      await p.waitForTimeout(400);
+
+      await tab(p, "Explore");
+      const tops = () => p.locator("main > .tvt-key, main > .tvt-skel").count();
+      const seen = [await tops()];
+      for (const name of ["Movies", "Shows", "All"]) { await p.getByRole("radio", { name }).click(); await p.waitForTimeout(500); seen.push(await tops()); }
+      check("Explore has one big picture, whichever filter you've tapped", seen.every((n) => n === 1), seen.join());
+      await p.context().close();
+    });
+    await step("a rewatch's place", async () => {
+      const list = JSON.parse(JSON.stringify(items));
+      list.find((i) => i.id === "show101").rewatch = { season: 1, episode: 3 };
+      const p = await open("dark", { list });
+      await p.locator(".tvt-key-open").first().click();
+      await p.waitForTimeout(1200);
+      const shelf = sheet(p).locator("section", { has: p.locator(".is-next") });
+      check("the shelf of episodes is the season you're rewatching", /Season 1/.test(await shelf.innerText()) && /Up next · Episode 4/.test(await shelf.innerText()), (await shelf.innerText()).slice(0, 120));
+      await p.context().close();
+    });
     check("nothing crashed", !errors.length, [...new Set(errors)].slice(0, 5).join(" / "));
   }
   await browser.close();

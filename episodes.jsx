@@ -300,7 +300,8 @@ const EP_BROWSE = 5; // seasons shown before "Show All"
 function EpisodesSection({ item, d, tmdbId, tmdbKey, hide, onSee, onOpen, onSeason }) {
   const nums = seasonNums(d);
   const started = item && item.status !== "watchlist";
-  const next = started ? nextEpisode(item, d) : null;
+  // While you're rewatching, where the rewatch has got to.
+  const next = started ? nextEpisode(atRewatch(item), d) : null;
   const here = !nums.length ? 0 : started ? (next && nums.includes(next.season) ? next.season : nums.includes(item.season) ? item.season : nums[nums.length - 1]) : nums[0];
   // The season you're on is a shelf of stills; the seasons under it fold.
   // Without TMDB there are no stills, so that season's list opens instead.

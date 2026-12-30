@@ -689,9 +689,6 @@ button:focus-visible {
   justify-content: center;
   font-size: 16px;
   font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   background: var(--surface-translucent);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   backdrop-filter: blur(20px) saturate(180%);
@@ -699,6 +696,12 @@ button:focus-visible {
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s ease;
+}
+.tvt-sheet-bar > span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .tvt-sheet-top.is-barred .tvt-sheet-bar {
   opacity: 1;
@@ -1075,7 +1078,7 @@ button:focus-visible {
 }
 .tvt-wide-text {
   display: block;
-  padding: 9px 34px 0 2px;
+  padding: 9px 34px 0 0;
   min-width: 0;
 }
 .tvt-wide-bar {
@@ -1313,7 +1316,7 @@ button:focus-visible {
   align-items: center;
   gap: 12px;
   margin: 0;
-  padding: 14px 4px;
+  padding: 14px 0;
   border: none;
   border-top: 1px solid var(--line-soft);
   background: none;
@@ -1493,6 +1496,7 @@ button:focus-visible {
   }
 }
 .tvt-clamp-2,
+.tvt-clamp-3,
 .tvt-clamp-4 {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -1500,6 +1504,9 @@ button:focus-visible {
 }
 .tvt-clamp-2 {
   -webkit-line-clamp: 2;
+}
+.tvt-clamp-3 {
+  -webkit-line-clamp: 3;
 }
 .tvt-clamp-4 {
   -webkit-line-clamp: 4;
@@ -1629,6 +1636,9 @@ button:focus-visible {
 /* Folding content fades as it folds, and slides down a touch as it opens.
    An open fold carries no transform (it would trap fixed dialogs). */
 .tvt-collapse {
+  display: grid;
+  /* Never wider than the page, however long a title or a list's name. */
+  grid-template-columns: minmax(0, 1fr);
   transition: grid-template-rows 0.42s var(--ease-snappy);
 }
 .tvt-collapse > div {
@@ -1644,6 +1654,7 @@ button:focus-visible {
 /* List rows rise in one after another, and fold shut when they leave. */
 .tvt-row {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1fr;
   transition:
     grid-template-rows 0.22s cubic-bezier(0.4, 0, 0.2, 1),

@@ -388,7 +388,7 @@ function BookRow({ book, onOpen, onQuick, onMore }) {
 
 /* Search results: tap for the book's sheet; + puts it on Want to Read. */
 function BookResults({ state, books, query, onOpen, onAdd, onAddByHand }) {
-  const note = (text) => <div style={{ fontSize: 13, color: "var(--ink-dim)", padding: "6px 4px 14px" }}>{text}</div>;
+  const note = (text) => <div style={{ fontSize: 13, color: "var(--ink-dim)", padding: "6px 0 14px" }}>{text}</div>;
   const byHand = (
     <button type="button" onClick={() => onAddByHand(query)} style={{ ...ghostBtn(), width: "100%", marginBottom: 18 }}>
       Not there? Add “{query.length > 40 ? query.slice(0, 40) + "…" : query}” by hand
@@ -444,6 +444,17 @@ function BookSheet({ target, books, onAdd, onStatus, onPatch, onDelete, onClose 
   const work = useOlWork(b.olKey);
   const [editing, setEditing] = useStateBk(!!target.editDetails);
   const remove = () => { onDelete(item.id); close(); };
+  // As the title reaches the top, a bar with it takes over, so what scrolls
+  // by never sits under the close button.
+  const [barOn, setBarOn] = useStateBk(false);
+  const titleRef = useRefBk(null);
+  useEffectBk(() => {
+    const el = ref.current;
+    if (!el) return;
+    const onScroll = () => { const h = titleRef.current; if (h) setBarOn(h.getBoundingClientRect().top - el.getBoundingClientRect().top < 44); };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
+  }, []);
   const facts = [
     { label: "Pages", value: b.pages || "–", sub: b.pages ? "in print" : "not known" },
     { label: "Published", value: b.year || "–", sub: b.year ? "first" : "" },
@@ -454,7 +465,8 @@ function BookSheet({ target, books, onAdd, onStatus, onPatch, onDelete, onClose 
 
   return (
     <ModalFrame sheet flush maxWidth={600} dismiss={{ ref, closing, close }} label={b.title}>
-      <div className="tvt-sheet-top">
+      <div className={barOn ? "tvt-sheet-top is-barred" : "tvt-sheet-top"}>
+        <div className="tvt-sheet-bar" aria-hidden><span>{b.title}</span></div>
         <button type="button" onClick={close} aria-label="Close" className="tvt-glass-btn" style={{ right: 12 }}><XIcon size={12} /></button>
       </div>
       <div style={{ position: "relative", height: 200, overflow: "hidden" }}>
@@ -468,12 +480,12 @@ function BookSheet({ target, books, onAdd, onStatus, onPatch, onDelete, onClose 
         </span>
       </div>
       <div style={{ textAlign: "center", padding: "18px 22px 0" }}>
-        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, letterSpacing: "-0.02em", lineHeight: 1.15, overflowWrap: "anywhere" }}>{b.title}</h2>
+        <h2 ref={titleRef} style={{ margin: 0, fontSize: 18, fontWeight: 600, letterSpacing: "-0.02em", lineHeight: 1.15, overflowWrap: "anywhere" }}>{b.title}</h2>
         {b.author && <div style={{ fontSize: 13.5, color: "var(--ink-dim)", marginTop: 6 }}>{b.author}</div>}
       </div>
       <InfoStrip cells={facts} />
 
-      <div style={{ padding: "20px 16px 0" }}>
+      <div style={{ padding: "20px 20px 0" }}>
         <div role="radiogroup" aria-label={item ? "Status" : "Add to"} style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
           {BOOK_STATUSES.map((s) => {
             const Icon = s.icon;
@@ -521,7 +533,7 @@ function BookSheet({ target, books, onAdd, onStatus, onPatch, onDelete, onClose 
         </DetailSection>
       )}
 
-      <div style={{ padding: "24px 20px calc(28px + var(--safe-bottom))", display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+      <div style={{ padding: "24px 20px 28px", display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         {b.olKey && (
           <a href={OL + b.olKey} target="_blank" rel="noopener noreferrer" style={{ ...ghostBtn(), textDecoration: "none" }}>On Open Library</a>
         )}
