@@ -259,15 +259,22 @@ The footer of Profile and **Settings → About** carry the maker's tag (`MAKER_T
 | `.tvt-view > *` | Blocks on a screen rise in one after another (key the screen to replay it). |
 | `.tvt-view.tvt-push` | The same, sliding in from the right (a list pushed over a tab). |
 | `.tvt-shelf` | A row of cards that scrolls sideways, edge to edge, snapping card by card. |
-| `AnimatedRow` + `useFoldAway` | List rows cascade in and fold shut when removed. |
+| `AnimatedRow` + `useFoldAway` | List rows cascade in; removed, a row fades and then its gap closes. |
 | `.tvt-screen` (`--enter-x`) | Switching tabs, the new screen drifts in from the side its tab is on. |
 | `useLongPress` + `.tvt-hold` | Press and hold a row for its ••• menu, sinking as it's held. |
 | `.tvt-tick` | A ring pulses out of Up Next's tick as it's pressed. |
 | `.tvt-skel` | Loading placeholders with a sheen sweeping across. |
-| `.tvt-pop` (keyed by value) | A number or badge pops when it changes. |
-| `.tvt-check-pop` | Press-and-release spring (used by the stars). |
+| `.tvt-pop` (keyed by value) | A badge pops when it changes. |
+| `Count` | A number crosses over to the next, up when there are more and down when fewer. |
+| `.tvt-swap` (keyed by the words) | A line that changes with a tick comes up into place. |
+| `.tvt-star-pop` | The stars a new rating adds pop one after another. |
+| `TickMark` | A round tick that draws itself on, and off. |
+| `useJustLoaded` + `.is-fresh` | Cards fade in where their placeholders were. |
 | `ModalFrame sheet` | Bottom sheet that springs up and can be flung down to close. |
 | `ModalFrame full` | A page that fills the screen: pull it down, or swipe in from the left edge, to close it (or go back one, with `onBack`). |
 | `--ease-bouncy / snappy / soft / wobbly` | Spring curves for your own transitions. |
+| `--ease-calm` | No bounce: words, numbers and gaps. |
+
+`Count`, `.tvt-swap`, the stars, the ticks, the list chips, the loading fade and the rows leaving are adapted from the free motions at [transitions.dev](https://transitions.dev).
 
 The OS *Reduce Motion* setting turns all of it off.

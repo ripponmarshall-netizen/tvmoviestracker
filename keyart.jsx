@@ -182,7 +182,7 @@ function UpNextHero({ item, d, tmdbKey, onOpen, onTick, onMore }) {
         <span className="tvt-key-text" style={{ paddingBottom: 74 }}>
           <span className="tvt-key-eyebrow">{kindLine}</span>
           <TitleName key={item.id} title={item.title} kind={item.kind} id={item.tmdbId} tmdbKey={tmdbKey} />
-          <span key={info.line} className="tvt-key-line tvt-pop"><span className="mono" style={{ fontWeight: 600 }}>{info.line}</span>{info.sub && ` · ${info.sub}`}</span>
+          <span key={info.line} className="tvt-key-line tvt-swap"><span className="mono" style={{ fontWeight: 600 }}>{info.line}</span>{info.sub && ` · ${info.sub}`}</span>
           {info.progress != null && <ProgressBar value={info.progress} height={3} style={{ width: 150, maxWidth: "60%", marginTop: 10 }} />}
         </span>
       </button>
@@ -211,7 +211,7 @@ function UpNextCard({ item, d, onOpen, onTick, onMore, leaving }) {
         </span>
         <span className="tvt-wide-text">
           <span className="tvt-line-title">{item.title}</span>
-          <span key={info.line} className="tvt-line-sub tvt-pop" style={{ display: "block" }}><span className="mono" style={{ color: "var(--accent)", fontWeight: 600 }}>{info.line}</span>{info.sub && ` · ${info.sub}`}</span>
+          <span key={info.line} className="tvt-line-sub tvt-swap"><span className="mono" style={{ color: "var(--accent)", fontWeight: 600 }}>{info.line}</span>{info.sub && ` · ${info.sub}`}</span>
         </span>
       </button>
       {info.canTick && <button type="button" onClick={onTick} className="tvt-tick tvt-wide-tick" aria-label={tickLabel(item, info)}><CheckIcon size={17} /></button>}
@@ -239,7 +239,7 @@ const SkeletonStills = ({ n = 3 }) => Array.from({ length: n }, (_, i) => <span 
 
 /* Explore's opening pictures: a page each, side by side, with dots. */
 const FEATURES = 7;
-function FeatureRow({ tiles, label, tmdbKey, statusOf, onOpen, onAdd }) {
+function FeatureRow({ tiles, label, tmdbKey, statusOf, onOpen, onAdd, fresh }) {
   const tall = useTall();
   const box = useRefKa(null);
   const row = useRefKa(null);
@@ -248,7 +248,7 @@ function FeatureRow({ tiles, label, tmdbKey, statusOf, onOpen, onAdd }) {
   const list = tiles?.slice(0, FEATURES) || [];
   const onScroll = () => { const el = row.current; if (el) setAt(Math.round(el.scrollLeft / Math.max(1, el.clientWidth))); };
   return (
-    <section className="tvt-key tvt-key-row" ref={box} aria-label={label}>
+    <section className={"tvt-key tvt-key-row" + (fresh ? " is-fresh" : "")} ref={box} aria-label={label}>
       <div className="tvt-key-pages" ref={row} onScroll={onScroll}>
         {list.map((t, i) => {
           const status = statusOf(t);
