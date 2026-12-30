@@ -739,7 +739,9 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       await p.waitForTimeout(700);
       await sheet(p).evaluate((el) => { el.scrollTop = 420; });
       await p.waitForTimeout(400);
-      check("a book's page gets a bar as it scrolls, too", (await sheet(p).locator(".tvt-sheet-top.is-barred").count()) === 1);
+      await shoot(p, "book-scrolled");
+      const book0 = await sheet(p).evaluate((el) => { const h = el.querySelector("h2"); return { sheet: el.getAttribute("aria-label")?.slice(0, 20), at: el.scrollTop, tall: el.scrollHeight, seen: el.clientHeight, title: h && h.getBoundingClientRect().top - el.getBoundingClientRect().top, bar: !!el.querySelector(".tvt-sheet-top.is-barred") }; });
+      check("a book's page gets a bar as it scrolls, too", book0.bar, JSON.stringify(book0));
       await p.keyboard.press("Escape");
       await p.waitForTimeout(400);
 
