@@ -3,7 +3,7 @@
 const { useState, useEffect, useMemo, useRef } = React;
 
 const APP_NAME = "Nostalgiaa";
-const APP_VERSION = "2.7.0";
+const APP_VERSION = "2.8.0";
 // The maker's tag, in the footer of Profile and in Settings → About.
 const MAKER_TAG = "Workflow Coaching and Optimization";
 
@@ -925,6 +925,7 @@ function App() {
           onSeason={seasonMenu}
           onLists={setPicking}
           onSetLists={setTitleLists}
+          onTrakt={() => openSettings("trakt")}
           onStatus={(t, status) => {
             const item = findInLibrary(itemsRef.current.filter((i) => !isBook(i)), t);
             if (item) moveTo(item.id, status);

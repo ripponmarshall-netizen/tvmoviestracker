@@ -8,7 +8,7 @@ A small installable web app (PWA) for keeping track of the shows and movies you'
 
 The round button beside the tabs is **search**, one tap from anywhere: shows, movies and anime.
 
-Tap any title and its page fills the screen: its artwork edge to edge (tap it for the poster) with the title's own logo over it, and the one thing you'd do next, such as ticking the next episode. Close it with the ✕, by pulling down from the top, or by swiping in from the left edge. Below that: what it's about, a row with your status, stars and lists, its rating, dates and runtime, your progress, the season you're on as a shelf of stills, a show's episodes by season (your half stars and a count for each, dates for a whole season, names hidden until you've watched them if you turn that on in Settings), a chart of how its episodes rate, *Where to Watch* (the services with it in your country, from JustWatch) and more like it.
+Tap any title and its page fills the screen: its artwork edge to edge (tap it for the poster) with the title's own logo over it, and the one thing you'd do next, such as ticking the next episode. Close it with the ✕, by pulling down from the top, or by swiping in from the left edge. Below that: what it's about, a row with your status, stars and lists, its rating, dates and runtime, your progress, the season you're on as a shelf of stills, a show's episodes by season (your half stars and a count for each, dates for a whole season, names hidden until you've watched them if you turn that on in Settings), a chart of how its episodes rate, *Where to Watch* (the services with it in your country, from JustWatch), comments from Trakt and TMDB (an episode's page has its own), and more like it. Its main button stays along the foot of the screen once you've scrolled past it.
 
 - **Log** (on that row) opens one sheet for logging it: the status, your stars, how many times you've watched it and when, and its lists. Each change saves as you make it.
 - **More**, at the foot of the page, unfolds the rest: a show's schedule from TVmaze (your next episode by name, the next to air in your time zone, the latest out, and its days and channel), *On AniList* for anime (score, rank, studio, source, season, the next episode to the minute, tags, and its prequels, sequels and spin-offs, each a tap away), *Did You Know* from Wikidata (awards, box office against budget, what it's based on, who made it, where it was filmed and set, its series), *On Trakt* (Trakt's rating, watchers and plays) and a link to IMDb.
@@ -50,10 +50,21 @@ Nothing to set up for the title sheet or Explore → Anime: [AniList](https://an
 
 **Settings → Services → AniList → Import** brings in a public AniList list by username (needs the TMDB key). AniList has one entry per season or cour; TMDB one show with seasons. Each entry goes to its TMDB show (its own match, else its prequel's), your episodes across the seasons before it on that show are added up, and the total is laid onto TMDB's seasons, so *Season 2, episode 10 of 23* after a 24-episode first season lands on S2 · E10. The furthest entry decides the status: watching, paused or dropped are Watching (old ones fall into On Hold), planning is the Watchlist, completed is Watched only once TMDB has nothing more out. Scores out of 100 become stars; a finished movie's completion date goes into Activity. Specials, OVAs and dropped movies are left out, and the confirm dialog says how many didn't match. It goes through the same merge as a CSV import, with Undo.
 
+### Comments
+
+What other people say, on a title's page and an episode's (`comments.jsx`):
+
+- **Trakt** has comments on films, shows and single episodes. They need only the *Client ID* below; no account or secret.
+- **TMDB** has reviews of films and shows, with the key the app already uses. It has none for episodes.
+
+They're drawn as plain text: tags, Markdown, links and pictures in them are taken out (`plainComment`). A comment Trakt marks as a spoiler, or the part of one inside `[spoiler]…[/spoiler]`, isn't put in the page until you tap it. An episode you haven't seen asks before it fetches any. TMDB doesn't mark spoilers, so its reviews are covered until the title is in Watched. Nothing is fetched until you scroll to the section, and what's fetched is kept for an hour.
+
+Bingers has no comments here: its terms don't let another app show its members' words. TVmaze has none to give.
+
 ### Trakt
 
 1. Make a free API app at [trakt.tv → Your API Apps](https://trakt.tv/oauth/applications/new). Redirect URI: `urn:ietf:wg:oauth:2.0:oob`. JavaScript (CORS) origins: your Pages address, e.g. `https://<your-user>.github.io` (without it, the browser is refused).
-2. **Settings → Services → Trakt**: paste its *Client ID*. That's enough for *On Trakt* on the title sheet.
+2. **Settings → Services → Trakt**: paste its *Client ID*. That's enough for comments and *On Trakt* on the title sheet.
 3. To bring in your history, paste the *Client Secret* too and tap **Connect Trakt Account**: the app shows a code to enter at trakt.tv/activate. Then **Import from Trakt**.
 
 The import goes through the same merge as a CSV import (below): each show moves to the last episode you watched on Trakt (episodes before a progress reset don't count), with when you watched it, so Up Next and On Hold are right; watched movies go to Watched, your watchlist to the Watchlist, and ratings out of 10 become stars. Nothing goes back a step and Undo puts it all back. The Client ID, secret and sign-in stay on the device (`tvt:trakt:v1`); Trakt's sign-in now lasts a day and renews itself.
@@ -77,6 +88,7 @@ Already set up: `cloud.jsx` points at the Neon project *Nostalgiaa (TV Tracker)*
 | `tmdb.jsx` | TMDB search, image URLs, title details (cached on the device) with where to watch them (`providersFor`, `setWatchRegion`), the Explore lists, and the episode maths (`nextEpisode`, `episodesWatched`, `airedEpisodes`, `latestAired`). |
 | `wikidata.jsx` | Wikidata: the SPARQL query (`wikidataQuery`), the facts it keeps (`compactWikidata`, cached on the device), `useWikidata`, and the title sheet's Did You Know section (`WikidataSection`). |
 | `anilist.jsx` | AniList: the request queue (`anilistQuery`, two at a time, waits out a 429), title facts (`useAnilist`, `AnilistSection`), matching both ways (`findAnilistId`, `tmdbAnimeMatch`, `resolveAnilistToTmdb`), Explore's Anime shelves and search (`useAnimeExplore`, `useAnilistSearch`), and the list import (`fetchAnilistLibrary`, `absToSeasonEp`, `AnilistSettings`). |
+| `comments.jsx` | Comments from Trakt and TMDB on titles and episodes: reading them as plain text (`plainComment`, `spoilerParts`), fetching a page at a time (`useCommentList`), the section and the full list (`CommentsSection`, `CommentsSheet`). |
 | `trakt.jsx` | Trakt: settings and device sign-in (`traktDeviceCode`, `traktWaitForSignIn`, token refresh), community stats (`useTraktStats`, `TraktSection`), your history as import records (`fetchTraktLibrary`), and the Settings panel (`TraktSettings`). |
 | `tvmaze.jsx` | TVmaze: finding a show (`findTvmazeId`), its next and latest episodes and schedule (cached on the device), episode names (`useTvmaze`), and the title sheet's Schedule section (`AirSection`). |
 | `cloud.jsx` | Neon: sign-in (`cloudAuth`), the Data API (`cloudData`), the merge (`mergeRemote`, `pendingRows`, `needsFullPull`), `useCloudSync`, the profile (`useProfileSync`: TMDB key, username, picture, settings), the watch history (`syncWatches`), the dated copies (`CopiesSheet`) and the account panel. |

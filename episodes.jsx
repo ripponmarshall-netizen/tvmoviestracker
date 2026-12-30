@@ -461,7 +461,7 @@ function EpisodeRow({ x, s, item, d, hide, isNext, onSee, onOpen }) {
 }
 
 /* ============ One episode ============ */
-function EpisodeSheet({ at, title, item, d, tmdbId, tmdbKey, hide, onSee, onUnsee, onStars, onTimes, onAgain, onRewatchFrom, onClose }) {
+function EpisodeSheet({ at, title, item, d, tmdbId, tmdbKey, hide, onSee, onUnsee, onStars, onTimes, onAgain, onRewatchFrom, onTrakt, onClose }) {
   const { ref, closing, close } = useModalDismiss(onClose);
   const { s, e } = at;
   const { get } = useSeasons(tmdbId, [s], tmdbKey);
@@ -511,6 +511,11 @@ function EpisodeSheet({ at, title, item, d, tmdbId, tmdbKey, hide, onSee, onUnse
           </div>
           <button type="button" onClick={() => { onUnsee(s, e); close(); }} style={{ ...wideBtn(), marginTop: 12 }}>I Haven't Watched This One Yet</button>
         </>
+      )}
+      {out && tmdbId && (
+        <div style={{ "--sec-l": "0px", "--sec-r": "0px", "--sec-t": "26px" }}>
+          <CommentsSection q={{ kind: "tv", tmdbId, ep: { s, e } }} title={`${title} · S${s} E${e}`} finished={seen} ask={!seen} onSetUp={onTrakt} />
+        </div>
       )}
     </ModalFrame>
   );

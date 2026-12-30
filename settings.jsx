@@ -314,7 +314,7 @@ function MakerTag() {
 const CREDITS = [
   {
     name: "TMDB", href: "https://www.themoviedb.org",
-    what: "Titles, posters, artwork, ratings, runtimes, episode counts, recommendations and Explore.",
+    what: "Titles, posters, artwork, ratings, reviews, runtimes, episode counts, recommendations and Explore.",
     terms: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
     links: [["API terms", "https://www.themoviedb.org/api-terms-of-use"]],
   },
@@ -343,8 +343,8 @@ const CREDITS = [
   },
   {
     name: "Trakt", href: "https://trakt.tv",
-    what: "Community ratings and watch counts, and importing your Trakt history, watchlist and ratings.",
-    terms: "Uses the Trakt API with your own API app. Not endorsed by Trakt.",
+    what: "Comments on movies, shows and episodes, community ratings and watch counts, and importing your Trakt history, watchlist and ratings.",
+    terms: "Nostalgiaa uses Trakt but is not endorsed or certified by Trakt.",
     links: [["API", "https://trakt.docs.apiary.io"], ["Terms", "https://trakt.tv/terms"]],
   },
   {

@@ -2463,3 +2463,81 @@ div.tvt-set-row {
   gap: 14px;
   padding: 11px var(--pad-r) calc(11px + var(--safe-bottom)) var(--pad-l);
 }
+
+/* ----- Comments (comments.jsx) ----- */
+.tvt-comment {
+  padding: 16px 0 10px;
+}
+.tvt-comments > .tvt-comment:first-child {
+  padding-top: 4px;
+}
+.tvt-comment + .tvt-comment {
+  border-top: 1px solid var(--line-soft);
+}
+.tvt-comment.is-reply {
+  margin-left: 18px;
+  padding: 12px 0 6px 14px;
+  border-top: none;
+  border-left: 2px solid var(--line-soft);
+}
+.tvt-comment-pic {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--fill);
+  font-size: 15px;
+  font-weight: 600;
+}
+.tvt-comment.is-reply .tvt-comment-pic {
+  width: 30px;
+  height: 30px;
+  font-size: 13px;
+}
+.tvt-comment-text {
+  margin-top: 9px;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.tvt-comment-text.is-folded {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+}
+/* What gives the story away, covered: a whole comment, or a few words. */
+.tvt-cover {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 4px;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 14px;
+  background: var(--fill);
+  color: inherit;
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.tvt-spoil {
+  display: inline;
+  margin: 0 2px;
+  padding: 3px 9px;
+  border: none;
+  border-radius: 8px;
+  background: var(--fill);
+  color: inherit;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}

@@ -18,7 +18,7 @@ function findInLibrary(items, t) {
 }
 
 function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPatch, onCatchUp, onEdit, onDelete, onClose,
-  hideSpoilers, onTimes, onWatchedAgain, onEpisodeAgain, onRewatch, onRewatchFrom, onStopRewatch, onSeen, onNotSeen, onStars, onSeason, onLists, onSetLists }) {
+  hideSpoilers, onTimes, onWatchedAgain, onEpisodeAgain, onRewatch, onRewatchFrom, onStopRewatch, onSeen, onNotSeen, onStars, onSeason, onLists, onSetLists, onTrakt }) {
   const { ref, closing, close } = useModalDismiss(onClose);
   // A title from "More Like This" opens in the same sheet; Back returns.
   const [stack, setStack] = useStateD([target]);
@@ -172,6 +172,10 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
           </DetailSection>
         )}
 
+        {tmdbId && (tmdbKey || trakt) && (
+          <CommentsSection key={`c${kind}${tmdbId}`} q={{ kind, tmdbId, key: tmdbKey }} title={title} total={trakt?.comments} finished={item?.status === "watched"} />
+        )}
+
         {more.length > 0 && (
           <div style={{ padding: "30px var(--pad-r) 0 var(--pad-l)" }}>
             <Shelf title="More Like This">
@@ -206,7 +210,7 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
         <div style={{ fontSize: 11, color: "var(--ink-faint)", textAlign: "center", lineHeight: 1.4, padding: "14px 24px calc(22px + var(--safe-bottom))" }}>
           {[tmdbId && "Details from TMDB", providersFor(d) && "Streaming data from JustWatch", air?.id && (
             <React.Fragment key="tvmaze">Schedule from <a href={air.url} target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>TVmaze</a> (CC BY-SA)</React.Fragment>
-          ), ani && "Anime data from AniList", wiki?.id && "Facts from Wikidata", trakt?.slug && "Stats from Trakt"].filter(Boolean).flatMap((x, i) => (i ? [" · ", x] : [x]))}
+          ), ani && "Anime data from AniList", wiki?.id && "Facts from Wikidata", trakt?.slug && "Stats and comments from Trakt"].filter(Boolean).flatMap((x, i) => (i ? [" · ", x] : [x]))}
         </div>
         </div>
       </div>
@@ -220,7 +224,7 @@ function TitleSheet({ target, items, tmdbKey, region, onStatus, onAdvance, onPat
       {ep && (
         <EpisodeSheet key={`${ep.s}:${ep.e}`} at={ep} title={title} item={item} d={d} tmdbId={tmdbId} tmdbKey={tmdbKey} hide={hideSpoilers}
           onSee={(s, e) => onSeen(item.id, s, e)} onUnsee={(s, e) => onNotSeen(item.id, s, e)} onStars={onStars} onTimes={onTimes}
-          onAgain={onEpisodeAgain} onRewatchFrom={onRewatchFrom} onClose={() => setEp(null)} />
+          onAgain={onEpisodeAgain} onRewatchFrom={onRewatchFrom} onTrakt={() => { setEp(null); onTrakt(); }} onClose={() => setEp(null)} />
       )}
     </ModalFrame>
   );
