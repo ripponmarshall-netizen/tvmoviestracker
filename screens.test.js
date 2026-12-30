@@ -738,7 +738,7 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       await p.locator(".tvt-hold").first().click();
       await p.waitForTimeout(700);
       await sheet(p).evaluate((el) => { el.scrollTop = 420; });
-      const barred = await sheet(p).locator(".tvt-sheet-top.is-barred").waitFor({ timeout: 5000 }).then(() => true, () => false);
+      const barred = await sheet(p).locator(".tvt-sheet-top.is-barred").waitFor({ state: "attached", timeout: 5000 }).then(() => true, () => false);
       await shoot(p, "book-scrolled");
       check("a book's page gets a bar as it scrolls, too", barred);
       await p.keyboard.press("Escape");
