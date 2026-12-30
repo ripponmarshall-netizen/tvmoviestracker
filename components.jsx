@@ -158,7 +158,7 @@ function Collapse({ open, children }) {
     return () => clearTimeout(t);
   }, [open]);
   return (
-    <div className={"tvt-collapse" + (open ? " is-open" : "")} style={{ display: "grid", gridTemplateRows: open ? "1fr" : "0fr" }}>
+    <div className={"tvt-collapse" + (open ? " is-open" : "")} style={{ gridTemplateRows: open ? "1fr" : "0fr" }}>
       <div inert={open ? undefined : ""} aria-hidden={open ? undefined : "true"} style={{ overflow: open && settled ? "visible" : "hidden", minHeight: 0 }}>{children}</div>
     </div>
   );
@@ -300,8 +300,8 @@ function ActionSheet({ title, sub, actions = [], onDone }) {
     <ModalFrame sheet dismiss={{ ref, closing, close }} zIndex={85} maxWidth={460} label={title || "Actions"}>
       {(title || sub) && (
         <div style={{ textAlign: "center", padding: "0 8px 14px" }}>
-          {title && <div style={{ fontSize: 16, fontWeight: 500, letterSpacing: "-0.02em", overflowWrap: "anywhere" }}>{title}</div>}
-          {sub && <div style={{ fontSize: 12.5, color: "var(--ink-dim)", marginTop: 3, lineHeight: 1.4 }}>{sub}</div>}
+          {title && <div className="tvt-clamp-2" style={{ fontSize: 16, fontWeight: 500, letterSpacing: "-0.02em", overflowWrap: "anywhere" }}>{title}</div>}
+          {sub && <div className="tvt-clamp-2" style={{ fontSize: 12.5, color: "var(--ink-dim)", marginTop: 3, lineHeight: 1.4 }}>{sub}</div>}
         </div>
       )}
       <div style={{ background: "var(--bg-2)", borderRadius: 14, overflow: "hidden" }}>
@@ -412,10 +412,10 @@ function FoldSection({ id, title, count, note, defaultOpen = false, onMenu, menu
     <section style={{ marginBottom: 22 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 6, margin: "0 0 4px" }}>
         <button type="button" onClick={toggle} aria-expanded={open} style={{
-          flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 8, padding: "6px 4px",
+          flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 8, padding: "6px 0",
           background: "none", border: "none", textAlign: "left", color: "inherit", font: "inherit", cursor: "pointer",
         }}>
-          <span style={{ fontSize: 16.5, fontWeight: 600, letterSpacing: "-0.018em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</span>
+          <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: "-0.022em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</span>
           {count != null && <span key={count} className="mono tvt-pop" style={{ fontSize: 12.5, color: "var(--ink-faint)" }}>{count}</span>}
           <span style={{ flex: 1 }} />
           <FoldChevron open={open} />
@@ -423,7 +423,7 @@ function FoldSection({ id, title, count, note, defaultOpen = false, onMenu, menu
         {onMenu && <MoreButton onClick={onMenu} label={menuLabel || `${title} options`} size={38} style={{ background: "var(--bg-1)" }} />}
       </div>
       <Collapse open={open}>
-        {note && <div style={{ fontSize: 12.5, color: "var(--ink-dim)", lineHeight: 1.45, margin: "0 4px 12px" }}>{note}</div>}
+        {note && <div style={{ fontSize: 12.5, color: "var(--ink-dim)", lineHeight: 1.45, margin: "0 0 12px" }}>{note}</div>}
         {children}
       </Collapse>
     </section>
@@ -457,7 +457,7 @@ function Picker({ label, value, options, onChange, style }) {
    icon button (`action`: { icon, label, onClick }) at its end. */
 function ScreenTitle({ title, detail, back, action }) {
   return (
-    <div style={{ margin: "2px 2px 14px" }}>
+    <div style={{ margin: "2px 0 14px" }}>
       {back && (
         <button type="button" onClick={back.onClick} style={{
           display: "inline-flex", alignItems: "center", gap: 2, margin: "0 0 2px -6px", padding: "6px 8px 6px 2px",
@@ -481,7 +481,7 @@ function ScreenTitle({ title, detail, back, action }) {
    above it (eyebrow), a detail beside it, or a "See All" style action. */
 function SectionHeader({ title, eyebrow, detail, action }) {
   return (
-    <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, margin: "0 2px 9px" }}>
+    <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, margin: "0 0 9px" }}>
       <div style={{ minWidth: 0 }}>
         {eyebrow && <div style={{ fontSize: 12.5, color: "var(--ink-dim)", marginBottom: 1 }}>{eyebrow}</div>}
         <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, letterSpacing: "-0.022em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</h3>
@@ -549,8 +549,8 @@ function ModalHead({ eyebrow, title, onClose, lead }) {
     <div style={{ display: "flex", alignItems: eyebrow && !lead ? "flex-start" : "center", gap: 12, marginBottom: 14 }}>
       {lead}
       <div style={{ minWidth: 0, flex: 1 }}>
-        {eyebrow && <div className="label">{eyebrow}</div>}
-        <div style={{ fontSize: eyebrow ? 17 : 20, fontWeight: 600, letterSpacing: "-0.022em", lineHeight: 1.2, marginTop: eyebrow ? 2 : 0, overflowWrap: "anywhere" }}>{title}</div>
+        {eyebrow && <div className="label tvt-clamp-2">{eyebrow}</div>}
+        <div className="tvt-clamp-3" style={{ fontSize: eyebrow ? 17 : 20, fontWeight: 600, letterSpacing: "-0.022em", lineHeight: 1.2, marginTop: eyebrow ? 2 : 0, overflowWrap: "anywhere" }}>{title}</div>
       </div>
       <button type="button" onClick={onClose} style={{ ...iconBtn(36), color: "var(--ink-dim)" }} aria-label="Close"><XIcon size={11} /></button>
     </div>

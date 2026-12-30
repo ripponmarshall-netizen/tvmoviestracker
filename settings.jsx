@@ -200,7 +200,7 @@ function SettingsSheet({ at, theme, setTheme, tmdbKey, keyText, setKeyText, regi
         <SettingsCard title="Clear" padded note={`Clearing${signedIn ? " happens here and in your account, and" : ""} asks first, and you can undo it straight after. Your settings stay.`}>
           <div style={{ display: "flex", gap: 8 }}>
             <Picker label="One part" value={part} options={RESETS} onChange={setPart} style={{ flex: 1, background: "var(--bg-1)" }} />
-            <button type="button" onClick={clearPart} style={{ ...ghostBtn(), color: "var(--danger)" }}>Clear</button>
+            <button type="button" onClick={clearPart} style={{ ...ghostBtn(), alignSelf: "center", color: "var(--danger)" }}>Clear</button>
           </div>
           <button type="button" onClick={erase} disabled={!items.length} style={{ ...ghostBtn(), width: "100%", marginTop: 10, color: "var(--danger)", opacity: items.length ? 1 : 0.4 }}>Erase Everything</button>
         </SettingsCard>

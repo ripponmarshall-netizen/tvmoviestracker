@@ -299,7 +299,7 @@ function AwardsSection({ s }) {
 function HowCounted({ s }) {
   const [open, toggle] = useFold("profile:how", false);
   return (
-    <div style={{ margin: "4px 4px 0" }}>
+    <div style={{ margin: "4px 0 0" }}>
       <button type="button" onClick={toggle} aria-expanded={open} style={{
         display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "8px 0",
         background: "none", border: "none", color: "var(--ink-dim)", fontSize: 13, textAlign: "left", cursor: "pointer",

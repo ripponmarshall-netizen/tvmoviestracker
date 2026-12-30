@@ -177,7 +177,7 @@ function ActivityCalendar({ stats }) {
           style={{ ...iconBtn(34), opacity: back ? 1 : 0.35 }}><ChevronIcon dir="right" size={12} /></button>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: `14px repeat(${CAL_WEEKS}, 1fr)`, columnGap: 2, marginTop: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: `14px repeat(${CAL_WEEKS}, minmax(0, 1fr))`, columnGap: 2, marginTop: 12 }}>
         <span />
         {Array.from({ length: CAL_WEEKS }, (_, w) => {
           const m = months.find((x) => x.w === w);
@@ -185,7 +185,7 @@ function ActivityCalendar({ stats }) {
         })}
       </div>
       <div role="grid" aria-label={`Days watched, ${range}`} style={{
-        display: "grid", gridTemplateColumns: `14px repeat(${CAL_WEEKS}, 1fr)`, gridTemplateRows: "repeat(7, auto)",
+        display: "grid", gridTemplateColumns: `14px repeat(${CAL_WEEKS}, minmax(0, 1fr))`, gridTemplateRows: "repeat(7, auto)",
         gridAutoFlow: "column", gap: 2, marginTop: 2,
       }}>
         {ACT_DAYS.map((w, i) => (
@@ -346,7 +346,8 @@ function ComingUp({ items, tmdbKey, onOpenItem }) {
   const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
   const lead = weekdayIx(first);
   const inMonth = [...byDay.entries()].filter(([k]) => { const [y, m] = k.split("-").map(Number); return y === first.getFullYear() && m === first.getMonth() + 1; });
-  const count = inMonth.reduce((a, [, l]) => a + l.reduce((n, x) => n + (x.n || 1), 0), 0);
+  const listed = inMonth.flatMap(([, l]) => l);
+  const newEps = listed.reduce((n, x) => n + (x.n || 0), 0), releases = listed.filter((x) => !x.n).length;
   // The tapped day, else the next day with something on.
   const nextKey = [...byDay.keys()].map((k) => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); }).sort((a, b) => a - b)[0];
   const shownKey = pick || (month === 0 && nextKey ? dayKeyOf(nextKey) : inMonth.length ? inMonth.map(([k]) => k).sort((a, b) => { const p = (k) => k.split("-").map(Number); const [, , da] = p(a), [, , db] = p(b); return da - db; })[0] : null);
@@ -360,7 +361,7 @@ function ComingUp({ items, tmdbKey, onOpenItem }) {
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="label">Coming Up</div>
           <div style={{ fontSize: 14, fontWeight: 500, marginTop: 2 }}>{first.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</div>
-          <div style={{ fontSize: 12, color: "var(--ink-faint)", marginTop: 1 }}>{count ? `${count} new episode${count === 1 ? "" : "s"} and releases` : "Nothing out yet"}</div>
+          <div style={{ fontSize: 12, color: "var(--ink-faint)", marginTop: 1 }}>{[newEps && plural(newEps, "new episode"), releases && plural(releases, "release")].filter(Boolean).join(" · ") || "Nothing out yet"}</div>
         </div>
         <button type="button" disabled={!month} onClick={() => { setMonth((m) => m - 1); setPick(null); }} aria-label="Previous month"
           style={{ ...iconBtn(34), opacity: month ? 1 : 0.35 }}><ChevronIcon dir="left" size={12} /></button>
@@ -459,7 +460,7 @@ function hallOfFame(items, events, stats) {
     .sort((a, b) => b.n - a.n || b.eps - a.eps)[0];
   if (most && (most.n > 0 || most.eps > 0)) out.push({ k: "again", label: "Most rewatched", item: most.i, value: most.n ? `${most.n + 1} times` : `${most.eps} episodes`, sub: most.n ? (most.i.kind === "movie" ? "Movie" : "The whole show") : "seen again" });
   const longest = items.filter((i) => i.kind === "tv" && i.status !== "watchlist").map((i) => ({ i, n: Math.min(episodesWatched(i, cachedDetails("tv", i.tmdbId)), airedEpisodes(cachedDetails("tv", i.tmdbId)) || Infinity) })).sort((a, b) => b.n - a.n)[0];
-  if (longest?.n >= 20) out.push({ k: "long", label: "Longest haul", item: longest.i, value: `${longest.n} episodes`, sub: fmtRuntime(longest.n * (cachedDetails("tv", longest.i.tmdbId)?.rt || EST_EPISODE_MIN)) });
+  if (longest?.n >= 20) out.push({ k: "long", label: "Longest haul", item: longest.i, value: plural(longest.n, "episode"), sub: fmtRuntime(longest.n * (cachedDetails("tv", longest.i.tmdbId)?.rt || EST_EPISODE_MIN)) });
   return out;
 }
 /* The viewer you are, from when and how you watch. The first that fits. */

@@ -2,7 +2,9 @@ name: Build
 
 # Makes build/app.js, the script the app loads, whenever a .jsx file changes
 # on main, and publishes it. If a change doesn't compile or fails a check,
-# this stops before saving anything, so the live app stays as it was.
+# this stops before saving anything, so the app keeps the last script that
+# worked. GitHub Pages publishes index.html and styles.css by itself, though:
+# a change to those goes live either way.
 
 on:
   push:

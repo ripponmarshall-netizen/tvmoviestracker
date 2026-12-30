@@ -93,7 +93,7 @@ function PosterCard({ tile, sub, status, onOpen, width = 116, progress }) {
           </span>
         )}
       </span>
-      <span className="tvt-clamp-2" style={{ fontSize: 12.5, fontWeight: 500, lineHeight: 1.25, marginTop: 8, letterSpacing: "-0.005em" }}>{tile.title}</span>
+      <span className="tvt-clamp-2" style={{ fontSize: 12.5, fontWeight: 500, lineHeight: 1.25, marginTop: 8, letterSpacing: "-0.005em", overflowWrap: "anywhere" }}>{tile.title}</span>
       <span style={{ display: "block", fontSize: 11.5, color: "var(--ink-dim)", marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
         {sub ?? tileMeta(tile)}
       </span>
@@ -501,9 +501,9 @@ function ExploreView({ items, tmdbKey, kind, setKind, searching: open, query, se
           <span className="tvt-pop" style={{ width: 56, height: 56, borderRadius: 999, background: "var(--fill)", color: "var(--ink-dim)", display: "inline-flex", alignItems: "center", justifyContent: "center", marginBottom: 12, animationDelay: "0.2s" }}>
             <CompassIcon size={28} />
           </span>
-          <div style={{ fontSize: 16, fontWeight: 500 }}>Explore needs a TMDB key</div>
+          <div style={{ fontSize: 16, fontWeight: 500 }}>{open ? "Search" : "Explore"} needs a TMDB key</div>
           <div style={{ fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.5, margin: "6px auto 16px", maxWidth: 300 }}>
-            It's free: make an account at themoviedb.org, then paste your API key in Settings to see what's trending. Anime works without one.
+            It's free: make an account at themoviedb.org, then paste your API key in Settings{open ? "" : " to see what's trending"}. Anime works without one.
           </div>
           <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
             <button type="button" onClick={onSettings} style={accentBtn()}>Open Settings</button>
@@ -514,11 +514,13 @@ function ExploreView({ items, tmdbKey, kind, setKind, searching: open, query, se
     );
   }
 
+  // Two of these sit side by side, so their keys must differ: with the same
+  // one, React left the last filter's picture behind on each change.
   return (
     <main className="tvt-view tvt-page" style={{ padding: PAGE_PAD }}>
       {open ? <ScreenTitle title="Search" />
-        : anime ? <AnimeFeatures key={"anime" + attempt} statusOf={statusOf} onOpen={onOpen} onAdd={quickAdd} />
-        : <TmdbFeatures key={kind + attempt} plan={plan} tmdbKey={tmdbKey} statusOf={statusOf} onOpen={onOpen} onAdd={quickAdd} />}
+        : anime ? <AnimeFeatures key={"top:anime" + attempt} statusOf={statusOf} onOpen={onOpen} onAdd={quickAdd} />
+        : <TmdbFeatures key={"top:" + kind + attempt} plan={plan} tmdbKey={tmdbKey} statusOf={statusOf} onOpen={onOpen} onAdd={quickAdd} />}
       {open && <SearchField value={query} onChange={setQuery} placeholder={anime ? "Anime, in English or Japanese" : undefined} />}
       {toggle}
       {searching ? (
@@ -643,7 +645,7 @@ function SearchField({ value, onChange, placeholder = "Shows, Movies and More" }
    it on your Watchlist without opening it. */
 function SearchList({ state, kind, source = "TMDB", statusOf, onOpen, onAdd }) {
   const [adding, setAdding] = useStateB(() => new Set());
-  const note = (text) => <div style={{ fontSize: 13, color: "var(--ink-dim)", padding: "6px 4px 20px" }}>{text}</div>;
+  const note = (text) => <div style={{ fontSize: 13, color: "var(--ink-dim)", padding: "6px 0 20px" }}>{text}</div>;
   if (state.error) return note(state.error);
   const results = state.results.filter((t) => kind === "all" || t.kind === kind);
   if (!results.length) return note(state.loading ? "Searching…" : `No matches on ${source}.`);

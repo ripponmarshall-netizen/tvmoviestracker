@@ -78,7 +78,7 @@ function YourLists({ items, onOpen, onNew }) {
       {lists.length ? (
         <div className="tvt-shelf">{lists.map((l) => <ListCard key={l.name} list={l} onOpen={() => onOpen(l.name)} />)}</div>
       ) : (
-        <div style={{ fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.5, margin: "0 4px" }}>Group titles any way you like: favourites, films for Christmas, shows to watch together.</div>
+        <div style={{ fontSize: 13, color: "var(--ink-dim)", lineHeight: 1.5 }}>Group titles any way you like: favourites, films for Christmas, shows to watch together.</div>
       )}
     </section>
   );

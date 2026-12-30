@@ -172,13 +172,14 @@ function UpNextHero({ item, d, tmdbKey, onOpen, onTick, onMore }) {
   const tall = useTall();
   const box = useRefKa(null);
   useOverHeader(box);
-  const kindLine = item.rewatching ? "Rewatching" : item.kind === "tv" ? "Up next" : "Movie";
+  const kindLine = item.rewatching ? "Rewatching" : item.kind !== "tv" ? "Movie" : info.line === "All caught up" ? "Last watched" : "Up next";
   return (
     <div className="tvt-key tvt-key-page" ref={box}>
       <button type="button" className="tvt-wide-btn tvt-hold tvt-key-open" ref={press.ref} onClick={press.guard(() => onOpen(item))}>
         <KeyArt kind={item.kind} id={item.tmdbId} tmdbKey={tmdbKey} title={item.title} backdrop={d?.backdrop} poster={item.poster} tall={tall} />
         <span aria-hidden className="tvt-key-shade" />
-        <span className="tvt-key-text" style={{ paddingBottom: info.canTick ? 74 : 16 }}>
+        {/* Clear of the buttons under it: ••• is there even with nothing to tick. */}
+        <span className="tvt-key-text" style={{ paddingBottom: 74 }}>
           <span className="tvt-key-eyebrow">{kindLine}</span>
           <TitleName key={item.id} title={item.title} kind={item.kind} id={item.tmdbId} tmdbKey={tmdbKey} />
           <span key={info.line} className="tvt-key-line tvt-pop"><span className="mono" style={{ fontWeight: 600 }}>{info.line}</span>{info.sub && ` · ${info.sub}`}</span>
