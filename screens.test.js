@@ -723,6 +723,16 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       for (const p of [updated, empty]) { await signIn(p); await p.waitForTimeout(1200); }
       check("a phone that updates, and an empty one, end up with every book", (await here(updated)) === were && (await here(empty)) === were && online() === were);
       await updated.context().close(); await empty.context().close();
+      // A backup with nothing but books in it, on a phone with only shows.
+      const other = await open("light", { list: items.filter((i) => i.kind === "tv") });
+      await other.getByRole("button", { name: "Settings" }).first().click();
+      await other.waitForTimeout(400);
+      await sheet(other).getByRole("button", { name: /^(Your Data|Backup & Data)/ }).last().click();
+      await other.waitForTimeout(300);
+      await sheet(other).locator("input[type=file]").setInputFiles({ name: "books.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ items: items.filter((i) => i.kind === "book") })) });
+      await other.waitForTimeout(600);
+      check("a backup of only books puts them back and leaves the shows", (await here(other)) === were && (await other.evaluate(() => JSON.parse(localStorage.getItem("tvt:v1")).items.filter((i) => i.kind === "tv").length)) === items.filter((i) => i.kind === "tv").length, await here(other));
+      await other.context().close();
     });
     /* The same library with long names in it, and a show you're caught up with. */
     await step("where things sit", async () => {

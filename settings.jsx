@@ -15,7 +15,7 @@ const SETTINGS_PAGES = {
   about: { title: "About", up: "" },
 };
 
-function SettingsSheet({ at, theme, setTheme, tmdbKey, keyText, setKeyText, region, setRegion, avatar, username, onEditProfile, session, sync, items, books, onBackup, getItems, onImport, onImportCsv, onImportBingers, onImportPlan, spoilers, setSpoilers, onReset, onErase, onRestoreCopy, onClose }) {
+function SettingsSheet({ at, theme, setTheme, tmdbKey, keyText, setKeyText, region, setRegion, avatar, username, onEditProfile, session, sync, items, books, onBackup, getItems, onImport, onBooks, onImportCsv, onImportBingers, onImportPlan, spoilers, setSpoilers, onReset, onErase, onRestoreCopy, onClose }) {
   const { ref, closing, close } = useModalDismiss(onClose);
   const [page, setPage] = useStateSt(SETTINGS_PAGES[at] ? at : "");
   // Which way the page slides in: on from the right, back from the left.
@@ -58,7 +58,8 @@ function SettingsSheet({ at, theme, setTheme, tmdbKey, keyText, setKeyText, regi
     // Only the Activity history in it: that's added, and your list stays.
     if (!list.length) { mergeWatchLog(log); showToast("Activity history restored"); return; }
     const shows = list.filter((i) => !isBook(i)).length;
-    if (!shows) { showToast("That backup has no shows or movies in it"); return; }
+    // Only books: they go back with the rest that are kept, and your list stays.
+    if (!shows) { onBooks(list); mergeWatchLog(log); showToast(`${list.length === 1 ? "The book" : `The ${plural(list.length, "book")}`} in it ${list.length === 1 ? "is" : "are"} kept, out of sight. Your list hasn't changed`); return; }
     const ok = await askConfirm({
       title: `Replace your list with ${plural(shows, "title")}?`,
       body: `Your current ${plural(items.length, "title")} will be swapped for the backup's. You can undo straight after.`,
