@@ -1,6 +1,6 @@
 /* trakt.jsx — Trakt, two ways. On the title sheet, what its community
    makes of a title: rating, votes, and how many people have watched it
-   and how often. In Settings, your own Trakt history brought into the
+   and how often (its comments are in comments.jsx). In Settings, your own Trakt history brought into the
    library: each show at the last episode you watched (and when, so Up
    Next knows what's current), the movies you've watched, your watchlist
    and your ratings.
@@ -177,8 +177,26 @@ async function fetchTraktStats(kind, tmdbId) {
   return {
     at: Date.now(), type, slug: String(t.ids.slug),
     rating: Number(t.rating) || 0, votes: Number(t.votes) || 0,
+    comments: Number(s?.comments) || 0,
     watchers: Number(s?.watchers) || 0, plays: Number(s?.plays) || 0, lists: Number(s?.lists) || 0,
   };
+}
+
+/* What Trakt calls a title in its addresses, "" when it hasn't got it: from
+   the stats above, fetching them if they aren't in. */
+async function traktSlug(kind, tmdbId) {
+  const k = `${kind}:${tmdbId}`, all = traktStatsAll();
+  if (all[k]?.slug) return all[k].slug;
+  await traktStatsNow(k, kind, tmdbId);
+  return all[k]?.slug || "";
+}
+function traktStatsNow(k, kind, tmdbId) {
+  if (!traktStatsInflight.has(k)) {
+    traktStatsInflight.set(k, fetchTraktStats(kind, tmdbId)
+      .then((x) => { traktStatsAll()[k] = x; saveTraktStatsSoon(); })
+      .finally(() => traktStatsInflight.delete(k)));
+  }
+  return traktStatsInflight.get(k);
 }
 
 /* useTraktStats — Trakt's numbers for a title, null until they're in (or
@@ -192,12 +210,7 @@ function useTraktStats(kind, tmdbId) {
     const all = traktStatsAll();
     if (all[k] && Date.now() - all[k].at < TRAKT_FRESH_MS) return;
     let live = true;
-    if (!traktStatsInflight.has(k)) {
-      traktStatsInflight.set(k, fetchTraktStats(kind, tmdbId)
-        .then((x) => { all[k] = x; saveTraktStatsSoon(); })
-        .finally(() => traktStatsInflight.delete(k)));
-    }
-    traktStatsInflight.get(k).catch(() => {}).finally(() => { if (live) setV((v) => v + 1); });
+    traktStatsNow(k, kind, tmdbId).catch(() => {}).finally(() => { if (live) setV((v) => v + 1); });
     return () => { live = false; };
   }, [k]);
   return k ? traktStatsAll()[k] || null : null;
@@ -345,7 +358,7 @@ function TraktSettings({ getItems, onImport }) {
   return (
     <div>
       <div style={note}>
-        Adds Trakt's rating and watch counts to each title and, once your account is connected, brings in your Trakt history: each show at the last episode you watched, so Up Next knows where you are.
+        The Client ID adds Trakt's comments, rating and watch counts to each title, with comments on single episodes too. Once your account is connected, it brings in your Trakt history: each show at the last episode you watched, so Up Next knows where you are.
       </div>
       <input aria-label="Trakt Client ID" value={conf.id || ""} onChange={(e) => setTraktSettings({ id: e.target.value.trim(), token: null })}
         placeholder="Client ID" autoComplete="off" autoCapitalize="off" spellCheck={false} style={field} />
@@ -384,4 +397,4 @@ function TraktSettings({ getItems, onImport }) {
   );
 }
 
-Object.assign(window, { useTraktSettings, useTraktStats, TraktSection, fetchTraktLibrary, TraktSettings });
+Object.assign(window, { useTraktSettings, traktGet, traktSlug, useTraktStats, TraktSection, fetchTraktLibrary, TraktSettings });

@@ -25,6 +25,7 @@ const FILES = [
   "episodes.jsx",
   "keyart.jsx",
   "logsheet.jsx",
+  "comments.jsx",
   "detail.jsx",
   "browse.jsx",
   "profile.jsx",

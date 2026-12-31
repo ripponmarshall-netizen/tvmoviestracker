@@ -98,6 +98,7 @@ function tmdb(url) {
   const pics = p.match(/^\/(?:tv|movie)\/(\d+)\/images$/);
   // Logos: white, black, one that's a solid box, only an SVG, and none.
   if (pics) return { logos: pics[1] === "102" ? [] : [{ iso_639_1: "ja", file_path: `/lja${pics[1]}.png`, width: 900, height: 300 }, { iso_639_1: "en", file_path: `/l${LOGOS[pics[1]] || "w"}${pics[1]}.${LOGOS[pics[1]] === "s" ? "svg" : "png"}`, width: 1000, height: 320 }], posters: pics[1] === "102" ? [] : [{ iso_639_1: null, file_path: `/a${pics[1]}.jpg`, width: 2000, height: 3000 }] };
+  if (/\/reviews$/.test(p)) return REVIEWS;
   const m = p.match(/^\/(tv|movie)\/(\d+)(?:\/season\/(\d+))?$/);
   if (m) {
     const id = Number(m[2]), tv = m[1] === "tv";
@@ -121,6 +122,28 @@ function tmdb(url) {
   if (/^\/(trending|tv|movie|discover|search)\//.test(p)) return { results: [...EXTRA, ...(tv ? SHOWS : MOVIES)].map((x) => tile(x, tv || x[0] < 200)) };
   return {};
 }
+/* What people said, all made up: plain, marked as a spoiler, spoilers inside
+   the words, and one that tries its luck with markup. */
+const SAID = [
+  { comment: "Watched this with the rain on the zinc roof and it was perfect. The harbour scenes alone are worth it.", likes: 48, replies: 2, rating: 9, name: "Marlon Reid" },
+  { comment: "I can't believe the keeper was the brother all along!", spoiler: true, likes: 31, rating: 8, name: "Sable" },
+  { comment: "Slow to start, but stay with it. [spoiler]The boat never left the bay.[/spoiler] After that I couldn't look away.", likes: 22, replies: 53, rating: 7, name: "Tide and Time" },
+  { comment: "<img src=x onerror=\"window.hacked=1\"><script>window.hacked=1</script>**Bold** claim: see [this list](https://example.com/x?y=1) &amp; \u202egnorw\u202c. " + "Donaudampfschifffahrtselektrizitaetenhauptbetriebswerkbauunterbeamtengesellschaft ".repeat(6), likes: 9, rating: 0, name: "<b>Bobby</b>" },
+  { comment: "The score does so much of the work here.\n\nLoved the last ten minutes.", likes: 4, rating: 10, name: "", private: true },
+];
+const comment = (x, i) => ({ id: 9000 + i, parent_id: 0, created_at: iso(3 + i * 9), updated_at: iso(3 + i * 9), comment: x.comment, spoiler: !!x.spoiler, review: false, replies: x.replies || 0, likes: x.likes || 0, language: "en", user_rating: x.rating || null, user_stats: { rating: x.rating || null, play_count: 1, completed_count: 1 }, user: { username: `member${i}`, private: !!x.private, name: x.name, vip: false, ids: { slug: `member${i}` } } });
+const FILLER = Array.from({ length: 22 }, (_, i) => ({ comment: `Another evening well spent, number ${i + 6}.`, likes: 0, rating: 1 + (i % 10), name: `Viewer ${i + 6}` }));
+function traktSaid(u) {
+  if (/9002\/replies/.test(u.pathname)) return Array.from({ length: 53 }, (_, i) => comment({ comment: `Reply number ${i + 1}.`, name: `Reader ${i + 1}` }, i + 600)).slice((Number(u.searchParams.get("page")) - 1) * 50, Number(u.searchParams.get("page")) * 50);
+  if (/replies/.test(u.pathname)) return [{ comment: "Same here, the sound of it!", name: "June" }, { comment: "Which scene did you like best?", name: "Omar" }].map((x, i) => comment(x, i + 500));
+  const all = [...SAID, ...FILLER].map(comment), page = Number(u.searchParams.get("page")) || 1, n = Number(u.searchParams.get("limit")) || 10;
+  if (/newest/.test(u.pathname)) all.reverse();
+  return all.slice((page - 1) * n, page * n);
+}
+const REVIEWS = { page: 1, total_pages: 1, total_results: 2, results: [
+  { id: "r1", author: "coastwatcher", author_details: { name: "Coast Watcher", username: "coastwatcher", rating: 8 }, content: "A patient, handsome thing. The town is the best character in it.\r\n\r\nThe _middle_ sags a little, but the ending lands: the lamp goes out for good.", created_at: iso(40), url: "https://www.themoviedb.org/review/r1" },
+  { id: "r2", author: "inkandlight", author_details: { name: "", username: "inkandlight", rating: null }, content: "Good company for a quiet night.", created_at: iso(200), url: "https://www.themoviedb.org/review/r2" },
+] };
 /* ---- TVmaze's, Wikidata's and Trakt's answers, for a title's More ---- */
 function facts(u) {
   if (u.hostname === "api.tvmaze.com") {
@@ -140,7 +163,8 @@ function facts(u) {
     ] } };
   }
   if (/trakt\.tv$/.test(u.hostname)) {
-    if (/stats$/.test(u.pathname)) return { watchers: 48210, plays: 391400, lists: 6120 };
+    if (/\/(comments|replies)(\/|$)/.test(u.pathname)) return traktSaid(u);
+    if (/stats$/.test(u.pathname)) return { watchers: 48210, plays: 391400, lists: 6120, comments: 27 };
     const type = u.searchParams.get("type");
     return [{ type, [type]: { ids: { slug: "example" }, rating: 8.1, votes: 5230 } }];
   }
@@ -240,11 +264,16 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
   const browser = await webkit.launch();
   const errors = [];
   const PHONE = { width: 393, height: 852 };
-  const open = async (scheme, { list = items, history = log, size = PHONE, key = "0".repeat(32), motion = "reduce" } = {}) => {
+  const open = async (scheme, { list = items, history = log, size = PHONE, key = "0".repeat(32), motion = "reduce", trakt = "sample", asked = [], down = false, noStats = false } = {}) => {
     const signedIn = { on: false };
     const ctx = await browser.newContext({ viewport: size, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: scheme, locale: "en-GB", timezoneId: "America/Jamaica", reducedMotion: motion, serviceWorkers: "block" });
     await ctx.route((u) => u.hostname !== "localhost", (route) => {
       const u = new URL(route.request().url());
+      if (noStats && /trakt\.tv$/.test(u.hostname)) return route.fulfill({ status: 503, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" } });
+      if (/\/(comments|reviews|replies)/.test(u.pathname)) {
+        asked.push(u.hostname + u.pathname + u.search);
+        if (down) return route.fulfill({ status: 500, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" } });
+      }
       if (u.hostname === "api.themoviedb.org") { const b = tmdb(u); return route.fulfill({ status: b ? 200 : 404, json: b || {}, headers: { "access-control-allow-origin": "*" } }); }
       if (u.hostname === "image.tmdb.org") return route.fulfill({ headers: { "access-control-allow-origin": "*" }, contentType: "image/svg+xml", body: art(u.pathname.split("/").pop()) });
       if (/\.neon\.tech$/.test(u.hostname)) return neonAnswer(route, u, signedIn);
@@ -252,7 +281,7 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       if (more !== undefined) return route.fulfill({ status: more ? 200 : 404, json: more || {}, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" } });
       return route.abort();
     });
-    await ctx.addInitScript(([list, key]) => { if (!localStorage.getItem("tvt:v1")) localStorage.setItem("tvt:v1", JSON.stringify({ items: list, theme: "auto", tab: "watching", tmdbKey: key, region: "JM", username: "Sample" })); localStorage.setItem("tvt:trakt:v1", JSON.stringify({ id: "sample" })); }, [list, key]);
+    await ctx.addInitScript(([list, key, trakt]) => { if (!localStorage.getItem("tvt:v1")) localStorage.setItem("tvt:v1", JSON.stringify({ items: list, theme: "auto", tab: "watching", tmdbKey: key, region: "JM", username: "Sample" })); localStorage.setItem("tvt:trakt:v1", JSON.stringify({ id: trakt })); }, [list, key, trakt]);
     const page = await ctx.newPage();
     page.on("pageerror", (e) => errors.push(String(e.message || e)));
     page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|access control|due to|Fetch API/i.test(m.text())) errors.push(m.text().slice(0, 300)); });
@@ -646,6 +675,128 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       check("its button ticks the episode", (await at()) === was + 1);
       await page.context().close();
     });
+    /* Comments: from Trakt and TMDB, as plain text, with nothing given away. */
+    await step("comments on a movie", async () => {
+      const asked = [], page = await open("light", { asked });
+      await tab(page, "Profile");
+      await page.getByRole("button", { name: /^Watched/ }).last().click();
+      await page.getByText("A Quiet Tide").first().click();
+      await page.waitForTimeout(1000);
+      check("a title's page asks for no comments until you scroll to them", asked.length === 0, asked.join());
+      const box = sheet(page).locator(".tvt-comments");
+      await box.scrollIntoViewIfNeeded();
+      await box.getByText("Marlon Reid").waitFor();
+      await box.evaluate((el) => el.parentElement.scrollIntoView());
+      await shoot(page, "comments");
+      let text = await box.innerText();
+      check("it shows a few, from Trakt and TMDB, and how many there are", (await box.locator(".tvt-comment").count()) === 3 && /Trakt/.test(text) && /Coast Watcher/.test(text) && /Show All 29 Comments/.test(text), text);
+      check("one marked as a spoiler isn't in the page at all until it's tapped", /Has spoilers/.test(text) && !(await page.content()).includes("the brother all along"));
+      await box.getByRole("button", { name: /Has spoilers/ }).click();
+      check("then it is", (await box.innerText()).includes("the brother all along"));
+      check("a finished movie's TMDB review is open", /handsome thing/.test(text));
+      await box.getByRole("button", { name: "2 replies" }).click();
+      await box.getByText("the sound of it").waitFor();
+      check("replies open under a comment", (await box.locator(".tvt-comment.is-reply").count()) === 2);
+      await box.getByRole("button", { name: "Show All 29 Comments" }).click();
+      await page.waitForTimeout(500);
+      const all = sheet(page);
+      check("the whole list says how many, a page at a time", /27 comments/.test(await all.innerText()) && (await all.locator(".tvt-comment").count()) === 20);
+      const part = all.locator(".tvt-comment", { hasText: "Tide and Time" });
+      check("a spoiler inside a comment is a button in its place", !(await part.innerText()).includes("never left the bay") && (await part.innerText()).includes("couldn't look away"));
+      await part.getByRole("button", { name: "Show spoiler" }).click();
+      check("and opens there", (await part.innerText()).includes("The boat never left the bay."));
+      await part.getByRole("button", { name: "53 replies" }).click();
+      const long = all.locator(".tvt-comment.is-reply");
+      await long.first().waitFor();
+      const firstOf = await long.count();
+      await all.getByRole("button", { name: "Show More Replies" }).click();
+      await all.getByText("Reply number 53.").waitFor();
+      check("a long run of replies comes in parts, all of them", firstOf === 50 && (await long.count()) === 53 && (await all.getByRole("button", { name: "Show More Replies" }).count()) === 0, `${firstOf}, ${await long.count()}`);
+      await all.getByRole("button", { name: "Hide Replies" }).click();
+      const odd = all.locator(".tvt-comment", { hasText: "Bobby" }), said = await odd.innerText();
+      check("markup in one is only ever words", !(await page.evaluate(() => window.hacked)) && (await all.locator("img, a, iframe").count()) === 0 && /Bold claim: see this list & gnorw/.test(said) && !/[<>*]|https?:/.test(said), said);
+      check("and a very long word stays inside", (await all.evaluate((el) => el.scrollWidth - el.clientWidth)) <= 0);
+      check("a private member stays unnamed", (await all.innerText()).includes("A Trakt member"));
+      await shoot(page, "comments-all");
+      await all.getByRole("button", { name: "Show More", exact: true }).last().click();
+      await page.waitForTimeout(500);
+      check("Show More brings the rest", (await all.locator(".tvt-comment").count()) === 27);
+      await all.getByLabel("Sort by").selectOption({ label: "Newest" });
+      await page.waitForTimeout(500);
+      check("sorting asks Trakt again", asked.some((a) => /comments\/newest/.test(a)));
+      await all.getByRole("radio", { name: "TMDB" }).click();
+      await page.waitForTimeout(300);
+      check("and TMDB's reviews are beside it", /2 reviews/.test(await all.innerText()) && (await all.locator(".tvt-comment").count()) === 2);
+      const n = asked.length;
+      await page.keyboard.press("Escape"); await page.waitForTimeout(400);
+      await box.getByRole("button", { name: "Show All 29 Comments" }).click();
+      await page.waitForTimeout(400);
+      check("what's been fetched isn't fetched again", asked.length === n, asked.slice(n).join());
+      await page.context().close();
+    });
+    await step("comments on episodes", async () => {
+      const asked = [], page = await open("dark", { asked });
+      await page.getByText("The Lantern Coast").first().click();
+      await page.waitForTimeout(1000);
+      const openEpisode = async (name) => { await sheet(page).getByRole("button", { name }).first().click(); await page.waitForTimeout(600); };
+      await openEpisode(/Stormglass/);
+      const ep = sheet(page);
+      await ep.locator(".tvt-comments").scrollIntoViewIfNeeded();
+      await page.waitForTimeout(500);
+      check("an episode you haven't seen asks first, and fetches nothing", /comments may give it away/.test(await ep.innerText()) && (await ep.locator(".tvt-comment").count()) === 0 && asked.length === 0, asked.join());
+      await shoot(page, "comments-unseen");
+      await ep.getByRole("button", { name: "Show Comments" }).click();
+      await ep.getByText("Marlon Reid").waitFor();
+      check("then it's that episode's, from Trakt", asked.length === 1 && /shows\/example\/seasons\/3\/episodes\/6\/comments\/likes/.test(asked[0]), asked.join());
+      check("with spoilers still covered", /Has spoilers/.test(await ep.innerText()) && !(await page.content()).includes("the brother all along"));
+      await page.keyboard.press("Escape"); await page.waitForTimeout(400);
+      await openEpisode(/Low Water/);
+      await sheet(page).locator(".tvt-comments").scrollIntoViewIfNeeded();
+      await sheet(page).getByText("Marlon Reid").waitFor();
+      check("one you've seen shows them straight away", (await sheet(page).locator(".tvt-comment").count()) === 3);
+      await sheet(page).locator(".tvt-comments").evaluate((el) => el.parentElement.scrollIntoView());
+      await shoot(page, "comments-episode");
+      await page.keyboard.press("Escape"); await page.waitForTimeout(400);
+      const box = sheet(page).locator(".tvt-comments");
+      await box.scrollIntoViewIfNeeded();
+      await box.getByText("Marlon Reid").waitFor();
+      check("a show you're part-way through keeps TMDB's reviews covered", /May have spoilers/.test(await box.innerText()) && !(await page.content()).includes("the lamp goes out"));
+      await page.context().close();
+    });
+    await step("comments without Trakt, and when it's down", async () => {
+      const asked = [], bare = await open("light", { trakt: "", asked });
+      await bare.getByText("The Lantern Coast").first().click();
+      await bare.waitForTimeout(1000);
+      const box = sheet(bare).locator(".tvt-comments");
+      await box.scrollIntoViewIfNeeded();
+      await box.locator(".tvt-comment").first().waitFor();
+      check("without a Trakt key, titles still have TMDB's", (await box.locator(".tvt-comment").count()) === 2 && asked.every((a) => /themoviedb/.test(a)), asked.join());
+      await sheet(bare).getByRole("button", { name: /Low Water/ }).first().click();
+      await bare.waitForTimeout(600);
+      check("and an episode says what's needed", /come from Trakt/.test(await sheet(bare).innerText()));
+      await sheet(bare).getByRole("button", { name: "Set Up Trakt" }).click();
+      await bare.waitForTimeout(500);
+      check("with a way there", (await sheet(bare).locator("h2").first().innerText()) === "Trakt" && (await sheet(bare).getByLabel("Trakt Client ID").isVisible()));
+      await bare.context().close();
+      const down = await open("light", { down: true });
+      await down.getByText("The Lantern Coast").first().click();
+      await down.waitForTimeout(1000);
+      const line = sheet(down).locator(".tvt-comments");
+      await line.scrollIntoViewIfNeeded();
+      await line.getByRole("button", { name: "Try Again" }).waitFor();
+      check("when they can't be fetched it says so, and offers to try again", /error 500/.test(await line.innerText()));
+      await down.context().close();
+      const only = await open("light", { down: true, key: "", noStats: true, list: items.filter((i) => i.kind === "movie") });
+      await tab(only, "Profile");
+      await only.getByRole("button", { name: /^Watched/ }).last().click();
+      await only.getByText("A Quiet Tide").first().click();
+      await only.waitForTimeout(1000);
+      const alone = sheet(only).locator(".tvt-comments");
+      await alone.scrollIntoViewIfNeeded();
+      await alone.getByRole("button", { name: "Try Again" }).waitFor();
+      check("with only a Trakt key, and Trakt out of reach, there's still a way to try again", /error 503/.test(await alone.innerText()), await alone.innerText());
+      await only.context().close();
+    });
     await step("the logging sheet", async () => {
       await tab(page, "Watching");
       await page.getByText("Salt & Cedar").first().click();
@@ -781,6 +932,16 @@ const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? 
       for (const p of [updated, empty]) { await signIn(p); await p.waitForTimeout(1200); }
       check("a phone that updates, and an empty one, end up with every book", (await here(updated)) === were && (await here(empty)) === were && online() === were);
       await updated.context().close(); await empty.context().close();
+      // A backup with nothing but books in it, on a phone with only shows.
+      const other = await open("light", { list: items.filter((i) => i.kind === "tv") });
+      await other.getByRole("button", { name: "Settings" }).first().click();
+      await other.waitForTimeout(400);
+      await sheet(other).getByRole("button", { name: /^(Your Data|Backup & Data)/ }).last().click();
+      await other.waitForTimeout(300);
+      await sheet(other).locator("input[type=file]").setInputFiles({ name: "books.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ items: items.filter((i) => i.kind === "book") })) });
+      await other.waitForTimeout(600);
+      check("a backup of only books puts them back and leaves the shows", (await here(other)) === were && (await other.evaluate(() => JSON.parse(localStorage.getItem("tvt:v1")).items.filter((i) => i.kind === "tv").length)) === items.filter((i) => i.kind === "tv").length, await here(other));
+      await other.context().close();
     });
     /* The same library with long names in it, and a show you're caught up with. */
     await step("where things sit", async () => {
